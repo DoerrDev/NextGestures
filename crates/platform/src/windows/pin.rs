@@ -451,6 +451,7 @@ struct Stage {
     frozen: Rc<Frozen>,
     backdrop: Backdrop,
     preview: Option<RECT>,
+    session: ScreenshotSession,
 }
 
 /// 拖动控制点调整选区：命中码、起点光标和起始选区（桌面坐标）。
@@ -615,8 +616,67 @@ thread_local! {
     static CTRL_TAP: Cell<bool> = const { Cell::new(false) };
 }
 static COUNT: AtomicUsize = AtomicUsize::new(0);
-/// 截图阶段的窗口（0 表示没有）；贴图键在截图时直接贴出选区。
-static STAGING: AtomicUsize = AtomicUsize::new(0);
+enum ScreenshotState {
+    Idle,
+    Preparing { pin_requested: bool },
+    Editing(usize),
+}
+
+static SCREENSHOT: Mutex<ScreenshotState> = Mutex::new(ScreenshotState::Idle);
+
+/// 会话从框选开始持有，取消、失败或转为贴图时自动清理。
+struct ScreenshotSession;
+
+impl ScreenshotSession {
+    fn begin() -> Option<Self> {
+        let mut state = SCREENSHOT.lock().unwrap();
+        if !matches!(*state, ScreenshotState::Idle) {
+            return None;
+        }
+        *state = ScreenshotState::Preparing { pin_requested: false };
+        Some(Self)
+    }
+
+    fn editor_ready(&self, hwnd: HWND) -> Result<()> {
+        let mut state = SCREENSHOT.lock().unwrap();
+        let pending = matches!(*state, ScreenshotState::Preparing { pin_requested: true });
+        *state = ScreenshotState::Editing(hwnd.0 as usize);
+        if pending {
+            post_pin(hwnd)?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for ScreenshotSession {
+    fn drop(&mut self) {
+        *SCREENSHOT.lock().unwrap() = ScreenshotState::Idle;
+    }
+}
+
+fn post_pin(hwnd: HWND) -> Result<()> {
+    unsafe {
+        PostMessageW(
+            Some(hwnd),
+            bar::COMMAND,
+            WPARAM(usize::from(bar::PIN)),
+            LPARAM(0),
+        )?;
+    }
+    Ok(())
+}
+
+/// 在全局快捷键到达时认领请求，避免截图窗口切换焦点时丢失按键。
+pub fn request_screenshot_pin() -> Result<bool> {
+    let mut state = SCREENSHOT.lock().unwrap();
+    match &mut *state {
+        ScreenshotState::Idle => return Ok(false),
+        ScreenshotState::Preparing { pin_requested } => *pin_requested = true,
+        ScreenshotState::Editing(hwnd) => post_pin(HWND(*hwnd as *mut _))?,
+    }
+    Ok(true)
+}
+
 /// 上次贴出的剪贴板序号；剪贴板没变时贴图键改为恢复历史。
 static LAST_SEQUENCE: AtomicU32 = AtomicU32::new(0);
 static NEXT_CLOSED_ID: AtomicU64 = AtomicU64::new(1);
@@ -1297,6 +1357,10 @@ pub fn open(bounds: Bounds) -> Result<()> {
 /// 截图：冻结整屏后框选，进入截图编辑；截好整屏画面后调用 `captured`。
 /// 阻塞到截图结束（或转成的贴图关闭）。应在独立工作线程调用。
 pub fn screenshot(captured: impl FnOnce()) -> Result<()> {
+    let Some(session) = ScreenshotSession::begin() else {
+        captured();
+        return Ok(());
+    };
     let selected = super::region::select_frozen(captured).map_err(anyhow::Error::msg)?;
     let Some(((x, y, width, height), frozen, backdrop)) = selected else {
         return Ok(());
@@ -1316,6 +1380,7 @@ pub fn screenshot(captured: impl FnOnce()) -> Result<()> {
             frozen,
             backdrop,
             preview: None,
+            session,
         }),
     )
 }
@@ -1324,16 +1389,7 @@ pub fn screenshot(captured: impl FnOnce()) -> Result<()> {
 /// 否则依次恢复最近关闭的贴图；历史也空了就让所有贴图闪一下半透明。
 /// 贴出新图时阻塞到它关闭，应在独立工作线程调用。
 pub fn paste() -> Result<()> {
-    let stage = STAGING.load(Ordering::Acquire);
-    if stage != 0 {
-        unsafe {
-            PostMessageW(
-                Some(HWND(stage as *mut _)),
-                bar::COMMAND,
-                WPARAM(usize::from(bar::PIN)),
-                LPARAM(0),
-            )?;
-        }
+    if request_screenshot_pin()? {
         return Ok(());
     }
     unsafe {
@@ -1512,12 +1568,15 @@ fn run(picture: Picture, origin: POINT, stage: Option<Stage>) -> Result<()> {
             }
             let _ = ShowWindow(hwnd, SW_SHOW);
             if staged {
-                STAGE.with(|s| {
-                    if let Some(stage) = s.borrow().as_ref() {
-                        stage.backdrop.attach(hwnd);
-                    }
-                });
-                STAGING.store(hwnd.0 as usize, Ordering::Release);
+                if let Err(error) = STAGE.with(|s| {
+                    let s = s.borrow();
+                    let stage = s.as_ref().expect("screenshot stage owns its session");
+                    stage.backdrop.attach(hwnd);
+                    stage.session.editor_ready(hwnd)
+                }) {
+                    let _ = DestroyWindow(hwnd);
+                    return Err(error);
+                }
             }
             // 新贴图即选中（辉光变亮）；截图阶段同时显示工具栏。
             ink::activate(hwnd);
@@ -1562,9 +1621,7 @@ fn run(picture: Picture, origin: POINT, stage: Option<Stage>) -> Result<()> {
             Ok(())
         }
     })();
-    if STAGE.with(|s| s.borrow_mut().take()).is_some() {
-        STAGING.store(0, Ordering::Release);
-    }
+    drop(STAGE.with(|s| s.borrow_mut().take()));
     let picture = PICTURE.with(|p| p.borrow_mut().take());
     if let (Some(picture), Some((image, id))) = (picture, CLOSED_PIN.take()) {
         match Closed::from_picture(picture, image, id, &history_dir()) {
@@ -1604,9 +1661,7 @@ fn ctrl_tapped(msg: &MSG) -> bool {
 /// 截图阶段 → 贴图：关闭暗色背景，换成贴图工具栏（默认收起），图片和标注保留。
 fn to_pinned(hwnd: HWND) -> Result<()> {
     ink::drop_tool(hwnd)?;
-    if STAGE.with(|s| s.borrow_mut().take()).is_some() {
-        STAGING.store(0, Ordering::Release);
-    }
+    drop(STAGE.with(|s| s.borrow_mut().take()));
     with_picture(|p| -> Result<()> {
         p.handles = false;
         p.toolbar = false;
@@ -2029,15 +2084,15 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wp: WPARAM, lp: LP
                 hide_zoom_badge(hwnd);
                 let _ = KillTimer(Some(hwnd), FLASH_TIMER);
                 // 截图阶段退出时关闭暗色背景；贴图关闭后压入历史栈供贴图键恢复。
-                if STAGE.with(|s| s.borrow_mut().take()).is_some() {
-                    STAGING.store(0, Ordering::Release);
-                } else {
+                let stage = STAGE.with(|s| s.borrow_mut().take());
+                if stage.is_none() {
                     CLOSED_PIN.set(
                         image_rect(hwnd)
                             .ok()
                             .map(|rect| (rect, NEXT_CLOSED_ID.fetch_add(1, Ordering::Relaxed))),
                     );
                 }
+                drop(stage);
                 let _ = RemovePropW(hwnd, w!("NextGesturesQuickPin"));
                 PostQuitMessage(0);
                 LRESULT(0)
@@ -2361,6 +2416,7 @@ mod tests {
                 frozen: frozen.clone(),
                 backdrop,
                 preview: None,
+                session: ScreenshotSession::begin().expect("no other screenshot in this test"),
             })
         });
         let window = Window(unsafe {
@@ -2423,6 +2479,68 @@ mod tests {
         assert!(CROP_TIMER.get().is_none());
         assert!(PENDING_CROP.get().is_none());
         assert_eq!(image_rect(hwnd)?, final_crop);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "opens native screenshot and pin windows; run alone"]
+    fn desktop_screenshot_keeps_pin_requested_at_mouse_up() -> Result<()> {
+        use std::time::{Duration, Instant};
+        use windows::Win32::System::Threading::GetCurrentProcessId;
+        use windows::core::PCWSTR;
+
+        fn find_own_window(class: PCWSTR) -> Option<HWND> {
+            let mut after = None;
+            while let Ok(hwnd) = unsafe { FindWindowExW(None, after, class, None) } {
+                let mut process = 0;
+                unsafe { GetWindowThreadProcessId(hwnd, Some(&mut process)) };
+                if process == unsafe { GetCurrentProcessId() }
+                    && unsafe { IsWindowVisible(hwnd).as_bool() }
+                {
+                    return Some(hwnd);
+                }
+                after = Some(hwnd);
+            }
+            None
+        }
+
+        fn wait_for(check: impl Fn() -> bool) {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !check() {
+                assert!(Instant::now() < deadline, "expected desktop state did not appear");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+
+        fn post(hwnd: HWND, msg: u32, buttons: usize, x: u16, y: u16) -> Result<()> {
+            let point = LPARAM((u32::from(x) | (u32::from(y) << 16)) as isize);
+            unsafe { PostMessageW(Some(hwnd), msg, WPARAM(buttons), point) }?;
+            Ok(())
+        }
+
+        let selector = || find_own_window(w!("NextGesturesRegionSelector"));
+        let pin = || find_own_window(w!("NextGesturesQuickPin"));
+        let worker = std::thread::spawn(|| screenshot(|| {}));
+        wait_for(|| selector().is_some());
+        let hwnd = selector().unwrap();
+        post(hwnd, WM_LBUTTONDOWN, 1, 160, 160)?;
+        post(hwnd, WM_MOUSEMOVE, 1, 460, 360)?;
+        post(hwnd, WM_LBUTTONUP, 0, 460, 360)?;
+        assert!(request_screenshot_pin()?);
+        wait_for(|| selector().is_none() && pin().is_some());
+        let hwnd = pin().unwrap();
+        let rect = image_rect(hwnd)?;
+        assert_eq!((rect.right - rect.left, rect.bottom - rect.top), (300, 200));
+        post(hwnd, WM_CLOSE, 0, 0, 0)?;
+        worker.join().unwrap()?;
+
+        let worker = std::thread::spawn(|| screenshot(|| {}));
+        wait_for(|| selector().is_some());
+        assert!(request_screenshot_pin()?);
+        post(selector().unwrap(), WM_RBUTTONDOWN, 0, 0, 0)?;
+        worker.join().unwrap()?;
+        assert!(pin().is_none());
+        assert!(!request_screenshot_pin()?);
         Ok(())
     }
 

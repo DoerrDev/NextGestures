@@ -17,6 +17,17 @@ pub fn spawn(app: AppHandle, action: Action) {
 }
 
 pub fn spawn_from_shortcut(app: AppHandle, action: Action, chord: hotkey::Chord) {
+    if matches!(action, Action::Pin) {
+        match gesture_platform::pin::request_screenshot_pin() {
+            Ok(true) => return,
+            Ok(false) => {}
+            Err(error) => {
+                log::warn!("贴图失败: {error:#}");
+                std::thread::spawn(move || crate::engine::toast(&app, &error.to_string()));
+                return;
+            }
+        }
+    }
     spawn_internal(app, action, Some(chord));
 }
 
