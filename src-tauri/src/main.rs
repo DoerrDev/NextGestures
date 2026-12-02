@@ -3,6 +3,7 @@
 mod action;
 mod autostart;
 mod commands;
+mod config_io;
 mod engine;
 mod feedback;
 mod overlay;
@@ -120,6 +121,11 @@ fn main() {
             commands::feedback_chat,
             commands::feedback_submit,
             commands::feedback_ack_unread,
+            config_io::export_config,
+            config_io::pick_import_file,
+            config_io::preview_import,
+            config_io::import_config,
+            config_io::open_config_folder,
         ])
         .setup(move |app| {
             engine::start(app.handle());

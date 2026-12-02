@@ -185,6 +185,43 @@ export const api = {
   feedbackSubmit: (name: string, message: string) =>
     invoke<string>('feedback_submit', { name, message }),
   feedbackAckUnread: () => invoke<void>('feedback_ack_unread'),
+  /** 弹出保存窗口并写入导出文件；用户取消时返回 null */
+  exportConfig: (profileIds: string[], includeAi: boolean, includeSettings: boolean) =>
+    invoke<string | null>('export_config', { profileIds, includeAi, includeSettings }),
+  pickImportFile: () => invoke<string | null>('pick_import_file'),
+  previewImport: (path: string, mode: ImportMode) =>
+    invoke<ImportPreview>('preview_import', { path, mode }),
+  /** 导入前会自动备份当前配置到配置目录下的 backups 文件夹 */
+  importConfig: (path: string, mode: ImportMode) => invoke<ImportReport>('import_config', { path, mode }),
+  openConfigFolder: () => invoke<void>('open_config_folder'),
+}
+
+export type ImportMode = 'overwrite' | 'keep' | 'replace'
+
+export interface ImportReport {
+  added_profiles: number
+  added_gestures: number
+  replaced_gestures: number
+  skipped_gestures: number
+  added_ai: number
+  replaced_ai: number
+  settings: boolean
+  /** 与本地同名的手势，形如「chrome / 复制」 */
+  conflicts: string[]
+  /** 因快捷键重复而被清除快捷键的手势 */
+  cleared_hotkeys: string[]
+  /** 当前版本不支持、已跳过的手势数 */
+  unsupported: number
+}
+
+export interface ImportPreview {
+  file_name: string
+  meta: { app_version: string; exported_at: string; settings: boolean } | null
+  profiles: number
+  gestures: number
+  ai_actions: number
+  has_settings: boolean
+  report: ImportReport
 }
 
 export interface InstalledApp {

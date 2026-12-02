@@ -225,7 +225,7 @@ impl Profile {
         !self.is_global() && self.exe.trim().eq_ignore_ascii_case(exe.trim())
     }
 
-    fn global() -> Self {
+    pub(crate) fn global() -> Self {
         Self { id: "global".into(), name: "Global".into(), exe: String::new(), gestures: vec![], passthrough: false }
     }
 }
@@ -407,7 +407,7 @@ impl Config {
         Ok((config, migrated))
     }
 
-    fn read_document(text: &str) -> Result<(Self, bool, toml::Table)> {
+    pub(crate) fn read_document(text: &str) -> Result<(Self, bool, toml::Table)> {
         let mut config: toml::Table = toml::from_str(text)?;
         let (legacy_ai, polish_notes) = migrate_legacy_ai_actions(&mut config);
         let shortcuts: Vec<LegacyShortcut> = match config.remove("shortcuts") {

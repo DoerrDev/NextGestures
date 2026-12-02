@@ -111,12 +111,17 @@ impl AppState {
 
     /// 修改配置并落盘。先校验快捷键，运行时则一并重新注册；落盘失败时恢复原来的注册。
     pub fn update(&self, update: impl FnOnce(&mut Config) -> Result<()>) -> Result<()> {
+        self.update_with(true, update)
+    }
+
+    /// 与 `update` 相同，但 `strict = false` 时被占用或无效的快捷键只记日志、不阻止保存（用于批量导入）
+    pub fn update_with(&self, strict: bool, update: impl FnOnce(&mut Config) -> Result<()>) -> Result<()> {
         let mut config = self.config.write().unwrap();
         let mut next = config.clone();
         update(&mut next)?;
         let changed = hotkey_spec(&next) != hotkey_spec(&config);
         if changed {
-            self.sync_shortcuts(&next, true)?;
+            self.sync_shortcuts(&next, strict)?;
         }
         if let Err(error) = next.save(&self.path) {
             if changed {

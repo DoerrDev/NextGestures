@@ -7,6 +7,8 @@ import {
   Ban,
   Check,
   Copy,
+  Download,
+  FolderOpen,
   Globe,
   MoreHorizontal,
   Plus,
@@ -14,6 +16,7 @@ import {
   PowerOff,
   Trash2,
   TriangleAlert,
+  Upload,
   Zap,
 } from 'lucide-react'
 import {
@@ -36,6 +39,7 @@ import { findConflicts } from './conflicts'
 import { setLang, t } from './i18n'
 import { describeAction } from './components/ActionEditor'
 import { AiPage } from './components/AiPage'
+import { ConfigIoDialog, summarizeImport, type IoTab } from './components/ConfigIoDialog'
 import { GesturePane, HotkeyThumb } from './components/GesturePane'
 import { ProfileDialog } from './components/ProfileDialog'
 import { Rail } from './components/Rail'
@@ -63,6 +67,7 @@ export function App() {
   const [toast, setToast] = useState('')
   const [confirmRemove, setConfirmRemove] = useState<Profile | null>(null)
   const [menuId, setMenuId] = useState('')
+  const [ioTab, setIoTab] = useState<IoTab | null>(null)
   const [menuPos, setMenuPos] = useState({ x: 0, y: 0 })
   const [update, setUpdate] = useState<Update | null>(null)
   const [versionOpen, setVersionOpen] = useState(false)
@@ -73,7 +78,7 @@ export function App() {
   const pendingMutations = useRef(0)
   const aiHasDraft = useRef(false)
   const editorOpen = useRef(false)
-  editorOpen.current = !!(editing || profileOpen || settingsOpen || confirmRemove || versionOpen)
+  editorOpen.current = !!(editing || profileOpen || settingsOpen || confirmRemove || versionOpen || ioTab)
   const protectAiDraft = useCallback((protectedDraft: boolean) => {
     aiHasDraft.current = protectedDraft
   }, [])
@@ -331,7 +336,58 @@ export function App() {
       <div className="board" hidden={page !== 'gestures'}>
         <aside className="side">
           <div className="side-scroll">
-            <div className="side-label">{t('profiles')}</div>
+            <div className="side-label side-head">
+              {t('profiles')}
+              <button
+                type="button"
+                className={menuId === '#io' ? 'side-manage open' : 'side-manage'}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect()
+                  setMenuPos({ x: r.left, y: r.bottom + 6 })
+                  setMenuId(menuId === '#io' ? '' : '#io')
+                }}
+              >
+                <MoreHorizontal size={14} strokeWidth={2} />
+                {t('manage')}
+              </button>
+              {menuId === '#io' && (
+                <>
+                  <div className="prof-menu-mask" onClick={() => setMenuId('')} />
+                  <div className="prof-menu" style={{ left: menuPos.x, top: menuPos.y }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuId('')
+                        setIoTab('import')
+                      }}
+                    >
+                      <Download size={13} strokeWidth={2} />
+                      {t('importConfig')}…
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuId('')
+                        setIoTab('export')
+                      }}
+                    >
+                      <Upload size={13} strokeWidth={2} />
+                      {t('exportConfig')}…
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuId('')
+                        void api.openConfigFolder().catch((e) => flash(String(e)))
+                      }}
+                    >
+                      <FolderOpen size={13} strokeWidth={2} />
+                      {t('openConfigFolder')}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
             {config.profiles.map((p, i) => (
               <div
                 key={p.id}
@@ -628,6 +684,27 @@ export function App() {
         </main>
       </div>
 
+      {ioTab && (
+        <ConfigIoDialog
+          config={config}
+          initialTab={ioTab}
+          onClose={() => setIoTab(null)}
+          onExported={(path) => {
+            setIoTab(null)
+            flash(t('exportDone') + path)
+          }}
+          onImported={(report) => {
+            setIoTab(null)
+            setEditing(null)
+            void reload()
+              .then((cfg) => {
+                if (!cfg.profiles.some((p) => p.id === activeId)) setActiveId('global')
+              })
+              .catch((e) => flash(String(e)))
+            flash(`${t('importDone')}：${summarizeImport(report)}`)
+          }}
+        />
+      )}
       {profileOpen && (
         <ProfileDialog onSave={saveProfile} onClose={() => setProfileOpen(false)} />
       )}
