@@ -944,11 +944,9 @@ textarea {
 }
 
 .version-update {
-  display: grid;
-  gap: var(--spacing-8);
-  margin-top: var(--spacing-16);
-  padding-top: var(--spacing-16);
-  border-top: 1px solid var(--color-charcoal-ink);
+  margin-bottom: var(--spacing-16);
+  padding-bottom: var(--spacing-16);
+  border-bottom: 1px solid var(--color-charcoal-ink);
 }
 
 .dialog-head {

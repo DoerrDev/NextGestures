@@ -13,6 +13,26 @@ interface Props {
   onClose: () => void
 }
 
+const versionHeading = /^#{1,6}[ \t]+v(\d+\.\d+\.\d+(?:-[\w.-]+)?)(?=[ \t\r\n]|$)/gm
+const versionOrder = new Intl.Collator('en', { numeric: true })
+
+function mergeReleaseNotes(local: string, remote: string) {
+  const versions = new Map<string, string>()
+  const otherNotes: string[] = []
+  for (const notes of [local, remote]) {
+    const headings = [...notes.matchAll(versionHeading)]
+    const intro = notes.slice(0, headings[0]?.index ?? notes.length).trim()
+    if (intro && !otherNotes.includes(intro)) otherNotes.unshift(intro)
+    for (const [index, heading] of headings.entries()) {
+      versions.set(heading[1], notes.slice(heading.index, headings[index + 1]?.index).trim())
+    }
+  }
+  const history = [...versions]
+    .sort(([a], [b]) => versionOrder.compare(b, a))
+    .map(([, notes]) => notes)
+  return [...otherNotes, ...history].join('\n\n')
+}
+
 function ReleaseNotes({ body }: { body: string }) {
   return (
     <div className="release-notes">
@@ -34,9 +54,8 @@ export function VersionDialog({ version, update, updateStatus, onCheck, onClose 
   const [installing, setInstalling] = useState(false)
   const [error, setError] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
-  const headingVersion = bundledNotes.trimStart().match(/^#{1,6}\s+v(\S+)/)?.[1]
-  const currentNotes = headingVersion === version ? bundledNotes : ''
   const availableUpdate = updateStatus === 'checked' ? update : null
+  const notes = mergeReleaseNotes(bundledNotes, availableUpdate?.body ?? '')
 
   useEffect(() => {
     const element = dialog.current
@@ -77,9 +96,6 @@ export function VersionDialog({ version, update, updateStatus, onCheck, onClose 
         <h2 id="version-dialog-title">{t('updateCurrent')} v{version}</h2>
       </div>
       <div className="dialog-body">
-        <section aria-label={t('versionNotes')}>
-          {currentNotes ? <ReleaseNotes body={currentNotes} /> : <p>{t('versionNotesMissing')}</p>}
-        </section>
         <section className="version-update" aria-label={t('updateSection')}>
           <p role="status">
             {updateStatus === 'checking' ? t('updateChecking') :
@@ -87,7 +103,9 @@ export function VersionDialog({ version, update, updateStatus, onCheck, onClose 
                 availableUpdate ? <strong>{t('updateAvailable')} v{availableUpdate.version}</strong> :
                   t('updateUpToDate')}
           </p>
-          {availableUpdate?.body && <ReleaseNotes body={availableUpdate.body} />}
+        </section>
+        <section aria-label={t('versionNotes')}>
+          {notes ? <ReleaseNotes body={notes} /> : <p>{t('versionNotesMissing')}</p>}
         </section>
       </div>
       <div className="dialog-foot">
