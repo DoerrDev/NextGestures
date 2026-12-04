@@ -35,6 +35,7 @@ export type Action =
   | { kind: 'hotkey'; keys: string[] }
   | { kind: 'key_sequence'; steps?: string[][]; events?: KeySequenceEvent[] }
   | { kind: 'open_url'; url: string }
+  | { kind: 'http_request'; method: string; url: string; headers?: { name: string; value: string }[]; body?: string; show_response?: boolean }
 
 export interface Gesture {
   id: string

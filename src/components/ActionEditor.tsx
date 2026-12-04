@@ -5,6 +5,7 @@ import {
   CircleSlash,
   Ellipsis,
   ExternalLink,
+  Globe,
   Keyboard,
   ListOrdered,
   Pin,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import { api, type Action, type AiAction } from '../api'
 import { t, type Key } from '../i18n'
+import { parseCurl } from '../curl'
 import { aiIcon } from './aiIcons'
 import { HotkeyRecorder } from './HotkeyRecorder'
 import { KeySequenceRecorder } from './KeySequenceRecorder'
@@ -37,6 +39,7 @@ const KIND_LABEL: Record<EditorKind, Key> = {
   hotkey: 'actionHotkey',
   key_sequence: 'actionKeySequence',
   open_url: 'actionOpenUrl',
+  http_request: 'actionHttpRequest',
   screenshot: 'actionScreenshot',
   pin: 'actionPin',
   record_region: 'actionRecordRegion',
@@ -54,6 +57,7 @@ const COMMON_TILES: { kind: EditorKind; label: Key; icon: LucideIcon }[] = [
 
 const MORE_TILES: { kind: EditorKind; label: Key; icon: LucideIcon }[] = [
   { kind: 'key_sequence', label: 'tileKeySequence', icon: ListOrdered },
+  { kind: 'http_request', label: 'tileHttpRequest', icon: Globe },
   { kind: 'none', label: 'tileNone', icon: CircleSlash },
 ]
 
@@ -129,14 +133,18 @@ function blank(kind: EditorKind): Action {
       return { kind }
     case 'open_url':
       return { kind, url: 'https://www.google.com/search?q={selection}' }
+    case 'http_request':
+      return { kind, method: 'POST', url: 'https://', headers: [], body: '' }
     default:
       return { kind: 'none' }
   }
 }
 
 export function ActionEditor({ action, aiActions, onChange, onError, onRecordingChange, recordDisabled = false }: Props) {
+  const [curlText, setCurlText] = useState('')
   const isAiAction = action.kind === 'ai_custom'
   const canTest = action.kind === 'launch_app' || action.kind === 'hotkey' || action.kind === 'open_url' || action.kind === 'command'
+    || action.kind === 'http_request'
 
   const test = async () => {
     try {
@@ -207,6 +215,71 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
         </div>
       )}
 
+      {action.kind === 'http_request' && (() => {
+        const headers = action.headers ?? []
+        const setHeaders = (next: { name: string; value: string }[]) => onChange({ ...action, headers: next })
+        const importCurl = (text: string) => {
+          const parsed = parseCurl(text)
+          if (!parsed) return onError(t('curlParseFailed'))
+          onChange({ ...action, ...parsed })
+        }
+        return (
+          <>
+            <div className="field">
+              <label htmlFor="http-curl">{t('curlImport')}</label>
+              <textarea id="http-curl" rows={2} value={curlText} placeholder="curl -X POST https://… -H '…' -d '…'"
+                onChange={(e) => setCurlText(e.target.value)} />
+              <button type="button" className="btn-outline subtle" style={{ marginTop: 6 }} disabled={!curlText.trim()}
+                onClick={() => { importCurl(curlText); setCurlText('') }}>
+                {t('curlImportBtn')}
+              </button>
+            </div>
+            <div className="field">
+              <label htmlFor="http-url">{t('url')}</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <select value={action.method} aria-label={t('httpMethod')}
+                  onChange={(e) => onChange({ ...action, method: e.target.value })}>
+                  {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+                <input id="http-url" type="text" style={{ flex: 1 }} value={action.url}
+                  placeholder="https://example.com/api" onChange={(e) => onChange({ ...action, url: e.target.value })} />
+              </div>
+            </div>
+            <div className="field">
+              <label>{t('httpHeaders')}</label>
+              {headers.map((h, i) => (
+                <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
+                  <input type="text" placeholder="Content-Type" value={h.name}
+                    onChange={(e) => setHeaders(headers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                  <input type="text" style={{ flex: 1 }} placeholder="application/json" value={h.value}
+                    onChange={(e) => setHeaders(headers.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
+                  <button type="button" className="btn-outline subtle" aria-label={t('httpRemoveHeader')}
+                    onClick={() => setHeaders(headers.filter((_, j) => j !== i))}>×</button>
+                </div>
+              ))}
+              <button type="button" className="btn-outline subtle"
+                onClick={() => setHeaders([...headers, { name: '', value: '' }])}>
+                {t('httpAddHeader')}
+              </button>
+            </div>
+            <div className="field">
+              <label htmlFor="http-body">{t('httpBody')}</label>
+              <textarea id="http-body" rows={5} value={action.body ?? ''}
+                placeholder={'{"text": "{selection_json}"}'}
+                onChange={(e) => onChange({ ...action, body: e.target.value })} />
+              <p className="card-desc" style={{ whiteSpace: 'normal', marginTop: 6 }}>{t('httpHint')}</p>
+            </div>
+            <div className="field">
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={action.show_response ?? false}
+                  onChange={(e) => onChange({ ...action, show_response: e.target.checked })} />
+                {t('httpShowResponse')}
+              </label>
+            </div>
+          </>
+        )
+      })()}
+
       {canTest && (
         <button type="button" className="btn-outline subtle" onClick={test}
           disabled={action.kind === 'launch_app' && !action.app_id}>
@@ -234,6 +307,8 @@ export function describeAction(action: Action, aiActions: AiAction[]): string {
         : action.steps?.map((step) => step.join('+')).join(' → ') || t('actionKeySequence')
     case 'open_url':
       return action.url
+    case 'http_request':
+      return `${action.method} ${action.url}`
     default:
       return t(KIND_LABEL[action.kind])
   }

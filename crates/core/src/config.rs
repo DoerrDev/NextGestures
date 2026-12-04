@@ -122,6 +122,30 @@ pub enum Action {
     },
     /// 用默认浏览器打开链接，`{selection}` 会替换成当前选中的文字
     OpenUrl { url: String },
+    /// 发送 HTTP(S) 请求。`{selection}` 在 url 中按 URL 编码替换，在请求头 / 请求体中原样替换，
+    /// `{selection_json}` 替换为 JSON 字符串转义后的选中文字（不含外层引号）
+    HttpRequest {
+        #[serde(default = "default_http_method")]
+        method: String,
+        url: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        headers: Vec<HttpHeader>,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        body: String,
+        /// true 时在提示里附带响应内容的开头部分
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        show_response: bool,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HttpHeader {
+    pub name: String,
+    pub value: String,
+}
+
+fn default_http_method() -> String {
+    "POST".into()
 }
 
 impl Default for Action {
@@ -661,6 +685,14 @@ impl Config {
         if let Action::LaunchApp { app_id, .. } = &gesture.action {
             anyhow::ensure!(!app_id.trim().is_empty(), "请先选择要启动的程序");
         }
+        if let Action::HttpRequest { method, url, .. } = &gesture.action {
+            anyhow::ensure!(
+                matches!(method.as_str(), "GET" | "POST" | "PUT" | "PATCH" | "DELETE"),
+                "不支持的请求方法: {method}"
+            );
+            let url = url.trim().to_ascii_lowercase();
+            anyhow::ensure!(url.starts_with("https://") || url.starts_with("http://"), "请求地址需以 http:// 或 https:// 开头");
+        }
         anyhow::ensure!(
             !gesture.left_click || (gesture.trigger == Some(TriggerButton::Right) && !gesture.points.is_empty()),
             "终点左键点击需要右键轨迹"
@@ -849,6 +881,7 @@ fn describe_action(action: &Action) -> String {
         }
         Action::KeySequence { .. } => "按键序列".into(),
         Action::OpenUrl { url } => format!("打开网址 {url}"),
+        Action::HttpRequest { method, url, .. } => format!("HTTP {method} {url}"),
     }
 }
 
@@ -1363,5 +1396,26 @@ kind = "ai_polish"
         let serialized = toml::to_string_pretty(&config).unwrap();
         let restored: Config = toml::from_str(&serialized).unwrap();
         assert_eq!(restored.profiles[0].gestures[0].action, recorded);
+    }
+
+    #[test]
+    fn http_request_action_round_trips_and_defaults() {
+        let action = Action::HttpRequest {
+            method: "POST".into(),
+            url: "https://x.test/api".into(),
+            headers: vec![HttpHeader { name: "Authorization".into(), value: "Bearer t".into() }],
+            body: "{\"q\":\"{selection_json}\"}".into(),
+            show_response: true,
+        };
+        let mut config = config_with_gestures();
+        config.profiles[0].gestures[0].action = action.clone();
+        let restored: Config = toml::from_str(&toml::to_string_pretty(&config).unwrap()).unwrap();
+        assert_eq!(restored.profiles[0].gestures[0].action, action);
+
+        let minimal: Action = toml::from_str("kind = 'http_request'\nurl = 'https://x.test'").unwrap();
+        assert_eq!(minimal, Action::HttpRequest {
+            method: "POST".into(), url: "https://x.test".into(), headers: vec![], body: String::new(),
+            show_response: false,
+        });
     }
 }

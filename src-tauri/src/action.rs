@@ -2,7 +2,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use gesture_core::Action;
+use gesture_core::{Action, HttpHeader};
 use gesture_platform::{clipboard, hotkey, input, shell, window};
 use tauri::{AppHandle, Manager};
 
@@ -44,7 +44,7 @@ fn spawn_internal(app: AppHandle, action: Action, chord: Option<hotkey::Chord>) 
         if let Err(e) = run(&app, &action) {
             log::error!("执行动作失败: {e:#}");
             // The AI worker handles errors after it starts. This covers launch and URL errors.
-            if action.is_ai() || matches!(action, Action::LaunchApp { .. } | Action::OpenUrl { .. }) {
+            if action.is_ai() || matches!(action, Action::LaunchApp { .. } | Action::OpenUrl { .. } | Action::HttpRequest { .. }) {
                 crate::engine::toast(&app, &e.to_string());
             }
         }
@@ -89,10 +89,61 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
             Ok(())
         }
         Action::OpenUrl { url } => open_url(url),
+        Action::HttpRequest { method, url, headers, body, show_response } => {
+            let (status, response) = send_http_request(method, url, headers, body, *show_response)?;
+            let preview: String = response.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
+            let message = if preview.is_empty() {
+                format!("请求已发送 ({status})")
+            } else {
+                format!("请求已发送 ({status}): {preview}")
+            };
+            crate::engine::toast(app, &message);
+            Ok(())
+        }
     }
 }
 
 const SELECTION: &str = "{selection}";
+const SELECTION_JSON: &str = "{selection_json}";
+
+fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str, show_response: bool) -> Result<(u16, String)> {
+    let uses_selection = |s: &str| s.contains(SELECTION) || s.contains(SELECTION_JSON);
+    let needs_text = uses_selection(url)
+        || uses_selection(body)
+        || headers.iter().any(|h| uses_selection(&h.name) || uses_selection(&h.value));
+    let text = if needs_text {
+        clipboard::read_selection().unwrap_or_default().trim().to_string()
+    } else {
+        String::new()
+    };
+    let json_text = {
+        let quoted = serde_json::to_string(&text)?;
+        quoted[1..quoted.len() - 1].to_string()
+    };
+    let raw = |s: &str| s.replace(SELECTION_JSON, &json_text).replace(SELECTION, &text);
+
+    let url = url.replace(SELECTION_JSON, &json_text).replace(SELECTION, &percent_encode(&text));
+    let url = url.trim();
+    anyhow::ensure!(
+        url.starts_with("https://") || url.starts_with("http://"),
+        "请求地址需以 http:// 或 https:// 开头"
+    );
+    let method = reqwest::Method::from_bytes(method.trim().to_ascii_uppercase().as_bytes())
+        .with_context(|| format!("不支持的请求方法: {method}"))?;
+    let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(15)).build()?;
+    let mut request = client.request(method, url);
+    for header in headers.iter().filter(|h| !h.name.trim().is_empty()) {
+        request = request.header(header.name.trim(), raw(&header.value));
+    }
+    if !body.is_empty() {
+        request = request.body(raw(body));
+    }
+    let response = request.send().context("请求失败")?;
+    let status = response.status();
+    anyhow::ensure!(status.is_success(), "请求失败: HTTP {}", status.as_u16());
+    let text = if show_response { response.text().unwrap_or_default() } else { String::new() };
+    Ok((status.as_u16(), text))
+}
 
 fn open_url(template: &str) -> Result<()> {
     let url = if template.contains(SELECTION) {
