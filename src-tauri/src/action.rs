@@ -2,7 +2,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use gesture_core::{Action, HttpHeader};
+use gesture_core::{Action, HttpHeader, HttpResponse};
 use gesture_platform::{clipboard, hotkey, input, shell, window};
 use tauri::{AppHandle, Manager};
 
@@ -89,15 +89,25 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
             Ok(())
         }
         Action::OpenUrl { url } => open_url(url),
-        Action::HttpRequest { method, url, headers, body, show_response } => {
-            let (status, response) = send_http_request(method, url, headers, body, *show_response)?;
-            let preview: String = response.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
-            let message = if preview.is_empty() {
-                format!("请求已发送 ({status})")
-            } else {
-                format!("请求已发送 ({status}): {preview}")
-            };
-            crate::engine::toast(app, &message);
+        Action::HttpRequest { method, url, headers, body, response } => {
+            let reply = send_http_request(method, url, headers, body)?;
+            let status = reply.status;
+            let shown = if reply.body.trim().is_empty() { "（响应内容为空）".to_string() } else { reply.body.clone() };
+            if !reply.ok {
+                crate::quickformater::show_card(format!("请求失败 · HTTP {status}"), shown, true);
+                return Ok(());
+            }
+            match response {
+                HttpResponse::Notice => crate::engine::toast(app, &format!("请求已发送 ({status})")),
+                HttpResponse::Popup => crate::quickformater::show_card(format!("HTTP {status}"), shown, false),
+                HttpResponse::Copy if reply.body.is_empty() => {
+                    crate::engine::toast(app, &format!("请求已发送 ({status})，响应为空"));
+                }
+                HttpResponse::Copy => {
+                    clipboard::set_text(&reply.body)?;
+                    crate::engine::toast(app, &format!("已复制响应内容 ({status})"));
+                }
+            }
             Ok(())
         }
     }
@@ -106,7 +116,14 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
 const SELECTION: &str = "{selection}";
 const SELECTION_JSON: &str = "{selection_json}";
 
-fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str, show_response: bool) -> Result<(u16, String)> {
+struct HttpReply {
+    status: u16,
+    ok: bool,
+    /// JSON 响应会格式化后返回
+    body: String,
+}
+
+fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str) -> Result<HttpReply> {
     let uses_selection = |s: &str| s.contains(SELECTION) || s.contains(SELECTION_JSON);
     let needs_text = uses_selection(url)
         || uses_selection(body)
@@ -116,6 +133,7 @@ fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str
     } else {
         String::new()
     };
+    anyhow::ensure!(!needs_text || !text.is_empty(), "没有取到选中的文字，请先选中内容");
     let json_text = {
         let quoted = serde_json::to_string(&text)?;
         quoted[1..quoted.len() - 1].to_string()
@@ -140,9 +158,14 @@ fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str
     }
     let response = request.send().context("请求失败")?;
     let status = response.status();
-    anyhow::ensure!(status.is_success(), "请求失败: HTTP {}", status.as_u16());
-    let text = if show_response { response.text().unwrap_or_default() } else { String::new() };
-    Ok((status.as_u16(), text))
+    let mut bytes = Vec::new();
+    let _ = std::io::Read::read_to_end(&mut std::io::Read::take(response, 256 * 1024), &mut bytes);
+    let text = String::from_utf8_lossy(&bytes).trim().to_string();
+    let body = serde_json::from_str::<serde_json::Value>(&text)
+        .ok()
+        .and_then(|value| serde_json::to_string_pretty(&value).ok())
+        .unwrap_or(text);
+    Ok(HttpReply { status: status.as_u16(), ok: status.is_success(), body })
 }
 
 fn open_url(template: &str) -> Result<()> {

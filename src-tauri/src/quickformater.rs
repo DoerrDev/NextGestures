@@ -269,6 +269,19 @@ pub fn spawn(_app: &AppHandle, action: &Action, ai: &AiSettings) -> Result<()> {
     }
 }
 
+/// 在光标旁弹出一张可滚动、可复制的结果卡片，立即返回
+pub fn show_card(title: String, text: String, error: bool) {
+    #[cfg(windows)]
+    {
+        let cursor = gesture_platform::input::cursor_pos();
+        let _ = std::thread::Builder::new()
+            .name("result-card".into())
+            .spawn(move || native::show_result(cursor, error, &title, &text));
+    }
+    #[cfg(not(windows))]
+    let _ = (title, text, error);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

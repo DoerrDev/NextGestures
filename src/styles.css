@@ -2290,3 +2290,109 @@ button.ai-ico.on { background: var(--color-sky-crayon); box-shadow: var(--shadow
   margin-right: auto;
   overflow-wrap: anywhere;
 }
+
+/* HTTP 请求动作 */
+.http-curl {
+  margin-bottom: var(--spacing-16);
+  padding: 6px 10px;
+  border: 2px dashed var(--color-pencil-gray);
+}
+
+.http-curl summary {
+  cursor: pointer;
+  font-size: var(--text-caption);
+  color: var(--color-pencil-gray);
+}
+
+.http-curl[open] summary {
+  margin-bottom: var(--spacing-8);
+}
+
+.http-curl textarea {
+  min-height: 60px;
+  margin-bottom: var(--spacing-8);
+}
+
+.http-url-row {
+  display: flex;
+  gap: var(--spacing-8);
+}
+
+.http-url-row select {
+  flex: none;
+  width: 96px;
+}
+
+.http-url-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.http-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: var(--spacing-12);
+  border-bottom: 2px solid var(--color-charcoal-ink);
+}
+
+.http-tab {
+  margin-bottom: -2px;
+  padding: 5px 12px;
+  background: none;
+  border: 2px solid transparent;
+  border-bottom: 0;
+  font-family: inherit;
+  font-size: var(--text-body);
+  color: var(--color-pencil-gray);
+  cursor: pointer;
+}
+
+.http-tab.on {
+  background: var(--color-frost-white);
+  border-color: var(--color-charcoal-ink);
+  color: var(--color-charcoal-ink);
+  font-weight: 700;
+}
+
+.http-count {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--color-sky-crayon);
+  color: var(--color-charcoal-ink);
+  font-size: 10px;
+}
+
+.http-panel {
+  margin-bottom: var(--spacing-16);
+}
+
+.http-headers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px;
+  gap: 6px var(--spacing-8);
+  margin-bottom: var(--spacing-8);
+}
+
+.http-x {
+  width: 34px;
+  padding: 0;
+}
+
+.http-radio {
+  display: flex;
+  gap: var(--spacing-8);
+  align-items: flex-start;
+  margin-bottom: var(--spacing-12);
+  cursor: pointer;
+}
+
+.http-radio input {
+  margin-top: 3px;
+}
+
+.http-radio small {
+  display: block;
+  color: var(--color-pencil-gray);
+  font-size: var(--text-caption);
+}

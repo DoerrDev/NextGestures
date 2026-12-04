@@ -5,5 +5,5 @@ pub mod recognizer;
 pub mod transfer;
 
 pub use config::{Action, AiAction, ResultMode, AiSettings, Config, FireMode, Gesture, Profile, Region, Settings, TriggerButton, WheelDir};
-pub use config::{HttpHeader, KeySequenceEvent};
+pub use config::{HttpHeader, HttpResponse, KeySequenceEvent};
 pub use recognizer::Point;

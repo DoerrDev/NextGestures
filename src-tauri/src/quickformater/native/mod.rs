@@ -257,6 +257,20 @@ fn show_notice(anchor: RECT, kind: Kind, text: &str, timeout: u32) {
     }
 }
 
+/// 在光标旁弹出结果卡片（HTTP 请求动作用），阻塞到卡片被关闭
+pub(super) fn show_result(cursor: (i32, i32), error: bool, title: &str, text: &str) {
+    unsafe {
+        let _ = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+    let _hooks = ScopedHooks::install(message_queue());
+    let kind = if error { Kind::Error } else { Kind::Result };
+    card(anchor::mouse_rect(cursor), kind, title, text, None, 0);
+    if popup::is_open() {
+        message_loop(|message| !matches!(message, WM_APP_ESC | WM_APP_OUTSIDE));
+        popup::close();
+    }
+}
+
 fn message_loop(mut thread_message: impl FnMut(u32) -> bool) {
     unsafe {
         let mut message = MSG::default();

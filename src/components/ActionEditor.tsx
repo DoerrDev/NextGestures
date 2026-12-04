@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import {
   AppWindow,
   Circle,
@@ -134,7 +134,7 @@ function blank(kind: EditorKind): Action {
     case 'open_url':
       return { kind, url: 'https://www.google.com/search?q={selection}' }
     case 'http_request':
-      return { kind, method: 'POST', url: 'https://', headers: [], body: '' }
+      return { kind, method: 'POST', url: 'https://', headers: [], body: '', response: 'notice' }
     default:
       return { kind: 'none' }
   }
@@ -142,6 +142,7 @@ function blank(kind: EditorKind): Action {
 
 export function ActionEditor({ action, aiActions, onChange, onError, onRecordingChange, recordDisabled = false }: Props) {
   const [curlText, setCurlText] = useState('')
+  const [httpTab, setHttpTab] = useState<'headers' | 'body' | 'response'>('headers')
   const isAiAction = action.kind === 'ai_custom'
   const canTest = action.kind === 'launch_app' || action.kind === 'hotkey' || action.kind === 'open_url' || action.kind === 'command'
     || action.kind === 'http_request'
@@ -217,65 +218,93 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
 
       {action.kind === 'http_request' && (() => {
         const headers = action.headers ?? []
+        const response = action.response ?? 'notice'
         const setHeaders = (next: { name: string; value: string }[]) => onChange({ ...action, headers: next })
-        const importCurl = (text: string) => {
-          const parsed = parseCurl(text)
+        const importCurl = () => {
+          const parsed = parseCurl(curlText)
           if (!parsed) return onError(t('curlParseFailed'))
           onChange({ ...action, ...parsed })
+          setCurlText('')
         }
         return (
           <>
-            <div className="field">
-              <label htmlFor="http-curl">{t('curlImport')}</label>
-              <textarea id="http-curl" rows={2} value={curlText} placeholder="curl -X POST https://… -H '…' -d '…'"
-                onChange={(e) => setCurlText(e.target.value)} />
-              <button type="button" className="btn-outline subtle" style={{ marginTop: 6 }} disabled={!curlText.trim()}
-                onClick={() => { importCurl(curlText); setCurlText('') }}>
+            <details className="http-curl">
+              <summary>{t('curlImport')}</summary>
+              <textarea rows={3} value={curlText} aria-label={t('curlImport')}
+                placeholder="curl -X POST https://… -H '…' -d '…'" onChange={(e) => setCurlText(e.target.value)} />
+              <button type="button" className="btn-outline subtle" disabled={!curlText.trim()} onClick={importCurl}>
                 {t('curlImportBtn')}
               </button>
-            </div>
+            </details>
+
             <div className="field">
               <label htmlFor="http-url">{t('url')}</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="http-url-row">
                 <select value={action.method} aria-label={t('httpMethod')}
                   onChange={(e) => onChange({ ...action, method: e.target.value })}>
                   {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
-                <input id="http-url" type="text" style={{ flex: 1 }} value={action.url}
-                  placeholder="https://example.com/api" onChange={(e) => onChange({ ...action, url: e.target.value })} />
+                <input id="http-url" type="text" value={action.url} placeholder="https://example.com/api"
+                  onChange={(e) => onChange({ ...action, url: e.target.value })} />
               </div>
             </div>
-            <div className="field">
-              <label>{t('httpHeaders')}</label>
-              {headers.map((h, i) => (
-                <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-                  <input type="text" placeholder="Content-Type" value={h.name}
-                    onChange={(e) => setHeaders(headers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                  <input type="text" style={{ flex: 1 }} placeholder="application/json" value={h.value}
-                    onChange={(e) => setHeaders(headers.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
-                  <button type="button" className="btn-outline subtle" aria-label={t('httpRemoveHeader')}
-                    onClick={() => setHeaders(headers.filter((_, j) => j !== i))}>×</button>
-                </div>
+
+            <div className="http-tabs" role="tablist">
+              {(['headers', 'body', 'response'] as const).map((id) => (
+                <button key={id} type="button" role="tab" aria-selected={httpTab === id}
+                  className={httpTab === id ? 'http-tab on' : 'http-tab'} onClick={() => setHttpTab(id)}>
+                  {t(id === 'headers' ? 'httpHeaders' : id === 'body' ? 'httpBody' : 'httpResponse')}
+                  {id === 'headers' && headers.length > 0 && <span className="http-count">{headers.length}</span>}
+                </button>
               ))}
-              <button type="button" className="btn-outline subtle"
-                onClick={() => setHeaders([...headers, { name: '', value: '' }])}>
-                {t('httpAddHeader')}
-              </button>
             </div>
-            <div className="field">
-              <label htmlFor="http-body">{t('httpBody')}</label>
-              <textarea id="http-body" rows={5} value={action.body ?? ''}
-                placeholder={'{"text": "{selection_json}"}'}
-                onChange={(e) => onChange({ ...action, body: e.target.value })} />
-              <p className="card-desc" style={{ whiteSpace: 'normal', marginTop: 6 }}>{t('httpHint')}</p>
-            </div>
-            <div className="field">
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input type="checkbox" checked={action.show_response ?? false}
-                  onChange={(e) => onChange({ ...action, show_response: e.target.checked })} />
-                {t('httpShowResponse')}
-              </label>
-            </div>
+
+            {httpTab === 'headers' && (
+              <div className="http-panel">
+                {headers.length > 0 && (
+                  <div className="http-headers">
+                    {headers.map((h, i) => (
+                      <Fragment key={i}>
+                        <input type="text" placeholder="Content-Type" aria-label={t('httpHeaderName')} value={h.name}
+                          onChange={(e) => setHeaders(headers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                        <input type="text" placeholder="application/json" aria-label={t('httpHeaderValue')} value={h.value}
+                          onChange={(e) => setHeaders(headers.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
+                        <button type="button" className="btn-outline subtle http-x" aria-label={t('httpRemoveHeader')}
+                          onClick={() => setHeaders(headers.filter((_, j) => j !== i))}>×</button>
+                      </Fragment>
+                    ))}
+                  </div>
+                )}
+                <button type="button" className="btn-outline subtle"
+                  onClick={() => setHeaders([...headers, { name: '', value: '' }])}>
+                  {t('httpAddHeader')}
+                </button>
+              </div>
+            )}
+
+            {httpTab === 'body' && (
+              <div className="http-panel">
+                <textarea rows={6} value={action.body ?? ''} aria-label={t('httpBody')}
+                  placeholder={'{"text": "{selection_json}"}'}
+                  onChange={(e) => onChange({ ...action, body: e.target.value })} />
+                <p className="card-desc" style={{ whiteSpace: 'normal', marginTop: 6 }}>{t('httpHint')}</p>
+              </div>
+            )}
+
+            {httpTab === 'response' && (
+              <div className="http-panel" role="radiogroup" aria-label={t('httpResponse')}>
+                {(['notice', 'popup', 'copy'] as const).map((mode) => (
+                  <label key={mode} className="http-radio">
+                    <input type="radio" name="http-response" checked={response === mode}
+                      onChange={() => onChange({ ...action, response: mode })} />
+                    <span>
+                      {t(mode === 'notice' ? 'httpRespNotice' : mode === 'popup' ? 'httpRespPopup' : 'httpRespCopy')}
+                      <small>{t(mode === 'notice' ? 'httpRespNoticeHint' : mode === 'popup' ? 'httpRespPopupHint' : 'httpRespCopyHint')}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
           </>
         )
       })()}

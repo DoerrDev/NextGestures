@@ -132,10 +132,28 @@ pub enum Action {
         headers: Vec<HttpHeader>,
         #[serde(default, skip_serializing_if = "String::is_empty")]
         body: String,
-        /// true 时在提示里附带响应内容的开头部分
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        show_response: bool,
+        /// 请求成功后怎样处理响应内容
+        #[serde(default, skip_serializing_if = "HttpResponse::is_default")]
+        response: HttpResponse,
     },
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HttpResponse {
+    /// 只弹出「请求已发送」提示
+    #[default]
+    Notice,
+    /// 在光标旁的卡片中显示响应内容
+    Popup,
+    /// 把响应内容复制到剪贴板
+    Copy,
+}
+
+impl HttpResponse {
+    fn is_default(&self) -> bool {
+        *self == Self::Notice
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1405,7 +1423,7 @@ kind = "ai_polish"
             url: "https://x.test/api".into(),
             headers: vec![HttpHeader { name: "Authorization".into(), value: "Bearer t".into() }],
             body: "{\"q\":\"{selection_json}\"}".into(),
-            show_response: true,
+            response: HttpResponse::Popup,
         };
         let mut config = config_with_gestures();
         config.profiles[0].gestures[0].action = action.clone();
@@ -1415,7 +1433,7 @@ kind = "ai_polish"
         let minimal: Action = toml::from_str("kind = 'http_request'\nurl = 'https://x.test'").unwrap();
         assert_eq!(minimal, Action::HttpRequest {
             method: "POST".into(), url: "https://x.test".into(), headers: vec![], body: String::new(),
-            show_response: false,
+            response: HttpResponse::Notice,
         });
     }
 }
