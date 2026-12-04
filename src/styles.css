@@ -2374,9 +2374,25 @@ button.ai-ico.on { background: var(--color-sky-crayon); box-shadow: var(--shadow
   margin-bottom: var(--spacing-8);
 }
 
-.http-x {
-  width: 34px;
+.http-remove-header {
+  display: grid;
+  place-items: center;
   padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-charcoal-ink);
+}
+
+.http-remove-header:hover,
+.http-remove-header:focus-visible {
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  color: var(--color-danger);
+}
+
+.http-remove-header:focus-visible {
+  outline: 2px solid var(--color-danger);
+  outline-offset: -2px;
 }
 
 .http-radio {

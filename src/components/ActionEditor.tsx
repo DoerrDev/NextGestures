@@ -11,6 +11,7 @@ import {
   Pin,
   Play,
   Scissors,
+  Trash2,
   type LucideIcon,
 } from 'lucide-react'
 import { api, type Action, type AiAction } from '../api'
@@ -269,8 +270,11 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
                           onChange={(e) => setHeaders(headers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
                         <input type="text" placeholder="application/json" aria-label={t('httpHeaderValue')} value={h.value}
                           onChange={(e) => setHeaders(headers.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
-                        <button type="button" className="btn-outline subtle http-x" aria-label={t('httpRemoveHeader')}
-                          onClick={() => setHeaders(headers.filter((_, j) => j !== i))}>×</button>
+                        <button type="button" className="http-remove-header" aria-label={t('httpRemoveHeader')}
+                          title={t('httpRemoveHeader')}
+                          onClick={() => setHeaders(headers.filter((_, j) => j !== i))}>
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
                       </Fragment>
                     ))}
                   </div>
