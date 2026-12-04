@@ -1,4 +1,6 @@
 //! 悬浮结果窗：显示翻译（流式增长）、提示信息或错误。
+//! - 只有一行淡色小标题 + 正文，没有按钮；配色跟随系统深浅色
+//! - 点击卡片复制结果；提示 / 出错卡片点击即关闭
 //! - 不抢焦点（WS_EX_NOACTIVATE），Esc / 点击外部 / 目标窗口切换时关闭
 //! - 位置像右键菜单一样自适应：优先放在选区上方，其次下方、右侧、左侧，始终不超出显示器工作区
 //! - 内容超过可用高度时可滚轮滚动，流式输出时自动跟随到底部
@@ -39,10 +41,17 @@ pub enum Side {
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const TIMER_FG: usize = 1;
 const TIMER_AUTOCLOSE: usize = 2;
+/// 流式生成时标题前小圆点的呼吸动画
+const TIMER_PULSE: usize = 3;
+/// 「已复制」反馈结束后恢复标题
+const TIMER_COPIED: usize = 4;
+const PULSE_MS: u32 = 60;
+const COPIED_MS: u32 = 1400;
 
 struct Popup {
     hwnd: HWND,
     kind: Kind,
+    palette: theme::Palette,
     /// 自定义标题（动作名），空串时用 Kind 的默认标题
     title: String,
     anchor: RECT,
@@ -54,7 +63,6 @@ struct Popup {
     streaming: bool,
     failed: bool,
     font: HFONT,
-    small: HFONT,
     title_font: HFONT,
     line_h: i32,
     text_w: i32,
@@ -64,11 +72,10 @@ struct Popup {
     follow: bool,
     w: i32,
     h: i32,
-    copy_rect: RECT,
-    close_rect: RECT,
+    /// 鼠标是否在卡片上
     hover: bool,
-    close_hover: bool,
     tracking: bool,
+    pulse: u32,
     copied: bool,
     fg: HWND,
 }
@@ -135,11 +142,11 @@ pub fn open(anchor: RECT, o: Options) {
             return;
         };
         let font = make_font(o.font_size, scale, 400);
-        let small = make_font((o.font_size - 1.5).max(8.0), scale, 400);
-        let title_font = make_font(9.0, scale, 600);
+        let title_font = make_font(9.0, scale, 400);
         let mut p = Popup {
             hwnd,
             kind: o.kind,
+            palette: theme::current(),
             title: o.title.to_owned(),
             anchor,
             work,
@@ -150,7 +157,6 @@ pub fn open(anchor: RECT, o: Options) {
             streaming: o.streaming,
             failed: o.kind == Kind::Error,
             font,
-            small,
             title_font,
             line_h: 0,
             text_w: 0,
@@ -160,11 +166,9 @@ pub fn open(anchor: RECT, o: Options) {
             follow: true,
             w: 0,
             h: 0,
-            copy_rect: RECT::default(),
-            close_rect: RECT::default(),
             hover: false,
-            close_hover: false,
             tracking: false,
+            pulse: 0,
             copied: false,
             fg: GetForegroundWindow(),
         };
@@ -174,6 +178,9 @@ pub fn open(anchor: RECT, o: Options) {
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         super::hooks::set_popup(hwnd, (theme::SHADOW_PAD * scale).round() as i32);
         SetTimer(Some(hwnd), TIMER_FG, 250, None);
+        if o.streaming {
+            SetTimer(Some(hwnd), TIMER_PULSE, PULSE_MS, None);
+        }
         if o.auto_close_ms > 0 {
             SetTimer(Some(hwnd), TIMER_AUTOCLOSE, o.auto_close_ms, None);
         }
@@ -210,7 +217,7 @@ pub fn append(s: &str) {
 pub fn finish(text: &str) {
     with_popup(|p| {
         p.text = normalize(text);
-        p.streaming = false;
+        p.stop_streaming();
         if p.text.trim().is_empty() {
             p.text = "AI 返回了空内容".into();
             p.failed = true;
@@ -221,7 +228,7 @@ pub fn finish(text: &str) {
 
 pub fn fail(msg: &str) {
     with_popup(|p| {
-        p.streaming = false;
+        p.stop_streaming();
         p.failed = true;
         if p.text.trim().is_empty() {
             p.text = msg.to_string();
@@ -232,6 +239,14 @@ pub fn fail(msg: &str) {
         }
         p.relayout();
     });
+}
+
+/// 按 t（0..=1）从 a 过渡到 b
+fn mix(a: COLORREF, b: COLORREF, t: f32) -> COLORREF {
+    let ch = |c: COLORREF, shift: u32| ((c.0 >> shift) & 255) as f32;
+    let lerp =
+        |shift: u32| ((ch(a, shift) + (ch(b, shift) - ch(a, shift)) * t).round() as u32) << shift;
+    COLORREF(lerp(0) | lerp(8) | lerp(16))
 }
 
 fn normalize(s: &str) -> String {
@@ -373,20 +388,38 @@ impl Popup {
         (v * self.scale).round() as i32
     }
 
-    fn chrome(&self) -> (i32, i32, i32, i32) {
-        // (pad, footer_gap, footer_h, bottom_pad)
-        (
-            self.s(theme::PAD),
-            self.s(theme::FOOTER_GAP),
-            self.s(theme::BUTTON_H),
-            self.s(theme::BOTTOM_PAD),
-        )
+    /// 提示类只有一句话，不显示标题
+    fn has_title(&self) -> bool {
+        self.kind != Kind::Info
+    }
+
+    /// (水平内边距, 正文顶部, 底部内边距)
+    fn chrome(&self) -> (i32, i32, i32) {
+        if self.has_title() {
+            (
+                self.s(theme::PAD_X),
+                self.s(theme::PAD_TOP + theme::TITLE_H + theme::TITLE_GAP),
+                self.s(theme::PAD_BOTTOM),
+            )
+        } else {
+            (
+                self.s(theme::PAD_X),
+                self.s(theme::PAD_Y_BARE),
+                self.s(theme::PAD_Y_BARE),
+            )
+        }
+    }
+
+    fn stop_streaming(&mut self) {
+        self.streaming = false;
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd), TIMER_PULSE);
+        }
     }
 
     fn relayout(&mut self) {
-        let (pad, fgap, footer_h, bpad) = self.chrome();
-        let body_top = self.s(theme::HEADER_H);
-        let chrome_v = body_top + fgap + footer_h + bpad;
+        let (pad, body_top, bpad) = self.chrome();
+        let chrome_v = body_top + bpad;
         let work_w = self.work.right - self.work.left;
         let work_h = self.work.bottom - self.work.top;
         let max_text_w = self
@@ -417,11 +450,6 @@ impl Popup {
                 .map(|e| measure_height(hdc, e, self.text_w))
                 .unwrap_or(0);
 
-            SelectObject(hdc, self.small.into());
-            let label = utf16(self.copy_label());
-            let mut lr = RECT::default();
-            let mut lb = label.clone();
-            draw_text(hdc, &mut lb, &mut lr, DT_CALCRECT | DT_SINGLELINE);
             let w = self.text_w + 2 * pad;
             let h = (self.content_h + chrome_v).min(max_h);
             let gap = self.s(theme::ANCHOR_GAP);
@@ -436,7 +464,7 @@ impl Popup {
             }
             let (mut side, mut r) =
                 place(self.anchor, self.work, w, h, gap, self.side, min_h, cursor);
-            // 极窄侧边容不下标题和按钮，退回屏幕内完整浮窗，避免热区互相覆盖。
+            // 极窄侧边放不下可读的正文，退回屏幕内完整浮窗。
             if r.right - r.left < min_text_w + 2 * pad {
                 (side, r) = place(
                     self.anchor,
@@ -479,21 +507,6 @@ impl Popup {
                 self.scroll.clamp(0, max_scroll)
             };
 
-            let btn_w = ((lr.right - lr.left) + self.s(42.0)).max(self.s(76.0));
-            let fy = self.h - bpad - footer_h;
-            self.copy_rect = RECT {
-                left: self.w - pad - btn_w,
-                top: fy,
-                right: self.w - pad,
-                bottom: fy + footer_h,
-            };
-            self.close_rect = RECT {
-                left: self.w - pad - self.s(24.0),
-                top: self.s(14.0),
-                right: self.w - pad,
-                bottom: self.s(38.0),
-            };
-
             let inset = self.s(theme::SHADOW_PAD);
             let _ = SetWindowPos(
                 self.hwnd,
@@ -508,36 +521,45 @@ impl Popup {
         }
     }
 
-    fn copy_label(&self) -> &'static str {
+    /// 标题文字与颜色；第三项为悬停时追加的弱提示
+    fn title_line(&self) -> (&str, COLORREF, Option<&'static str>) {
+        let p = &self.palette;
         if self.copied {
-            "已复制 ✓"
-        } else {
-            "复制"
+            return ("已复制 ✓", p.accent, None);
         }
-    }
-
-    fn status_label(&self) -> &'static str {
-        match (self.kind, self.streaming, self.failed) {
-            (_, true, _) => "正在处理 · Esc 取消",
-            (Kind::Error, _, _) | (_, _, true) => "出错了 · Esc 关闭",
-            (Kind::Result, _, _) => "可复制结果 · Esc 关闭",
-            (Kind::Tutor, _, _) => "已替换原文 · Esc 关闭",
-            _ => "Esc 关闭",
+        if self.failed {
+            return ("出错了", p.error, None);
         }
-    }
-
-    fn title(&self) -> &str {
-        match self.kind {
+        let title = match self.kind {
             Kind::Result if !self.title.is_empty() => &self.title,
             Kind::Result => "AI 结果",
-            Kind::Tutor => "修改說明",
+            Kind::Tutor => "修改说明",
             Kind::Info => "提示",
-            Kind::Error => "遇到问题",
-        }
+            Kind::Error => "出错了",
+        };
+        let hint = (self.hover && self.can_copy()).then_some(" · 点击复制");
+        (title, p.muted, hint)
     }
 
     fn can_copy(&self) -> bool {
-        !self.streaming && !self.text.trim().is_empty()
+        !self.streaming
+            && !self.failed
+            && matches!(self.kind, Kind::Result | Kind::Tutor)
+            && !self.text.trim().is_empty()
+    }
+
+    /// 提示 / 出错卡片没有可复制内容，点击即关闭
+    fn click_closes(&self) -> bool {
+        !self.streaming && !self.can_copy()
+    }
+
+    fn card_rect(&self) -> RECT {
+        RECT {
+            left: 0,
+            top: 0,
+            right: self.w,
+            bottom: self.h,
+        }
     }
 
     fn client_point(&self, pt: POINT) -> POINT {
@@ -561,7 +583,7 @@ impl Popup {
                 &mut output,
                 inset,
                 theme::WINDOW_RADIUS * self.scale,
-                theme::BORDER,
+                self.palette.border,
                 self.scale,
             );
             Some(output)
@@ -601,89 +623,74 @@ impl Popup {
     }
 
     unsafe fn paint(&self, hdc: HDC) {
-        let (pad, _fgap, footer_h, bpad) = self.chrome();
-        let body_top = self.s(theme::HEADER_H);
+        let (pad, body_top, _bpad) = self.chrome();
+        let pal = self.palette;
         let mem = CreateCompatibleDC(Some(hdc));
         let bmp = CreateCompatibleBitmap(hdc, self.w, self.h);
         let old_bmp = SelectObject(mem, bmp.into());
-        let full = RECT {
-            left: 0,
-            top: 0,
-            right: self.w,
-            bottom: self.h,
-        };
-        let bg = CreateSolidBrush(theme::SURFACE);
-        FillRect(mem, &full, bg);
+        let bg = CreateSolidBrush(pal.surface);
+        FillRect(mem, &self.card_rect(), bg);
         let _ = DeleteObject(bg.into());
         // 表面先作为不透明内容绘制，present 再为圆角和阴影生成覆盖率 alpha。
         SetBkMode(mem, TRANSPARENT);
         let old_font = SelectObject(mem, self.title_font.into());
 
-        // 标题：淡蓝标识、半粗标题、弱化品牌文字与独立关闭热区。
-        let badge = RECT {
-            left: pad,
-            top: self.s(14.0),
-            right: pad + self.s(26.0),
-            bottom: self.s(40.0),
-        };
-        rounded_fill(mem, badge, self.s(7.0), theme::ACCENT_WASH);
-        let mut icon_rect = badge;
-        label(mem, "A", &mut icon_rect, theme::ACCENT, DT_CENTER);
-        let mut title_rect = RECT {
-            left: badge.right + self.s(9.0),
-            top: badge.top,
-            right: self.close_rect.left - self.s(94.0),
-            bottom: badge.bottom,
-        };
-        label(mem, self.title(), &mut title_rect, theme::TEXT, DT_LEFT);
-        SelectObject(mem, self.small.into());
-        let mut brand_rect = RECT {
-            left: title_rect.right,
-            top: badge.top,
-            right: self.close_rect.left - self.s(8.0),
-            bottom: badge.bottom,
-        };
-        label(
-            mem,
-            "QuickFormater",
-            &mut brand_rect,
-            theme::MUTED,
-            DT_RIGHT,
-        );
-        if self.close_hover {
-            rounded_fill(mem, self.close_rect, self.s(7.0), theme::NEUTRAL_HOVER);
+        // 标题：一行淡色小字；生成中前面有呼吸小圆点，悬停时追加「点击复制」。
+        if self.has_title() {
+            let top = self.s(theme::PAD_TOP);
+            let bottom = top + self.s(theme::TITLE_H);
+            let right = self.w - pad;
+            let mut left = pad;
+            if self.streaming {
+                let phase = self.pulse as f32 * PULSE_MS as f32 / 1100.0 * std::f32::consts::TAU;
+                let fade = (1.0 - phase.cos()) * 0.5 * 0.75;
+                let size = self.s(6.0).max(4);
+                let y = (top + bottom - size) / 2;
+                rounded_fill(
+                    mem,
+                    RECT {
+                        left,
+                        top: y,
+                        right: left + size,
+                        bottom: y + size,
+                    },
+                    size / 2,
+                    mix(pal.accent, pal.surface, fade),
+                );
+                left += size + self.s(6.0);
+            }
+            let (title, color, hint) = self.title_line();
+            let mut tr = RECT {
+                left,
+                top,
+                right,
+                bottom,
+            };
+            label(mem, title, &mut tr, color, DT_LEFT);
+            if let Some(hint) = hint {
+                let mut measured = RECT {
+                    left,
+                    top,
+                    right,
+                    bottom,
+                };
+                draw_text(
+                    mem,
+                    &mut utf16(title),
+                    &mut measured,
+                    DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX,
+                );
+                let mut hr = RECT {
+                    left: measured.right,
+                    top,
+                    right,
+                    bottom,
+                };
+                label(mem, hint, &mut hr, pal.faint, DT_LEFT);
+            }
         }
-        let cx = (self.close_rect.left + self.close_rect.right) / 2;
-        let cy = (self.close_rect.top + self.close_rect.bottom) / 2;
-        let d = self.s(3.0).max(2);
-        drawing::line(
-            mem,
-            POINT {
-                x: cx - d,
-                y: cy - d,
-            },
-            POINT {
-                x: cx + d,
-                y: cy + d,
-            },
-            self.scale,
-            theme::MUTED,
-        );
-        drawing::line(
-            mem,
-            POINT {
-                x: cx + d,
-                y: cy - d,
-            },
-            POINT {
-                x: cx - d,
-                y: cy + d,
-            },
-            self.scale,
-            theme::MUTED,
-        );
 
-        // 正文：仅裁切正文区域，滚动不影响标题和底部操作。
+        // 正文：仅裁切正文区域，滚动不影响标题。
         SelectObject(mem, self.font.into());
         let view = RECT {
             left: pad,
@@ -692,18 +699,18 @@ impl Popup {
             bottom: body_top + self.view_h,
         };
         IntersectClipRect(mem, view.left, view.top, view.right, view.bottom);
-        SetTextColor(mem, theme::TEXT);
         let mut tr = RECT {
             left: pad,
             top: body_top - self.scroll,
             right: pad + self.text_w,
             bottom: body_top - self.scroll + self.content_h,
         };
-        let display = if self.text.is_empty() && self.streaming {
-            "正在生成内容…"
+        let (display, ink) = if self.text.is_empty() && self.streaming {
+            ("正在生成内容…", pal.muted)
         } else {
-            &self.text
+            (self.text.as_str(), pal.text)
         };
+        SetTextColor(mem, ink);
         let mut buf = utf16(display);
         draw_text(mem, &mut buf, &mut tr, DT_TEXT);
         SelectClipRgn(mem, None);
@@ -726,85 +733,9 @@ impl Popup {
                     bottom: thumb_y + thumb_h,
                 },
                 self.s(2.0),
-                theme::SCROLL,
+                pal.scroll,
             );
         }
-
-        // 无分隔线底栏：状态圆点、灰色短提示与蓝色胶囊按钮。
-        SelectObject(mem, self.small.into());
-        let fy = self.h - bpad - footer_h;
-        let status_color = if self.failed {
-            theme::ERROR
-        } else {
-            theme::ACCENT
-        };
-        let dot_y = fy + footer_h / 2 - self.s(2.0);
-        rounded_fill(
-            mem,
-            RECT {
-                left: pad,
-                top: dot_y,
-                right: pad + self.s(5.0),
-                bottom: dot_y + self.s(5.0),
-            },
-            self.s(3.0),
-            status_color,
-        );
-        let mut sr = RECT {
-            left: pad + self.s(11.0),
-            top: fy,
-            right: self.copy_rect.left - self.s(10.0),
-            bottom: fy + footer_h,
-        };
-        label(mem, self.status_label(), &mut sr, theme::MUTED, DT_LEFT);
-
-        let enabled = self.can_copy();
-        let fill = if !enabled {
-            theme::ACCENT_WASH
-        } else if self.hover {
-            theme::ACCENT_HOVER
-        } else {
-            theme::ACCENT
-        };
-        let ink = if enabled {
-            theme::SURFACE
-        } else {
-            theme::MUTED
-        };
-        rounded_fill(mem, self.copy_rect, footer_h / 2, fill);
-        // 用两个线框绘制复制图标，保持图标在不同系统上的外观一致。
-        let ix = self.copy_rect.left + self.s(13.0);
-        let iy = self.copy_rect.top + (footer_h - self.s(12.0)) / 2;
-        drawing::rounded_stroke(
-            mem,
-            RECT {
-                left: ix,
-                top: iy,
-                right: ix + self.s(8.0),
-                bottom: iy + self.s(9.0),
-            },
-            self.scale,
-            self.scale,
-            ink,
-        );
-        drawing::rounded_stroke(
-            mem,
-            RECT {
-                left: ix + self.s(3.0),
-                top: iy + self.s(3.0),
-                right: ix + self.s(11.0),
-                bottom: iy + self.s(12.0),
-            },
-            self.scale,
-            self.scale,
-            ink,
-        );
-        let mut cr = RECT {
-            left: ix + self.s(16.0),
-            right: self.copy_rect.right - self.s(10.0),
-            ..self.copy_rect
-        };
-        label(mem, self.copy_label(), &mut cr, ink, DT_CENTER);
 
         SelectObject(mem, old_font);
         let _ = BitBlt(hdc, 0, 0, self.w, self.h, Some(mem), 0, 0, SRCCOPY);
@@ -820,15 +751,28 @@ impl Popup {
         self.present();
     }
 
-    fn click(&mut self, pt: POINT) {
-        if !self.can_copy() || !unsafe { PtInRect(&self.copy_rect, pt) }.as_bool() {
-            return;
+    /// 返回 true 表示应关闭浮窗
+    fn click(&mut self, pt: POINT) -> bool {
+        if !unsafe { PtInRect(&self.card_rect(), pt) }.as_bool() {
+            return false;
+        }
+        if self.click_closes() {
+            return true;
+        }
+        if !self.can_copy() {
+            return false;
         }
         match super::super::selection::copy_result(self.hwnd.0 as usize, self.text.trim()) {
-            Ok(()) => self.copied = true,
+            Ok(()) => {
+                self.copied = true;
+                unsafe {
+                    SetTimer(Some(self.hwnd), TIMER_COPIED, COPIED_MS, None);
+                }
+            }
             Err(e) => log::debug!("copy failed: {e}"),
         }
-        self.relayout();
+        self.present();
+        false
     }
 }
 
@@ -890,11 +834,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     };
                     p.tracking = TrackMouseEvent(&mut tme).is_ok();
                 }
-                let hover = p.can_copy() && PtInRect(&p.copy_rect, pt).as_bool();
-                let close_hover = PtInRect(&p.close_rect, pt).as_bool();
-                if hover != p.hover || close_hover != p.close_hover {
+                let hover = PtInRect(&p.card_rect(), pt).as_bool();
+                if hover != p.hover {
                     p.hover = hover;
-                    p.close_hover = close_hover;
                     p.present();
                 }
             });
@@ -903,9 +845,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         WM_MOUSELEAVE => {
             with_popup(|p| {
                 p.tracking = false;
-                if p.hover || p.close_hover {
+                if p.hover {
                     p.hover = false;
-                    p.close_hover = false;
                     p.present();
                 }
             });
@@ -913,7 +854,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
         WM_SETCURSOR => {
             let mut hover = false;
-            with_popup(|p| hover = p.hover || p.close_hover);
+            with_popup(|p| hover = p.hover && (p.can_copy() || p.click_closes()));
             if hover {
                 SetCursor(LoadCursorW(None, IDC_HAND).ok());
                 return LRESULT(1);
@@ -924,10 +865,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             let mut dismiss = false;
             with_popup(|p| {
                 let pt = p.client_point(pt);
-                dismiss = PtInRect(&p.close_rect, pt).as_bool();
-                if !dismiss {
-                    p.click(pt);
-                }
+                dismiss = p.click(pt);
             });
             // 借用释放后再销毁；WM_NCDESTROY 需要取出 Popup 并释放字体。
             if dismiss {
@@ -941,6 +879,28 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             return LRESULT(0);
         }
         WM_TIMER => {
+            match wparam.0 {
+                TIMER_PULSE => {
+                    with_popup(|p| {
+                        if p.streaming {
+                            p.pulse = p.pulse.wrapping_add(1);
+                            p.present();
+                        } else {
+                            let _ = KillTimer(Some(hwnd), TIMER_PULSE);
+                        }
+                    });
+                    return LRESULT(0);
+                }
+                TIMER_COPIED => {
+                    let _ = KillTimer(Some(hwnd), TIMER_COPIED);
+                    with_popup(|p| {
+                        p.copied = false;
+                        p.present();
+                    });
+                    return LRESULT(0);
+                }
+                _ => {}
+            }
             let mut close_it = wparam.0 == TIMER_AUTOCLOSE;
             if wparam.0 == TIMER_FG {
                 // 用户切换到别的窗口（Alt+Tab、任务栏等）时自动关闭
@@ -960,7 +920,6 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             let p = POPUP.with(|p| p.try_borrow_mut().ok().and_then(|mut b| b.take()));
             if let Some(p) = p {
                 let _ = DeleteObject(p.font.into());
-                let _ = DeleteObject(p.small.into());
                 let _ = DeleteObject(p.title_font.into());
             }
         }

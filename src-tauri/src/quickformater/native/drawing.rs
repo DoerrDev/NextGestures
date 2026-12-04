@@ -146,36 +146,6 @@ pub unsafe fn rounded_fill(hdc: HDC, r: RECT, radius: f32, color: COLORREF) {
     });
 }
 
-pub unsafe fn rounded_stroke(hdc: HDC, r: RECT, radius: f32, thickness: f32, color: COLORREF) {
-    shape(hdc, r, color, |x, y| {
-        let d = round_distance(
-            x,
-            y,
-            (r.right - r.left) as f32,
-            (r.bottom - r.top) as f32,
-            radius,
-        );
-        (d + thickness * 0.5).abs() - thickness * 0.5
-    });
-}
-
-pub unsafe fn line(hdc: HDC, a: POINT, b: POINT, thickness: f32, color: COLORREF) {
-    let pad = thickness.ceil() as i32 + 1;
-    let r = RECT {
-        left: a.x.min(b.x) - pad,
-        top: a.y.min(b.y) - pad,
-        right: a.x.max(b.x) + pad,
-        bottom: a.y.max(b.y) + pad,
-    };
-    let ax = (a.x - r.left) as f32;
-    let ay = (a.y - r.top) as f32;
-    let dx = (b.x - a.x) as f32;
-    let dy = (b.y - a.y) as f32;
-    shape(hdc, r, color, |x, y| {
-        let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(0.001)).clamp(0.0, 1.0);
-        (x - ax - t * dx).hypot(y - ay - t * dy) - thickness * 0.5
-    });
-}
 
 /// GDI 对 alpha 通道没有稳定保证；仅取其 RGB，重新构建边框、圆角和柔和阴影。
 pub fn compose(
