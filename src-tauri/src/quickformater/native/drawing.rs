@@ -146,7 +146,6 @@ pub unsafe fn rounded_fill(hdc: HDC, r: RECT, radius: f32, color: COLORREF) {
     });
 }
 
-
 /// GDI 对 alpha 通道没有稳定保证；仅取其 RGB，重新构建边框、圆角和柔和阴影。
 pub fn compose(
     card: &Surface,

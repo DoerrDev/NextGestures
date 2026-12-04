@@ -1,5 +1,5 @@
 //! Native QuickFormater UI port. Its own Win32 message loop keeps the
-//! spinner, streamed results, and transient input hooks off the Tauri thread.
+//! loading card, streamed results, and transient input hooks off the Tauri thread.
 // The native painting code follows the original Win32 unsafe function style.
 #![allow(unsafe_op_in_unsafe_fn)]
 
@@ -7,7 +7,6 @@ mod anchor;
 mod drawing;
 mod hooks;
 mod popup;
-mod spinner;
 mod theme;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -140,7 +139,8 @@ pub(super) fn run(
 
     let tid = message_queue();
     let _hooks = ScopedHooks::install(tid);
-    spinner::show(anchor);
+    // 加载时直接打开结果卡片（显示占位条），第一个字返回后就地换成正文
+    card(anchor, Kind::Result, &title, "", Some(source.as_str()), 0);
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();
     let worker_source = source.clone();
@@ -180,7 +180,6 @@ pub(super) fn run(
         });
 
     if let Err(error) = worker {
-        spinner::hide();
         card(anchor, Kind::Error, "", &error.to_string(), None, 0);
     }
     let mut pending = true;
@@ -198,18 +197,15 @@ pub(super) fn run(
             }
             // A finished result already includes the deltas from this wake-up.
             if !delta.is_empty() && !matches!(&completion, Some(Ok(_))) {
-                if !popup::is_open() {
-                    spinner::hide();
-                    card(anchor, Kind::Result, &title, "", Some(source.as_str()), 0);
-                }
                 popup::append(&delta);
             }
             if let Some(result) = completion {
                 pending = false;
-                spinner::hide();
                 match result {
                     Ok(Completion::Silent) => return false,
-                    Ok(Completion::Card(_, text, _)) if popup::is_open() => popup::finish(&text),
+                    Ok(Completion::Card(kind, text, timeout)) if popup::is_open() => {
+                        popup::finish(kind, &text, timeout)
+                    }
                     Ok(Completion::Card(kind, text, timeout)) => {
                         card(anchor, kind, &title, &text, None, timeout)
                     }
@@ -217,12 +213,11 @@ pub(super) fn run(
                     Err(error) => card(anchor, Kind::Error, "", &error.to_string(), None, 0),
                 }
             }
-            popup::is_open() || spinner::is_open()
+            popup::is_open()
         }
         _ => true,
     });
     cancelled.store(true, Ordering::Release);
-    spinner::hide();
     popup::close();
 }
 

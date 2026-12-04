@@ -58,6 +58,8 @@ struct Popup {
     work: RECT,
     scale: f32,
     side: Option<Side>,
+    /// 放在选区上方时记住卡片顶部：之后高度变化只移动底边，标题和正文不跳
+    pinned_top: Option<i32>,
     text: String,
     estimate: Option<String>,
     streaming: bool,
@@ -152,6 +154,7 @@ pub fn open(anchor: RECT, o: Options) {
             work,
             scale,
             side: None,
+            pinned_top: None,
             text: normalize(o.text),
             estimate: o.estimate.map(normalize),
             streaming: o.streaming,
@@ -214,10 +217,21 @@ pub fn append(s: &str) {
     });
 }
 
-pub fn finish(text: &str) {
+/// 结束加载 / 流式输出，换成最终内容；替换模式下 `kind` 可能变成说明或提示
+pub fn finish(kind: Kind, text: &str, auto_close_ms: u32) {
     with_popup(|p| {
+        if kind != p.kind {
+            // 预估宽度只对同类结果有意义，换类型后按实际内容收缩
+            p.kind = kind;
+            p.estimate = None;
+        }
         p.text = normalize(text);
         p.stop_streaming();
+        if auto_close_ms > 0 {
+            unsafe {
+                SetTimer(Some(p.hwnd), TIMER_AUTOCLOSE, auto_close_ms, None);
+            }
+        }
         if p.text.trim().is_empty() {
             p.text = "AI 返回了空内容".into();
             p.failed = true;
@@ -410,6 +424,78 @@ impl Popup {
         }
     }
 
+    /// 等待 AI 返回第一个字：正文位置显示两条闪光占位条
+    fn loading(&self) -> bool {
+        self.streaming && self.text.is_empty()
+    }
+
+    /// 实际文字高度（决定滚动范围）
+    unsafe fn body_h(&self, hdc: HDC) -> i32 {
+        if self.loading() {
+            self.line_h
+        } else {
+            measure_height(hdc, &self.text, self.text_w).max(self.line_h)
+        }
+    }
+
+    /// 正文区域高度：生成过程中按原文预估的最终高度预留，只增不减，结束时才收一次
+    unsafe fn box_h(&self, hdc: HDC) -> i32 {
+        let reserve = match (&self.estimate, self.streaming) {
+            (Some(e), true) => measure_height(hdc, e, self.text_w),
+            _ => 0,
+        };
+        self.content_h.max(reserve)
+    }
+
+    /// 占位条：按预留的行数画（最多 3 条），最后一条短一些；一道亮带从左往右扫过
+    unsafe fn paint_skeleton(&self, hdc: HDC, left: i32, top: i32) {
+        let pal = self.palette;
+        let bar_h = self.s(9.0).max(4);
+        let radius = bar_h / 2;
+        let t = (self.pulse as f32 * PULSE_MS as f32 / 1400.0).fract();
+        let rows = (self.view_h / self.line_h).clamp(1, 3);
+        let bars = (0..rows).map(|row| {
+            let frac = match (rows, row == rows - 1) {
+                (1, _) => 0.7,
+                (_, true) => 0.62,
+                _ => 1.0f32,
+            };
+            (row, frac)
+        });
+        for (row, frac) in bars {
+            let width = (self.text_w as f32 * frac) as i32;
+            let y = top + row * self.line_h + (self.line_h - bar_h) / 2;
+            let bar = RECT {
+                left,
+                top: y,
+                right: left + width,
+                bottom: y + bar_h,
+            };
+            rounded_fill(hdc, bar, radius, pal.skeleton);
+            // 亮带只画在两端圆角之间，免得把圆角盖成直角
+            let center = -0.3 + 1.6 * t;
+            let band = 0.25;
+            let step = self.s(2.0).max(1);
+            let mut x = bar.left + radius;
+            while x < bar.right - radius {
+                let pos = (x - left) as f32 / self.text_w as f32;
+                let k = (1.0 - ((pos - center) / band).abs()).max(0.0);
+                if k > 0.0 {
+                    let brush = CreateSolidBrush(mix(pal.skeleton, pal.skeleton_hi, k));
+                    let strip = RECT {
+                        left: x,
+                        top: bar.top,
+                        right: (x + step).min(bar.right - radius),
+                        bottom: bar.bottom,
+                    };
+                    FillRect(hdc, &strip, brush);
+                    let _ = DeleteObject(brush.into());
+                }
+                x += step;
+            }
+        }
+    }
+
     fn stop_streaming(&mut self) {
         self.streaming = false;
         unsafe {
@@ -439,11 +525,7 @@ impl Popup {
                 natural = natural.max(measure_natural(hdc, e));
             }
             self.text_w = natural.clamp(min_text_w, max_text_w);
-            self.content_h = if self.text.is_empty() {
-                self.line_h
-            } else {
-                measure_height(hdc, &self.text, self.text_w).max(self.line_h)
-            };
+            self.content_h = self.body_h(hdc);
             let est_h = self
                 .estimate
                 .as_ref()
@@ -451,7 +533,7 @@ impl Popup {
                 .unwrap_or(0);
 
             let w = self.text_w + 2 * pad;
-            let h = (self.content_h + chrome_v).min(max_h);
+            let h = (self.box_h(hdc) + chrome_v).min(max_h);
             let gap = self.s(theme::ANCHOR_GAP);
             let min_h = self.line_h * 2 + chrome_v;
             let cursor = anchor::cursor_pos();
@@ -480,8 +562,8 @@ impl Popup {
             // 侧边空间不足时窗口会收窄；按实际正文宽度重新测量，防止长文被右侧裁掉。
             SelectObject(hdc, self.font.into());
             self.text_w = (r.right - r.left - 2 * pad).max(1);
-            self.content_h = measure_height(hdc, &self.text, self.text_w).max(self.line_h);
-            let actual_h = (self.content_h + chrome_v).min(max_h);
+            self.content_h = self.body_h(hdc);
+            let actual_h = (self.box_h(hdc) + chrome_v).min(max_h);
             let (side, measured) = place(
                 self.anchor,
                 self.work,
@@ -493,6 +575,21 @@ impl Popup {
                 cursor,
             );
             r = measured;
+            // 在选区上方时 place 让底边贴住选区，高度一变顶部就跟着跳；
+            // 改为保持上次的顶部，只要底边还压不到选区。
+            if side == Side::Above {
+                let limit = self.anchor.top - gap;
+                let height = r.bottom - r.top;
+                if let Some(top) = self.pinned_top.filter(|_| self.side == Some(Side::Above)) {
+                    if top + height <= limit {
+                        r.top = top;
+                        r.bottom = top + height;
+                    }
+                }
+                self.pinned_top = Some(r.top);
+            } else {
+                self.pinned_top = None;
+            }
             SelectObject(hdc, old);
             ReleaseDC(Some(self.hwnd), hdc);
             self.side = Some(side);
@@ -705,14 +802,13 @@ impl Popup {
             right: pad + self.text_w,
             bottom: body_top - self.scroll + self.content_h,
         };
-        let (display, ink) = if self.text.is_empty() && self.streaming {
-            ("正在生成内容…", pal.muted)
+        if self.loading() {
+            self.paint_skeleton(mem, pad, body_top);
         } else {
-            (self.text.as_str(), pal.text)
-        };
-        SetTextColor(mem, ink);
-        let mut buf = utf16(display);
-        draw_text(mem, &mut buf, &mut tr, DT_TEXT);
+            SetTextColor(mem, pal.text);
+            let mut buf = utf16(&self.text);
+            draw_text(mem, &mut buf, &mut tr, DT_TEXT);
+        }
         SelectClipRgn(mem, None);
 
         if self.content_h > self.view_h {
@@ -1021,5 +1117,66 @@ mod tests {
         let (s, p) = place(a, WORK, 300, 200, 6, None, 60, CUR);
         assert_eq!(s, Side::Overlay);
         assert!(inside(&p, &WORK));
+    }
+
+    fn window_rect() -> RECT {
+        let hwnd = POPUP.with(|p| p.borrow().as_ref().map(|p| p.hwnd)).unwrap();
+        let mut r = RECT::default();
+        unsafe { GetWindowRect(hwnd, &mut r).unwrap() };
+        r
+    }
+
+    /// 加载 → 流式输出 → 完成：卡片在选区上方时顶部不动，高度在生成过程中只增不减
+    #[test]
+    fn card_top_stays_put_from_loading_to_done() {
+        let anchor = RECT {
+            left: 300,
+            top: 600,
+            right: 600,
+            bottom: 624,
+        };
+        let source = "The real obstacle is rarely ability. It is the habit that makes the old way feel safe, familiar and effortless.";
+        open(
+            anchor,
+            Options {
+                kind: Kind::Result,
+                title: "AI 翻译",
+                text: "",
+                estimate: Some(source),
+                streaming: true,
+                font_size: 10.5,
+                auto_close_ms: 0,
+            },
+        );
+        assert_eq!(
+            POPUP.with(|p| p.borrow().as_ref().unwrap().side),
+            Some(Side::Above)
+        );
+        let loading = window_rect();
+        let mut last_h = loading.bottom - loading.top;
+        for chunk in [
+            "真正的障碍",
+            "很少是能力，",
+            "而是让旧方式显得安全、",
+            "熟悉、毫不费力的习惯。",
+        ] {
+            append(chunk);
+            let r = window_rect();
+            assert_eq!(r.top, loading.top, "streaming moved the title");
+            assert!(r.bottom - r.top >= last_h, "height shrank while streaming");
+            last_h = r.bottom - r.top;
+        }
+        finish(
+            Kind::Result,
+            "真正的障碍很少是能力，而是让旧方式显得安全、熟悉、毫不费力的习惯。",
+            0,
+        );
+        let done = window_rect();
+        assert_eq!(done.top, loading.top, "finishing moved the title");
+        assert!(done.bottom <= last_h + loading.top);
+        // 换成提示卡片（替换模式）同样只动底边
+        finish(Kind::Info, "原文已经很自然，无需修改 👍", 0);
+        assert_eq!(window_rect().top, loading.top);
+        close();
     }
 }

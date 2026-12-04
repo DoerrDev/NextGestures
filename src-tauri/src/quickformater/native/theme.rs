@@ -19,6 +19,9 @@ pub struct Palette {
     pub accent: COLORREF,
     pub error: COLORREF,
     pub scroll: COLORREF,
+    /// 加载占位条底色与扫过的亮带
+    pub skeleton: COLORREF,
+    pub skeleton_hi: COLORREF,
 }
 
 pub const LIGHT: Palette = Palette {
@@ -30,6 +33,8 @@ pub const LIGHT: Palette = Palette {
     accent: rgb(0, 113, 227),
     error: rgb(207, 62, 62),
     scroll: rgb(196, 201, 209),
+    skeleton: rgb(231, 233, 237),
+    skeleton_hi: rgb(246, 247, 249),
 };
 
 pub const DARK: Palette = Palette {
@@ -41,6 +46,8 @@ pub const DARK: Palette = Palette {
     accent: rgb(90, 168, 255),
     error: rgb(255, 123, 123),
     scroll: rgb(85, 87, 94),
+    skeleton: rgb(52, 53, 58),
+    skeleton_hi: rgb(68, 69, 76),
 };
 
 /// 读取系统「默认应用模式」；读不到时按浅色处理。
@@ -64,8 +71,6 @@ pub fn system_is_dark() -> bool {
 pub fn current() -> Palette {
     if system_is_dark() { DARK } else { LIGHT }
 }
-
-pub const SPINNER_ACCENT: [f32; 3] = [0.0, 113.0 / 255.0, 227.0 / 255.0];
 
 // 以下为 96 DPI 下的逻辑像素，绘制前按所在显示器缩放。
 pub const PAD_X: f32 = 16.0;
