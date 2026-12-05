@@ -7,9 +7,19 @@ if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]
 fi
 export MACOSX_DEPLOYMENT_TARGET=12.0
 
+if [[ -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
+  identities="$(security find-identity -v -p codesigning | awk '/"Apple Development:/{print $2}')"
+  if [[ -n "$identities" && "$identities" != *$'\n'* ]]; then
+    export APPLE_SIGNING_IDENTITY="$identities"
+  fi
+fi
+
 npm run tauri build -- --debug --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
 bundle="target/debug/bundle/macos/NextGestures.app"
 executable="$PWD/$bundle/Contents/MacOS/next-gestures"
+if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
+  codesign --verify --strict "$bundle"
+fi
 pkill -TERM -f "^$executable( |$)" || true
 
 case "${1:-run}" in
