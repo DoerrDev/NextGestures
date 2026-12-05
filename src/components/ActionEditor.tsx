@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { api, type Action, type AiAction } from '../api'
 import { t, type Key } from '../i18n'
+import { keyLabel } from '../keyLabels'
 import { parseCurl } from '../curl'
 import { aiIcon } from './aiIcons'
 import { HotkeyRecorder } from './HotkeyRecorder'
@@ -334,11 +335,11 @@ export function describeAction(action: Action, aiActions: AiAction[]): string {
     case 'launch_app':
       return action.name || t('actionLaunchApp')
     case 'hotkey':
-      return action.keys.join('+')
+      return action.keys.map(keyLabel).join('+')
     case 'key_sequence':
       return action.events?.length
-        ? action.events.filter((e) => e.down).map((e) => e.label).join(' → ')
-        : action.steps?.map((step) => step.join('+')).join(' → ') || t('actionKeySequence')
+        ? action.events.filter((e) => e.down).map((e) => keyLabel(e.label)).join(' → ')
+        : action.steps?.map((step) => step.map(keyLabel).join('+')).join(' → ') || t('actionKeySequence')
     case 'open_url':
       return action.url
     case 'http_request':

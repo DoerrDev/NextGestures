@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { Keyboard, Play, Square, X } from 'lucide-react'
 import { api, newId, type Action, type KeySequenceEvent } from '../api'
 import { t } from '../i18n'
+import { keyLabel } from '../keyLabels'
 
 type SequenceAction = Extract<Action, { kind: 'key_sequence' }>
 type Phase = 'idle' | 'starting' | 'recording' | 'stopping'
@@ -136,7 +137,7 @@ export function KeySequenceRecorder({ action, onChange, onError, onRecordingChan
           <ol className="sequence-list" ref={list} aria-label={t('actionKeySequence')}>
             {events.map((event, index) => (
               <li key={index}>
-                <span className="tag">{event.label}</span>
+                <span className="tag">{keyLabel(event.label)}</span>
                 <span>{t(event.down ? 'sequenceDown' : 'sequenceUp')}</span>
                 {index > 0 && <span className="sequence-delay">{t('sequenceDelay')} {event.delay_ms} ms</span>}
               </li>

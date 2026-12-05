@@ -29,6 +29,7 @@ import {
   type TriggerButton,
 } from '../api'
 import { t, type Key } from '../i18n'
+import { isMac } from '../keyLabels'
 import { ActionEditor } from './ActionEditor'
 import { HotkeyRecorder } from './HotkeyRecorder'
 import { StrokeCanvas } from './StrokeCanvas'
@@ -480,7 +481,7 @@ export function GesturePane({
                 </p>
               )}
               <p className="hint">
-                {t('hotkeyTriggerHint')} {docLink('hotkeyGuide', DOCS_URL)}
+                {t(isMac ? 'hotkeyTriggerHintMac' : 'hotkeyTriggerHint')} {docLink('hotkeyGuide', DOCS_URL)}
               </p>
             </div>
           )}

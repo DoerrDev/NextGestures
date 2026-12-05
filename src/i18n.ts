@@ -234,6 +234,7 @@ const zhCN = {
   gestureGuide: '手势设置指南 ↗',
   hotkeyGuide: '快捷键说明 ↗',
   hotkeyTriggerHint: '可直接使用 F1 等单键，也可组合 Ctrl / Alt / Shift / Win。只在当前配置组生效，程序配置优先于全局。',
+  hotkeyTriggerHintMac: '可直接使用 F1 等单键，也可组合 Control / Option / Shift / Command。只在当前配置组生效，程序配置优先于全局。',
   hotkeyBusy: '这个组合键已被其他程序占用，NextGestures 收不到。换一个组合键试试。',
   hotkeyOnly: '仅快捷键',
   noStrokeYet: '还没有手势',

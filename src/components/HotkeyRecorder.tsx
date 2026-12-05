@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import { Circle, Keyboard, RotateCcw, X } from 'lucide-react'
 import { api } from '../api'
 import { t } from '../i18n'
+import { keyLabel } from '../keyLabels'
 
 interface Props {
   keys: string[]
@@ -68,7 +69,7 @@ export function HotkeyRecorder({ keys, onChange, onRecordingChange, variant = 'i
             <span className="keycaps">
               {CHIPS.map((m) => (
                 <span key={m} className={mods.includes(m) ? 'tag blue' : 'tag mute'}>
-                  {m}
+                  {keyLabel(m)}
                 </span>
               ))}
             </span>
@@ -116,7 +117,7 @@ export function HotkeyRecorder({ keys, onChange, onRecordingChange, variant = 'i
           <>
             {CHIPS.map((m) => (
               <span key={m} className={mods.includes(m) ? 'tag blue' : 'tag mute'}>
-                {m}
+                {keyLabel(m)}
               </span>
             ))}
             <span className="hotkey-hint">{t('pressKeys')}</span>
@@ -124,7 +125,7 @@ export function HotkeyRecorder({ keys, onChange, onRecordingChange, variant = 'i
         ) : keys.length > 0 ? (
           keys.map((k, i) => (
             <span key={`${k}-${i}`} className="tag">
-              {k}
+              {keyLabel(k)}
             </span>
           ))
         ) : (
@@ -161,7 +162,7 @@ export function Keycaps({ keys, big = false }: { keys: string[]; big?: boolean }
       {keys.map((k, i) => (
         <span key={`${k}-${i}`} className="keycap-group">
           {i > 0 && <span className="keycap-plus">+</span>}
-          <kbd>{k}</kbd>
+          <kbd>{keyLabel(k)}</kbd>
         </span>
       ))}
     </span>

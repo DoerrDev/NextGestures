@@ -37,6 +37,7 @@ import {
 } from './api'
 import { findConflicts } from './conflicts'
 import { setLang, t } from './i18n'
+import { keyLabel } from './keyLabels'
 import { describeAction } from './components/ActionEditor'
 import { AiPage } from './components/AiPage'
 import { ConfigIoDialog, summarizeImport, type IoTab } from './components/ConfigIoDialog'
@@ -289,15 +290,15 @@ export function App() {
 
   /** 触发列在鼠标徽标后追加键帽样式的快捷键标签 */
   const hotkeyTag = (g: Gesture) => {
-    const label = hotkeyLabel(g.hotkey)
-    if (!label) return null
-    const busy = hotkeyFailures.includes(label)
+    const keys = g.hotkey
+    if (!keys?.length) return null
+    const busy = hotkeyFailures.includes(hotkeyLabel(keys))
     return (
       <span
         className={!g.enabled ? 'tag kb mute' : busy ? 'tag kb busy' : 'tag kb'}
         title={busy ? t('hotkeyBusy') : undefined}
       >
-        {label}
+        {hotkeyLabel(keys.map(keyLabel))}
       </span>
     )
   }
