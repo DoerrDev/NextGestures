@@ -301,10 +301,13 @@ impl Card {
         loop {
             let now = Instant::now();
             if deadline.is_some_and(|deadline| now >= deadline) {
+                log::debug!("AI 卡片关闭: 自动关闭超时");
                 break;
             }
             if now >= poll_at {
-                if self.foreground != foreground_token() {
+                let current = foreground_token();
+                if self.foreground != current {
+                    log::debug!("AI 卡片关闭: 前台变化 {:#x} -> {current:#x}", self.foreground);
                     break;
                 }
                 poll_at = now + FOREGROUND_INTERVAL;
@@ -319,8 +322,14 @@ impl Card {
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             };
             match event {
-                Event::Close | Event::Escape => break,
-                Event::Outside if !pending || !replace => break,
+                Event::Close | Event::Escape => {
+                    log::debug!("AI 卡片关闭: 窗口关闭或 Esc");
+                    break;
+                }
+                Event::Outside if !pending || !replace => {
+                    log::debug!("AI 卡片关闭: 点击卡片外部");
+                    break;
+                }
                 Event::Frame(bounds) => {
                     self.frame(bounds)?;
                 }
