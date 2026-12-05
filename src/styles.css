@@ -2412,3 +2412,8 @@ button.ai-ico.on { background: var(--color-sky-crayon); box-shadow: var(--shadow
   color: var(--color-pencil-gray);
   font-size: var(--text-caption);
 }
+
+.alert .btn-outline {
+  flex: none;
+  margin-left: auto;
+}

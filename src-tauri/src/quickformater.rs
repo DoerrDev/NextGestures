@@ -14,6 +14,10 @@ use tauri::AppHandle;
 mod native;
 #[cfg(windows)]
 mod selection;
+// macOS 只有选区读取/替换，结果卡片等界面仍是 Windows 原生实现
+#[cfg(target_os = "macos")]
+#[path = "quickformater/selection_mac.rs"]
+mod selection;
 
 const RESPONSE_LIMIT: u64 = 2 * 1024 * 1024;
 static IN_PROGRESS: AtomicBool = AtomicBool::new(false);

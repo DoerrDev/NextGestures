@@ -171,6 +171,9 @@ export const api = {
   setEnabled: (enabled: boolean) => invoke<void>('set_enabled', { enabled }),
   isEnabled: () => invoke<boolean>('is_enabled'),
   foregroundExe: () => invoke<string>('foreground_exe'),
+  permissionStatus: () => invoke<PermissionStatus>('permission_status'),
+  openPrivacySettings: (kind: 'accessibility' | 'screen' | 'input') =>
+    invoke<void>('open_privacy_settings', { kind }),
   virtualScreenSize: () => invoke<VirtualScreenSize>('virtual_screen_size'),
   testAction: (action: Action) => invoke<void>('test_action', { action }),
   listInstalledApps: () => invoke<InstalledApp[]>('list_installed_apps'),
@@ -223,6 +226,13 @@ export interface ImportPreview {
   ai_actions: number
   has_settings: boolean
   report: ImportReport
+}
+
+export interface PermissionStatus {
+  required: boolean
+  accessibility: boolean
+  screen_capture: boolean
+  input_monitoring: boolean
 }
 
 export interface InstalledApp {
