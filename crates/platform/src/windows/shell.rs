@@ -16,12 +16,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{GUID, HSTRING, Interface, PCWSTR, PWSTR, w};
 
-pub struct InstalledApp {
-    pub id: String,
-    pub name: String,
-    pub path: String,
-    pub icon: Option<String>,
-}
+pub use crate::types::InstalledApp;
 
 struct ShellApartment;
 

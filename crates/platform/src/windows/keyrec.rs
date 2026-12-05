@@ -37,13 +37,7 @@ const WIN: u8 = 8;
 /// 输出顺序，与前端展示一致
 const MOD_NAMES: [(u8, &str); 4] = [(CTRL, "ctrl"), (ALT, "alt"), (SHIFT, "shift"), (WIN, "win")];
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum KeyRecEvent {
-    /// 当前按住的修饰键，用于实时显示
-    Mods(Vec<String>),
-    /// 录到一个完整组合键（修饰键 + 主键）
-    Done(Vec<String>),
-}
+pub use crate::types::KeyRecEvent;
 
 /// 当前可被 cancel 的录制会话：(代数, 钩子线程 id)。线程 id 为 0 表示还没起来或已脱离
 static ACTIVE: Mutex<(u64, u32)> = Mutex::new((0, 0));

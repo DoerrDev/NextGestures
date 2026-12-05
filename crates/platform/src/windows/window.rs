@@ -19,16 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::PWSTR;
 
-/// 拾取到的窗口信息，供前端在拾取弹窗里做确认展示
-#[derive(Debug, Clone, Default)]
-pub struct WindowInfo {
-    pub hwnd: isize,
-    pub exe: String,
-    pub path: String,
-    pub title: String,
-    /// `data:image/png;base64,...`，取不到则为空串
-    pub icon: String,
-}
+pub use crate::types::WindowInfo;
 
 /// 前台窗口是否全屏（视频、游戏、F11 浏览器等）：无标题栏且铺满所在显示器。
 /// 桌面本身也铺满屏幕，需要排除；带标题栏的最大化窗口在任务栏自动隐藏时同样铺满，也排除
@@ -76,7 +67,7 @@ pub fn foreground_exe() -> String {
     exe_of_hwnd(hwnd)
 }
 
-pub fn exe_of_hwnd(hwnd: HWND) -> String {
+pub(crate) fn exe_of_hwnd(hwnd: HWND) -> String {
     if hwnd.0.is_null() {
         return String::new();
     }

@@ -12,8 +12,7 @@ use super::input::parse_key;
 
 const WM_UPDATE: u32 = WM_APP + 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Chord(u32, u32);
+pub use crate::types::Chord;
 
 impl Chord {
     pub fn parse(keys: &[String]) -> Result<Self> {

@@ -34,3 +34,23 @@ windows = { version = "0.62", features = [
     "Win32_System_Registry",
     "Win32_Storage_FileSystem",
 ] }
+
+# TODO(macos-phase2): 各后端按需使用，这里预先声明避免并行修改 Cargo.toml 冲突
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = { version = "0.3", features = [
+    "NSWorkspace", "NSRunningApplication", "NSPasteboard", "NSPasteboardItem", "NSScreen",
+    "NSEvent", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSApplication", "NSCursor",
+] }
+objc2-core-foundation = { version = "0.3", features = [
+    "CFArray", "CFData", "CFDate", "CFDictionary", "CFMachPort", "CFRunLoop", "CFString",
+    "CFURL", "CFCGTypes",
+] }
+objc2-core-graphics = { version = "0.3", features = [
+    "CGEvent", "CGEventSource", "CGEventTypes", "CGWindow", "CGDirectDisplay", "CGImage",
+    "CGRemoteOperation", "CGBitmapContext", "CGColorSpace",
+] }
+objc2-application-services = { version = "0.3", features = [
+    "HIServices", "AXUIElement", "AXError", "AXValue", "AXConstants", "AXAttributeConstants",
+] }

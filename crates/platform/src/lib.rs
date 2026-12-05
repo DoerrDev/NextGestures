@@ -1,8 +1,10 @@
-#[cfg(not(windows))]
-compile_error!("目前仅支持 Windows，移植时在此处新增 platform 模块实现");
+mod types;
+pub use types::{Chord, HookEvent, InstalledApp, KeyRecEvent, PinContent, WindowInfo};
 
 #[cfg(windows)]
 mod windows;
+#[cfg(target_os = "macos")]
+mod macos;
 
 #[cfg(windows)]
 pub use windows::{clipboard, hook, hotkey, input, keyrec, pin, shell, window};
@@ -13,6 +15,11 @@ pub use windows::pin_toolbar::{
     RecordingButton, draw_recording_button, paint_toolbar_surface, release_toolbar_frame,
     set_toolbar_rounding, show_toolbar_frame,
 };
+#[cfg(target_os = "macos")]
+pub use macos::{clipboard, hook, hotkey, input, keyrec, pin, shell, window};
+
+#[cfg(not(any(windows, target_os = "macos")))]
+compile_error!("目前仅支持 Windows 与 macOS");
 
 /// 鼠标状态快照
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

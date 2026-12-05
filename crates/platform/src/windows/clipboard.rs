@@ -160,13 +160,7 @@ pub fn read_selection() -> Result<String> {
     Ok(text)
 }
 
-/// 贴图可用的剪贴板内容。
-pub enum PinContent {
-    /// 不透明 BGRA 像素（带透明度的图片已合成到白底上）。
-    Image { width: i32, height: i32, pixels: Vec<u8> },
-    /// 纯文本，以及来源程序提供的 RTF（Word、WPS、写字板等）。
-    Text { text: String, rtf: Option<Vec<u8>> },
-}
+pub use crate::types::PinContent;
 
 /// 剪贴板内容每次变化都会递增，用来判断是否已经贴过当前内容。
 pub fn sequence_number() -> u32 {

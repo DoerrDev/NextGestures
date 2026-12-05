@@ -40,37 +40,7 @@ const MAX_STROKE_MS: u32 = 20_000;
 /// 鼠标一动就会被钩子事件饿死，导致多次滚轮被并进同一个会话
 const WM_IDLE_TICK: u32 = WM_APP + 1;
 
-#[derive(Debug)]
-pub enum HookEvent {
-    /// 移动超过阈值，正式进入手势态
-    Start { button: Option<TriggerButton>, region: Option<Region>, point: (i32, i32) },
-    Move { point: (i32, i32) },
-    Wheel { dir: WheelDir, region: Option<Region> },
-    LeftClick { point: (i32, i32) },
-    End {
-        button: Option<TriggerButton>,
-        region: Option<Region>,
-        /// 没有画轨迹（纯滚轮）时为空
-        points: Vec<(i32, i32)>,
-        times: Vec<u32>,
-        wheel: Vec<WheelDir>,
-        left_click: bool,
-    },
-    Cancel,
-    StrokeLimit,
-    /// 候选态直接松手，需要补发一次真实点击
-    PassThroughClick { button: TriggerButton },
-    /// 鼠标进出屏幕边角（配置了停留手势时才回报）
-    EdgeHover { region: Option<Region> },
-    /// 在边角内单击了触发键；未命中手势时需补发真实点击
-    EdgeClick { button: TriggerButton, region: Region },
-    /// 只为边角单击接管的按键被拖动了，补发按下交还给系统
-    PassThroughPress { button: TriggerButton },
-    /// 准心拾取结果
-    Picked(Option<super::window::WindowInfo>),
-    /// 拾取拖动中，当前指向窗口变化
-    PickHover(Option<super::window::WindowInfo>),
-}
+pub use crate::types::HookEvent;
 
 static TX: OnceLock<Sender<HookEvent>> = OnceLock::new();
 static TRIGGER_MASK: AtomicU8 = AtomicU8::new(0);
