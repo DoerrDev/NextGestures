@@ -1,3 +1,4 @@
+import { previewSolid } from './preview'
 import { drawShape, ellipse, rectangle } from './raster'
 import type { Pixels, Rect } from './raster'
 import { TextLayout } from './text'
@@ -628,10 +629,15 @@ export class InkEditor {
     this.previousPreview = undefined
     const shape = this.edit?.shape ?? this.draftShape()
     if (shape) {
-      const patch = drawShape(shape, this.committed, this.base, this.textLayout?.rasterize, true)
-      if (patch?.data) {
-        ctx.putImageData(new ImageData(patch.data, patch.width, patch.height), patch.left, patch.top)
-        this.trackPreview(patch)
+      const solid = previewSolid(ctx, shape)
+      if (solid) {
+        this.trackPreview(solid)
+      } else {
+        const patch = drawShape(shape, this.committed, this.base, this.textLayout?.rasterize, true)
+        if (patch?.data) {
+          ctx.putImageData(new ImageData(patch.data, patch.width, patch.height), patch.left, patch.top)
+          this.trackPreview(patch)
+        }
       }
     }
     if (this.edit) {
