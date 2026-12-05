@@ -40,6 +40,7 @@ async function run() {
   let busy = false
   let closed = false
   let pointerId: number | undefined
+  let dragStart: { id: number; x: number; y: number } | undefined
   let dragging = false
   let wheel = 0
   let control = false
@@ -203,7 +204,7 @@ async function run() {
       else void close()
       return
     }
-    if (event.button !== 0 || event.detail > 1 && !ink.state().tool) return
+    if (event.button !== 0 || !event.isPrimary) return
     if (editing && ink.state().tool && !view.folded) {
       event.preventDefault()
       pointerId = event.pointerId
@@ -211,20 +212,28 @@ async function run() {
       send('down', event)
       return
     }
-    dragging = true
-    void win.startDragging().catch(showError).finally(() => { dragging = false })
+    dragStart = { id: event.pointerId, x: event.screenX, y: event.screenY }
   })
   document.addEventListener('pointermove', event => {
     badge.hidden = true
-    if (event.buttons === 0) dragging = false
+    if (!(event.buttons & 1)) dragStart = undefined
+    if (dragStart?.id === event.pointerId &&
+      Math.max(Math.abs(event.screenX - dragStart.x), Math.abs(event.screenY - dragStart.y)) >= 4) {
+      dragStart = undefined
+      dragging = true
+      void win.startDragging().catch(showError).finally(() => { dragging = false })
+      return
+    }
     if (!busy && editing && !view.folded) send('move', event)
   })
   document.addEventListener('pointerup', event => {
+    dragStart = undefined
     dragging = false
     if (pointerId !== event.pointerId) return
     pointerId = undefined
     send('up', event)
   })
+  document.addEventListener('pointercancel', () => { dragStart = undefined })
   document.addEventListener('lostpointercapture', event => {
     if (pointerId !== event.pointerId) return
     pointerId = undefined
@@ -268,7 +277,7 @@ async function run() {
     if (event.key === 'Control' && control) toggleFold()
     control = false
   })
-  window.addEventListener('blur', () => { control = false; dragging = false })
+  window.addEventListener('blur', () => { control = false; dragStart = undefined; dragging = false })
   window.addEventListener('resize', draw)
 
   await win.listen<Rect>('pin:frame', ({ payload }) => {

@@ -503,12 +503,12 @@ pub fn capture_stage(
             .context("已经进入截图编辑")?;
         active.editing = Some(area.monitor.id);
         for display in &active.displays {
-            if display.monitor.id != area.monitor.id
-                && let Some(background) = window
-                    .app_handle()
-                    .get_webview_window(&label(id, display.monitor.id))
-            {
-                let _ = background.emit("capture:background", ());
+            if display.monitor.id != area.monitor.id {
+                let _ = window.app_handle().emit_to(
+                    tauri::EventTarget::webview_window(label(id, display.monitor.id)),
+                    "capture:background",
+                    (),
+                );
             }
         }
         Ok(std::mem::take(&mut active.pin_requested))

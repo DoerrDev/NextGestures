@@ -92,7 +92,7 @@ async function run() {
 
   function paint() {
     refreshing = 0
-    const rect = background ? undefined : crop ?? drag?.rect ?? (pointer && fallback(pointer))
+    const rect = background ? undefined : drag?.rect ?? crop ?? (pointer && fallback(pointer))
     const w = bounds.w
     const h = bounds.h
     ctx.clearRect(0, 0, w, h)
@@ -101,7 +101,7 @@ async function run() {
     ctx.rect(0, 0, w, h)
     if (rect) ctx.rect(rect.x - bounds.x, rect.y - bounds.y, rect.w, rect.h)
     ctx.fill('evenodd')
-    if (rect && (!crop || adjustment)) {
+    if (rect && (!crop || adjustment || drag?.rect)) {
       const width = 2 / pixelX
       ctx.strokeStyle = '#55d2ff'
       ctx.lineWidth = width
@@ -118,8 +118,9 @@ async function run() {
     const box = cssRect(rect)
     position(editor, box)
     position(grips, box)
-    grips.hidden = !!ink.state().marked || ink.state().editing || busy
-    editor.style.visibility = adjustment ? 'hidden' : 'visible'
+    grips.hidden = !!ink.state().marked || ink.state().editing || busy || !!drag?.rect
+    editor.style.visibility = adjustment || drag?.rect ? 'hidden' : 'visible'
+    tools.style.visibility = adjustment || drag?.rect ? 'hidden' : 'visible'
     const size = toolbarSize('stage')
     const scale = Math.min(1, (innerWidth - 8) / size.width)
     const width = size.width * scale
@@ -144,7 +145,7 @@ async function run() {
   }
 
   async function exportImage(action: 'copy' | 'save' | 'pin') {
-    if (!crop || !cleanBase || busy || adjustment) return
+    if (!crop || !cleanBase || busy || adjustment || drag) return
     busy = true
     updateToolbar()
     try {
@@ -196,8 +197,8 @@ async function run() {
       ink.on('pin', () => void exportImage('pin'))
       ink.on('close', () => void cancel())
       updateToolbar()
-      queued ||= await invoke<boolean>('capture_stage', { rect })
-      if (queued) void exportImage('pin')
+      const pinRequested = await invoke<boolean>('capture_stage', { rect })
+      if (pinRequested || queued) void exportImage('pin')
     } catch (error) {
       showError(error)
     } finally {
@@ -240,9 +241,12 @@ async function run() {
       if (edge && (!state.tool || edge !== 'move')) {
         adjustment = { start: p, rect: crop, edge, pointerId: event.pointerId }
       } else if (state.tool) {
+        if (!contains(crop, p)) return
         event.preventDefault()
         drawing = event.pointerId
         sendInk('down', p, event.shiftKey)
+      } else if (!state.marked && !state.editing) {
+        drag = { start: p, pointerId: event.pointerId }
       } else {
         return
       }
@@ -271,7 +275,8 @@ async function run() {
       const state = ink.state()
       const edge = !state.marked && !state.editing ? hitEdge(crop, p) : undefined
       document.body.style.cursor = edge && (!state.tool || edge !== 'move')
-        ? (edge === 'move' ? 'move' : edge + '-resize') : 'default'
+        ? (edge === 'move' ? 'move' : edge + '-resize')
+        : !state.marked && !state.tool && !contains(crop, p) ? 'crosshair' : 'default'
       if (state.tool && (drawing !== undefined || !inTools(event))) sendInk('move', p, event.shiftKey)
     }
     schedule()
@@ -287,8 +292,11 @@ async function run() {
       const { start } = drag
       const moved = !!drag.rect || Math.max(Math.abs(start.x - p.x), Math.abs(start.y - p.y)) >= 6
       drag = undefined
-      const rect = moved ? dragRectangle(start, p, bounds) : fallback(p)
-      if (rect && rect.w >= 16 && rect.h >= 16) void stage(rect)
+      const rect = moved ? dragRectangle(start, p, bounds) : crop ? undefined : fallback(p)
+      if (rect && rect.w >= 16 && rect.h >= 16) {
+        if (crop) updateCrop(rect)
+        else void stage(rect)
+      }
     } else if (drawing === event.pointerId) {
       drawing = undefined
       sendInk('up', p, event.shiftKey)
@@ -301,7 +309,12 @@ async function run() {
       drawing = undefined
       sendInk('cancel', point(event), false)
     }
-    if (drag?.pointerId === event.pointerId || adjustment?.pointerId === event.pointerId) void cancel()
+    if (drag?.pointerId === event.pointerId) drag = undefined
+    if (adjustment?.pointerId === event.pointerId) {
+      crop = adjustment.rect
+      adjustment = undefined
+    }
+    schedule()
   })
 
   document.addEventListener('pointerleave', event => {

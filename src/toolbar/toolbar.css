@@ -71,6 +71,11 @@
   background: #cbdef5;
 }
 
+.ng-ink-button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
 .ng-ink-button:disabled {
   opacity: 0.5;
   cursor: default;
@@ -203,4 +208,25 @@
   position: relative;
   align-self: center;
   width: 30px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ng-ink-toolbar {
+    background: #1e2633;
+    color: #e1e9f5;
+    box-shadow: inset 0 0 0 1px #45536a;
+  }
+
+  .ng-ink-divider { background: #374459; }
+  .ng-ink-button:hover,
+  .ng-ink-button:focus-visible { background: #334258; }
+  .ng-ink-button:focus-visible { outline-color: #9ac0ff; }
+  .ng-ink-button[data-selected='true']:not(.ng-ink-swatch),
+  .ng-ink-button:active:not(:disabled) { background: #395278; }
+  .ng-ink-button[data-selected='true'],
+  .ng-ink-button[data-id='pin'] { color: #a8ceff; }
+  .ng-ink-button[data-id='close'] { color: #ffa5a5; }
+  .ng-ink-button[data-id='done'],
+  .ng-ink-button[data-feedback='true'] { color: #70dca6; }
+  .ng-ink-palette-value > input { background: #263346; border-color: #56657c; }
 }

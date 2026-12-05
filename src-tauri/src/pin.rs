@@ -290,7 +290,8 @@ fn open(app: &AppHandle, picture: Picture, view: View, rect: Rect, monitor: Moni
             .visible(false)
             .transparent(true)
             .decorations(false)
-            .shadow(true)
+            // Windows adds a native outline with the shadow; the webview draws the edge.
+            .shadow(!cfg!(windows))
             .always_on_top(true)
             .skip_taskbar(true)
             .resizable(false)
@@ -626,7 +627,11 @@ pub fn on_event(window: &tauri::Window, event: &tauri::WindowEvent) {
                     }
                     Ok(())
                 });
-                let _ = window.emit("pin:frame", rect);
+                let _ = window.app_handle().emit_to(
+                    tauri::EventTarget::webview_window(window.label()),
+                    "pin:frame",
+                    rect,
+                );
                 let _ = refresh(app);
             }
         }

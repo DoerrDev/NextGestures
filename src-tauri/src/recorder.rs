@@ -132,8 +132,8 @@ fn make_windows(app: &AppHandle, id: u32) -> Result<()> {
     let geometry = with_controls(id, |controls| {
         let area = &controls.area;
         let scale = area.monitor.css_scale;
-        let width = (290.0 * scale).round() as i32;
-        let height = (42.0 * scale).round() as i32;
+        let width = (326.0 * scale).round() as i32;
+        let height = (116.0 * scale).round() as i32;
         let gap = (8.0 * scale).round() as i32;
         let (x, y) = toolbar_position(area.rect, area.monitor.work, width, height, gap);
         Ok((
