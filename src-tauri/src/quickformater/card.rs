@@ -426,8 +426,12 @@ struct Placement {
 }
 
 impl Placement {
-    fn new(selected: Option<(i32, i32, i32, i32)>, cursor: (i32, i32)) -> Result<Self> {
-        let monitors = monitors()?;
+    fn new(
+        app: &AppHandle,
+        selected: Option<(i32, i32, i32, i32)>,
+        cursor: (i32, i32),
+    ) -> Result<Self> {
+        let monitors = on_main(app, monitors)?;
         let (anchor, monitor) = placement(&monitors, selected, cursor)?;
         Ok(Self {
             anchor,
@@ -485,7 +489,7 @@ pub(super) fn run(
         Err(error) => {
             return show_notice(
                 app,
-                Placement::new(None, cursor)?,
+                Placement::new(app, None, cursor)?,
                 owner,
                 foreground,
                 Kind::Error,
@@ -513,7 +517,7 @@ pub(super) fn run(
         .ok()
         .flatten()
         .filter(|_| target.is_current());
-    let position = Placement::new(anchor, cursor)?;
+    let position = Placement::new(app, anchor, cursor)?;
     let source = match captured {
         Ok(text) => text,
         Err(error) => {
@@ -595,7 +599,7 @@ pub(super) fn show_result(app: &AppHandle, title: &str, text: String, error: boo
     let _singleton = SINGLE_CARD
         .try_lock()
         .map_err(|_| anyhow::anyhow!("已有结果卡片打开，请稍候"))?;
-    let position = Placement::new(None, gesture_platform::input::cursor_pos())?;
+    let position = Placement::new(app, None, gesture_platform::input::cursor_pos())?;
     let kind = if error { Kind::Error } else { Kind::Result };
     show_notice(
         app,
