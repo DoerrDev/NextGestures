@@ -170,6 +170,7 @@ struct Card {
     shown: bool,
     owner: usize,
     cancelled: Arc<AtomicBool>,
+    worker: Option<tauri::async_runtime::JoinHandle<()>>,
 }
 
 impl Card {
@@ -228,6 +229,7 @@ impl Card {
             shown: false,
             owner,
             cancelled: Arc::new(AtomicBool::new(false)),
+            worker: None,
         };
         ensure!(
             matches!(
@@ -366,6 +368,9 @@ impl Card {
 impl Drop for Card {
     fn drop(&mut self) {
         self.cancelled.store(true, Ordering::Release);
+        if let Some(worker) = &self.worker {
+            worker.abort();
+        }
         *ACTIVE.lock().unwrap() = None;
         let window = self.window.clone();
         let _ = on_main(self.window.app_handle(), move || {
@@ -544,34 +549,47 @@ pub(super) fn run(
     let sender = events.clone();
     let streaming = Arc::new(Mutex::new(StreamBuffer::default()));
     let worker_streaming = streaming.clone();
-    thread::Builder::new()
-        .name("quick-formater-ai".into())
-        .spawn(move || {
-            let _progress = progress;
-            let is_active = || !cancelled.load(Ordering::Acquire);
-            let result = request(&config, url, mode, &source, |delta| {
-                ensure!(is_active(), "请求已取消");
-                if !mode.replace && !delta.is_empty() {
-                    let mut stream = worker_streaming.lock().unwrap();
-                    stream.text.push_str(delta);
-                    if !stream.notified {
-                        stream.notified = events.send(Event::Delta).is_ok();
-                    }
+    card.worker = Some(tauri::async_runtime::spawn(async move {
+        let result = request(&config, url, mode, &source, |delta| {
+            if !mode.replace && !delta.is_empty() {
+                let mut stream = worker_streaming.lock().unwrap();
+                stream.text.push_str(delta);
+                if !stream.notified {
+                    stream.notified = events.send(Event::Delta).is_ok();
                 }
-                Ok(())
-            })
-            .and_then(|output| {
-                ensure!(is_active(), "请求已取消");
-                let active = || is_active() && range.is_some() && range == target.writable_range();
-                complete(mode, &source, &output, |text| {
-                    active()
-                        && selection::replace(owner, target, &source, text, active).unwrap_or(false)
-                })
-            });
-            if is_active() {
-                let _ = events.send(Event::Done(result));
             }
-        })?;
+            Ok(())
+        })
+        .await;
+        let result = match result {
+            Ok(output) if !cancelled.load(Ordering::Acquire) => {
+                let action_cancelled = cancelled.clone();
+                // Clipboard revalidation and paste must finish restoring the snapshot
+                // even if the webview closes while the target app processes Cmd/Ctrl+V.
+                tauri::async_runtime::spawn_blocking(move || {
+                    let _progress = progress;
+                    let active = || {
+                        !action_cancelled.load(Ordering::Acquire)
+                            && range.is_some()
+                            && range == target.writable_range()
+                    };
+                    complete(mode, &source, &output, |text| {
+                        active()
+                            && selection::replace(owner, target, &source, text, active)
+                                .unwrap_or(false)
+                    })
+                })
+                .await
+                .context("AI 结果处理失败")
+                .and_then(|result| result)
+            }
+            Ok(_) => return,
+            Err(error) => Err(error),
+        };
+        if !cancelled.load(Ordering::Acquire) {
+            let _ = events.send(Event::Done(result));
+        }
+    }));
     card.observe(sender, mode.replace, true, streaming, 0)
 }
 
