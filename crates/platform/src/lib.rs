@@ -16,7 +16,7 @@ pub use windows::pin_toolbar::{
     set_toolbar_rounding, show_toolbar_frame,
 };
 #[cfg(target_os = "macos")]
-pub use macos::{clipboard, hook, hotkey, input, keyrec, pin, shell, window};
+pub use macos::{clipboard, hook, hotkey, input, keyrec, permissions, pin, shell, window};
 
 #[cfg(not(any(windows, target_os = "macos")))]
 compile_error!("目前仅支持 Windows 与 macOS");

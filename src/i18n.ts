@@ -307,6 +307,8 @@ const zhCN = {
   importBackupNote: '导入前会自动备份当前配置（配置文件夹 / backups）。',
   importButton: '导入',
   importDone: '导入完成',
+  permAccessibilityMissing: '需要「辅助功能」权限才能识别鼠标手势并模拟按键。授权后无需重启。',
+  permOpenSettings: '打开系统设置',
 }
 
 const dicts = { 'zh-CN': zhCN }

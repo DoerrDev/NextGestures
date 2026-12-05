@@ -7,6 +7,7 @@ mod config_io;
 mod engine;
 mod feedback;
 mod overlay;
+mod permissions;
 mod pin;
 mod quickformater;
 #[cfg(windows)]
@@ -121,6 +122,8 @@ fn main() {
             commands::set_enabled,
             commands::is_enabled,
             commands::foreground_exe,
+            permissions::permission_status,
+            permissions::open_privacy_settings,
             commands::virtual_screen_size,
             commands::test_action,
             commands::list_installed_apps,

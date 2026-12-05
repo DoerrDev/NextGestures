@@ -42,6 +42,7 @@ import { AiPage } from './components/AiPage'
 import { ConfigIoDialog, summarizeImport, type IoTab } from './components/ConfigIoDialog'
 import { GesturePane, HotkeyThumb } from './components/GesturePane'
 import { ProfileDialog } from './components/ProfileDialog'
+import { PermissionBanner } from './components/PermissionBanner'
 import { Rail } from './components/Rail'
 import { SettingsDialog } from './components/SettingsDialog'
 import { StrokeCanvas } from './components/StrokeCanvas'
@@ -486,6 +487,7 @@ export function App() {
         </aside>
 
         <main className={activePassthrough ? 'main dim' : 'main'}>
+          <PermissionBanner />
 
           {activePassthrough && (
             <div className="banner" role="status">
