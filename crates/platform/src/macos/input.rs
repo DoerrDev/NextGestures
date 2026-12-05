@@ -17,7 +17,7 @@ use crate::MouseState;
 pub use super::keys::{key_name, parse_key};
 
 /// 合成事件标记（CGEventField 42 = EventSourceUserData），对应 Windows 的 dwExtraInfo
-pub const MAGIC: i64 = 0x4E47_5354;
+pub const MAGIC: i64 = super::hook::MAGIC as i64;
 
 pub fn cursor_pos() -> (i32, i32) {
     let p = CGEvent::new(None).map(|e| CGEvent::location(Some(&e))).unwrap_or_default();
