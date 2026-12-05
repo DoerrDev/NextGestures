@@ -100,7 +100,8 @@ static void collect(AXUIElementRef element, CGRect clip, int depth, int *remaini
 }
 
 void ng_capture_elements(uint32_t pid, CGRect bounds, void *context, NGElement add) {
-    if (!AXIsProcessTrusted()) return;
+    // Our own windows are WebViews; WebKit crashes when their AX tree is queried off the main thread.
+    if (!AXIsProcessTrusted() || pid == (uint32_t)getpid()) return;
     @autoreleasepool {
         AXUIElementRef app = AXUIElementCreateApplication(pid);
         AXUIElementSetMessagingTimeout(app, 0.25);
