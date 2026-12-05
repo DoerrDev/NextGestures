@@ -146,7 +146,8 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
   const [httpTab, setHttpTab] = useState<'headers' | 'body' | 'response'>('headers')
   const isAiAction = action.kind === 'ai_custom'
   const canTest = action.kind === 'launch_app' || action.kind === 'hotkey' || action.kind === 'open_url' || action.kind === 'command'
-    || action.kind === 'http_request'
+    || action.kind === 'http_request' || action.kind === 'screenshot' || action.kind === 'pin'
+    || action.kind === 'record_region'
 
   const test = async () => {
     try {
