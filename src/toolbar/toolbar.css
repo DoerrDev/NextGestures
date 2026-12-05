@@ -1,0 +1,206 @@
+.ng-ink-toolbar {
+  position: relative;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: white;
+  box-shadow: inset 0 0 0 1px #d9e1ea;
+  font: 12px system-ui, sans-serif;
+  color: #334155;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: auto;
+}
+
+.ng-ink-toolbar[hidden] {
+  display: none;
+}
+
+.ng-ink-divider {
+  position: absolute;
+  top: 37px;
+  left: 8px;
+  right: 8px;
+  height: 1px;
+  background: #e8ecf1;
+  pointer-events: none;
+}
+
+.ng-ink-button,
+.ng-ink-alpha {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  height: 30px;
+  font: inherit;
+  color: inherit;
+}
+
+.ng-ink-button {
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ng-ink-button:hover,
+.ng-ink-button:focus-visible {
+  background: #eef2f7;
+}
+
+.ng-ink-button[data-selected='true']:not(.ng-ink-swatch) {
+  background: #dbeafe;
+}
+
+.ng-ink-button[data-selected='true'],
+.ng-ink-button[data-id='pin'] {
+  color: #1d64d2;
+}
+
+.ng-ink-button[data-id='close'] {
+  color: #c83c3c;
+}
+
+.ng-ink-button[data-id='done'],
+.ng-ink-button[data-feedback='true'] {
+  color: #169650;
+}
+
+.ng-ink-button:active:not(:disabled) {
+  background: #cbdef5;
+}
+
+.ng-ink-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ng-ink-swatch > span {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ng-ink-color);
+}
+
+.ng-ink-swatch[data-id='color:#ffffff'] > span {
+  box-shadow: inset 0 0 0 1px #cbd5e1;
+}
+
+.ng-ink-swatch[data-selected='true'] > span {
+  outline: 1.6px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.ng-ink-swatch:hover > span {
+  transform: scale(1.11);
+}
+
+.ng-ink-color-dot {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #94a3b8;
+  border-radius: 50%;
+  background: var(--ng-ink-color);
+}
+
+.ng-ink-tip {
+  position: absolute;
+  z-index: 1;
+  border-radius: 4px;
+  padding: 4px 6px;
+  background: #1e293b;
+  color: white;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ng-ink-palette {
+  position: absolute;
+  inset: 7px 8px;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.ng-ink-palette-plane {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 6px;
+  background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.ng-ink-palette-plane > span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 1px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #334155;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+}
+
+.ng-ink-palette-controls {
+  width: 110px;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ng-ink-palette-hue {
+  width: 100%;
+  height: 9px;
+  appearance: none;
+  margin: 0;
+  border-radius: 5px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+}
+
+.ng-ink-palette-hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #64748b;
+  background: transparent;
+}
+
+.ng-ink-palette-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ng-ink-palette-value > span {
+  width: 16px;
+  height: 16px;
+  box-shadow: inset 0 0 0 1px #cbd5e1;
+  border-radius: 4px;
+}
+
+.ng-ink-palette-value > input {
+  width: 76px;
+  padding: 3px 5px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+}
+
+.ng-ink-palette-done {
+  position: relative;
+  align-self: center;
+  width: 30px;
+}

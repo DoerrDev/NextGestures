@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NextGestures 标注预览</title>
+<style>
+  body { margin: 24px; background: #1f2937; color: #f1f5f9; font: 14px system-ui, sans-serif }
+  main { margin: auto; max-width: 820px }
+  form { display: flex; align-items: center; flex-wrap: wrap; gap: 12px }
+  #image { position: relative; width: 100%; margin: 12px 0; box-shadow: 0 1px 8px #0f172a }
+  #toolbar { width: max-content; max-width: 100% }
+</style>
+<main>
+  <form>
+    <label>选择图片 <input type="file" accept="image/*"></label>
+    <label><input id="pinned" type="checkbox"> 贴图工具栏</label>
+    <output aria-live="polite"></output>
+  </form>
+  <div id="image"></div>
+  <div id="toolbar"></div>
+</main>
+<script type="module" src="./playground.ts"></script>
+</html>
