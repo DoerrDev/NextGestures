@@ -76,6 +76,18 @@ fn data_dir() -> std::path::PathBuf {
 
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    let context = tauri::generate_context!();
+    #[cfg(all(target_os = "macos", debug_assertions))]
+    if std::env::args_os().skip(1).any(|arg| arg == recorder::smoke::ARG) {
+        tauri::Builder::default()
+            .setup(|app| {
+                recorder::smoke::start(app.handle());
+                Ok(())
+            })
+            .run(context)
+            .expect("无法启动录屏测试");
+        return;
+    }
     let tray_only = std::env::args_os().skip(1).any(|arg| arg == settings_window::TRAY_ARG);
 
     // 必须在 Builder 构建窗口之前注入，否则前端首帧 invoke 会拿不到 State
@@ -214,7 +226,7 @@ fn main() {
                 _ => {}
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("启动 NextGestures 失败")
         .run(|app, event| match event {
             RunEvent::Exit => pin::discard_history(app),

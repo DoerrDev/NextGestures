@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 bundle="target/debug/bundle/macos/NextGestures.app"
+executable="$PWD/$bundle/Contents/MacOS/next-gestures"
 case "${1:-}" in
   --reset-permissions)
     # 清掉旧签名留下的授权条目（开关显示已开启但实际无效）
@@ -11,6 +12,19 @@ case "${1:-}" in
     ;;
   --reveal)
     open -R "$bundle"
+    exit 0
+    ;;
+  --recording-smoke)
+    if [[ ! -x "$executable" ]]; then
+      printf '%s\n' 'Build the debug app with ./script/build_and_run.sh --verify first.' >&2
+      exit 1
+    fi
+    smoke_log="$(mktemp -t nextgestures-recording)"
+    trap 'rm -f "$smoke_log"; open "$bundle"' EXIT
+    pkill -TERM -f "^$executable( |$)" || true
+    open -n -W --stderr "$smoke_log" "$bundle" --args --recording-smoke
+    cat "$smoke_log"
+    grep -qx 'recording smoke passed' "$smoke_log"
     exit 0
     ;;
 esac
@@ -28,7 +42,6 @@ if [[ -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
 fi
 
 npm run tauri build -- --debug --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
-executable="$PWD/$bundle/Contents/MacOS/next-gestures"
 if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
   codesign --verify --strict "$bundle"
 fi
@@ -47,5 +60,5 @@ case "${1:-run}" in
     ;;
   --logs) exec "$executable" ;;
   --debug) exec lldb "$executable" ;;
-  *) printf '%s\n' "Usage: $0 [run|--verify|--logs|--debug|--reset-permissions|--reveal]" >&2; exit 2 ;;
+  *) printf '%s\n' "Usage: $0 [run|--verify|--recording-smoke|--logs|--debug|--reset-permissions|--reveal]" >&2; exit 2 ;;
 esac

@@ -5,6 +5,9 @@ mod backend;
 #[path = "recorder/win.rs"]
 mod backend;
 mod common;
+#[cfg(all(target_os = "macos", debug_assertions))]
+#[path = "recorder/smoke.rs"]
+pub(crate) mod smoke;
 
 use anyhow::{Context, Result, ensure};
 use gesture_platform::{capture::Rect, input_guard};
