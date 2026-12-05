@@ -1,6 +1,5 @@
-#![cfg_attr(not(windows), allow(dead_code))]
-
 use std::io::{BufRead, BufReader, Read};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -8,16 +7,9 @@ use anyhow::{Context, Result, bail, ensure};
 use gesture_core::{Action, AiSettings};
 use serde_json::{Value, json};
 use tauri::AppHandle;
-#[cfg(windows)]
+use gesture_platform::card_input::selection;
 
-#[cfg(windows)]
-mod native;
-#[cfg(windows)]
-mod selection;
-// macOS 只有选区读取/替换，结果卡片等界面仍是 Windows 原生实现
-#[cfg(target_os = "macos")]
-#[path = "quickformater/selection_mac.rs"]
-mod selection;
+pub(crate) mod card;
 
 const RESPONSE_LIMIT: u64 = 2 * 1024 * 1024;
 static IN_PROGRESS: AtomicBool = AtomicBool::new(false);
@@ -247,45 +239,33 @@ impl Drop for InProgress {
     }
 }
 
-pub fn spawn(_app: &AppHandle, action: &Action, ai: &AiSettings) -> Result<()> {
+pub fn spawn(app: &AppHandle, action: &Action, ai: &AiSettings) -> Result<()> {
     let mode = Mode::for_action(action, ai)?;
-    #[cfg(windows)]
-    {
-        let target = selection::Target::current().context("没有可获取选中文本的前台窗口")?;
-        let owner = selection::clipboard_owner()?;
-        let cursor = gesture_platform::input::cursor_pos();
-        ensure!(
-            !IN_PROGRESS.swap(true, Ordering::Acquire),
-            "已有 AI 动作正在处理，请稍候"
-        );
-        let progress = InProgress;
-        let config = ai.clone();
-        std::thread::Builder::new()
-            .name("quick-formater".into())
-            .spawn(move || {
-                let _progress = progress;
-                native::run(mode, config, owner, target, cursor);
-            })?;
-        Ok(())
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (_app, mode, ai);
-        bail!("此平台暂未支持选中文字动作");
-    }
+    let target = selection::Target::current().context("没有可获取选中文本的前台窗口")?;
+    ensure!(
+        !IN_PROGRESS.swap(true, Ordering::AcqRel),
+        "已有 AI 动作正在处理，请稍候"
+    );
+    let progress = Arc::new(InProgress);
+    let app = app.clone();
+    let config = ai.clone();
+    let cursor = gesture_platform::input::cursor_pos();
+    let foreground = gesture_platform::card_input::foreground_token();
+    std::thread::Builder::new()
+        .name("quick-formater".into())
+        .spawn(move || {
+            if let Err(error) = card::run(&app, mode, config, target, cursor, foreground, progress) {
+                log::warn!("AI 卡片失败: {error:#}");
+            }
+        })?;
+    Ok(())
 }
 
-/// 在光标旁弹出一张可滚动、可复制的结果卡片，立即返回
-pub fn show_card(title: String, text: String, error: bool) {
-    #[cfg(windows)]
-    {
-        let cursor = gesture_platform::input::cursor_pos();
-        let _ = std::thread::Builder::new()
-            .name("result-card".into())
-            .spawn(move || native::show_result(cursor, error, &title, &text));
+/// 在光标旁显示 HTTP 响应，等待卡片关闭。
+pub fn show_card(app: &AppHandle, title: String, text: String, error: bool) {
+    if let Err(error) = card::show_result(app, &title, text, error) {
+        log::warn!("响应卡片失败: {error:#}");
     }
-    #[cfg(not(windows))]
-    let _ = (title, text, error);
 }
 
 #[cfg(test)]

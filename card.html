@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NextGestures</title>
+  </head>
+  <body>
+    <main id="card" hidden>
+      <header id="heading">
+        <span id="pulse" aria-hidden="true" hidden></span>
+        <span id="title"></span>
+        <span id="hint" hidden> · 点击复制</span>
+      </header>
+      <div id="viewport">
+        <div id="text" role="status"></div>
+        <div id="skeleton" aria-hidden="true" hidden></div>
+      </div>
+      <div id="scroll-thumb" aria-hidden="true" hidden></div>
+    </main>
+    <script type="module" src="/src/card/main.ts"></script>
+  </body>
+</html>
