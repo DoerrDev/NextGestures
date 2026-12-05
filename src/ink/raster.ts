@@ -34,7 +34,7 @@ export function intersection(a: Rect, b: Rect): Rect | undefined {
   return { left, top, width: right - left, height: bottom - top }
 }
 
-function pointBounds(points: readonly Point[], pad: number): Rect {
+export function pointBounds(points: readonly Point[], pad: number): Rect {
   let minX = Infinity
   let minY = Infinity
   let maxX = -Infinity
