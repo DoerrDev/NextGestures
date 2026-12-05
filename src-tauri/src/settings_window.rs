@@ -91,6 +91,16 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 fn reveal(win: &WebviewWindow) {
     let _ = win.show();
     let _ = win.unminimize();
+    #[cfg(target_os = "macos")]
+    {
+        let window = win.clone();
+        let _ = win.run_on_main_thread(move || {
+            if let Err(error) = crate::native_window::foreground(&window) {
+                log::warn!("无法将设置窗口带到前台: {error:#}");
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
     let _ = win.set_focus();
     super::notify_main_visibility(win.app_handle(), true);
 }
