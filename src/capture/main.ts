@@ -1,0 +1,350 @@
+import { invoke } from '@tauri-apps/api/core'
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { InkEditor, type ToolbarCommandId } from '../ink'
+import { Toolbar, toolbarSize } from '../toolbar/Toolbar'
+import { fetchImage, position, uploadImage, type Monitor, type Rect } from '../common/image'
+import { clamp, contains, dragRectangle, intersection, resize, type Edge, type Point } from './geometry'
+import './style.css'
+
+interface Target { id: number; rect: Rect }
+interface ElementTarget { priority: number; rect: Rect }
+interface Init { mode: 'screenshot' | 'record'; monitor: Monitor; windows: Target[]; frame_url?: string }
+
+const win = getCurrentWebviewWindow()
+const base = document.querySelector<HTMLCanvasElement>('#frame')!
+const mask = document.querySelector<HTMLCanvasElement>('#mask')!
+const editor = document.querySelector<HTMLElement>('#editor')!
+const tools = document.querySelector<HTMLElement>('#tools')!
+const grips = document.querySelector<HTMLElement>('#grips')!
+const status = document.querySelector<HTMLElement>('#status')!
+const edges: Edge[] = ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se']
+for (const edge of edges) {
+  const grip = document.createElement('i')
+  grip.className = 'grip ' + edge
+  grips.append(grip)
+}
+
+function showError(error: unknown) {
+  status.textContent = String(error)
+  status.hidden = false
+}
+const cancel = () => invoke('capture_cancel').catch(showError)
+
+async function run() {
+  const { monitor, windows, mode, frame_url } = await invoke<Init>('capture_init')
+  const { bounds, css_scale: css } = monitor
+  const frozen = frame_url ? await fetchImage(frame_url) : undefined
+  if (frozen) {
+    base.width = frozen.width
+    base.height = frozen.height
+    base.getContext('2d')!.putImageData(frozen, 0, 0)
+  }
+  const pixelX = frozen ? frozen.width / bounds.w : monitor.pixel_per_unit
+  const pixelY = frozen ? frozen.height / bounds.h : monitor.pixel_per_unit
+  mask.width = Math.round(bounds.w * pixelX)
+  mask.height = Math.round(bounds.h * pixelY)
+  const ctx = mask.getContext('2d')!
+  ctx.scale(pixelX, pixelY)
+  const ink = new InkEditor()
+  let toolbar: Toolbar | undefined
+  let crop: Rect | undefined
+  let cleanBase: ImageData | undefined
+  let background = false
+  let selecting = false
+  let busy = false
+  let pointer: Point | undefined
+  let drag: { start: Point; rect?: Rect; pointerId: number } | undefined
+  let adjustment: { start: Point; rect: Rect; edge: Edge; pointerId: number } | undefined
+  let drawing: number | undefined
+  let refreshing = 0
+  let loaded = false
+  let initialLayout = ''
+  let queued = false
+  const cache = new Map<number, ElementTarget[]>()
+  let querying = false
+
+  const point = (event: PointerEvent | MouseEvent): Point => ({
+    x: bounds.x + Math.round(event.clientX * css), y: bounds.y + Math.round(event.clientY * css),
+  })
+  const cssRect = (rect: Rect): Rect => ({
+    x: (rect.x - bounds.x) / css, y: (rect.y - bounds.y) / css,
+    w: rect.w / css, h: rect.h / css,
+  })
+
+  function fallback(p: Point): Rect {
+    const target = windows.find(item => contains(item.rect, p))
+    if (!target) return bounds
+    const hit = cache.get(target.id)?.filter(item => contains(item.rect, p)).sort(
+      (a, b) => a.priority - b.priority || a.rect.w * a.rect.h - b.rect.w * b.rect.h,
+    )[0]
+    return intersection(hit?.rect ?? target.rect, bounds) ?? bounds
+  }
+
+  function query(p: Point) {
+    const target = windows.find(item => contains(item.rect, p))
+    if (querying || !target || cache.has(target.id)) return
+    querying = true
+    void invoke<ElementTarget[] | null>('capture_elements', { windowId: target.id })
+      .then(items => { if (items) cache.set(target.id, items) })
+      .catch(() => { cache.set(target.id, []) })
+      .finally(() => { querying = false; schedule() })
+  }
+
+  function paint() {
+    refreshing = 0
+    const rect = background ? undefined : crop ?? drag?.rect ?? (pointer && fallback(pointer))
+    const w = bounds.w
+    const h = bounds.h
+    ctx.clearRect(0, 0, w, h)
+    ctx.fillStyle = 'rgba(0,0,0,.565)'
+    ctx.beginPath()
+    ctx.rect(0, 0, w, h)
+    if (rect) ctx.rect(rect.x - bounds.x, rect.y - bounds.y, rect.w, rect.h)
+    ctx.fill('evenodd')
+    if (rect && (!crop || adjustment)) {
+      const width = 2 / pixelX
+      ctx.strokeStyle = '#55d2ff'
+      ctx.lineWidth = width
+      ctx.strokeRect(rect.x - bounds.x + width / 2, rect.y - bounds.y + width / 2, rect.w - width, rect.h - width)
+    }
+    if (crop) layout(crop)
+  }
+
+  function schedule() {
+    if (!refreshing) refreshing = requestAnimationFrame(paint)
+  }
+
+  function layout(rect: Rect) {
+    const box = cssRect(rect)
+    position(editor, box)
+    position(grips, box)
+    grips.hidden = !!ink.state().marked || ink.state().editing || busy
+    editor.style.visibility = adjustment ? 'hidden' : 'visible'
+    const size = toolbarSize('stage')
+    const scale = Math.min(1, (innerWidth - 8) / size.width)
+    const width = size.width * scale
+    const height = size.height * scale
+    const x = clamp(box.x + (box.w - width) / 2, 4, innerWidth - width - 4)
+    const availableBelow = box.y + box.h + height + 8 <= innerHeight
+    const y = availableBelow ? box.y + box.h + 8 : clamp(box.y - height - 8, 4, innerHeight - height - 4)
+    position(tools, { x, y, w: size.width, h: size.height })
+    tools.style.transform = 'scale(' + scale + ')'
+  }
+
+  function updateCrop(rect: Rect) {
+    if (!frozen) return
+    crop = rect
+    const x = Math.round((rect.x - bounds.x) * pixelX)
+    const y = Math.round((rect.y - bounds.y) * pixelY)
+    const right = Math.round((rect.x + rect.w - bounds.x) * pixelX)
+    const bottom = Math.round((rect.y + rect.h - bounds.y) * pixelY)
+    cleanBase = base.getContext('2d')!.getImageData(x, y, right - x, bottom - y)
+    ink.mount(editor, cleanBase, { scale: pixelX * css })
+    schedule()
+  }
+
+  async function exportImage(action: 'copy' | 'save' | 'pin') {
+    if (!crop || !cleanBase || busy || adjustment) return
+    busy = true
+    updateToolbar()
+    try {
+      ink.settle()
+      const { rgba, w, h, shapes } = ink.export()
+      await uploadImage('capture_export', { action, rect: crop, w, h, shapes: action === 'pin' ? shapes : [] },
+        action === 'pin' ? cleanBase.data : rgba)
+    } catch (error) {
+      showError(error)
+    } finally {
+      busy = false
+      updateToolbar()
+    }
+  }
+
+  function updateToolbar() {
+    toolbar?.update({ ...ink.state(), busy })
+    schedule()
+  }
+
+  function command(id: ToolbarCommandId) {
+    if (busy) return
+    if (id === 'close') {
+      ink.command('close')
+    } else if (id === 'copy' || id === 'save' || id === 'pin') {
+      void exportImage(id)
+    } else {
+      ink.command(id)
+    }
+  }
+
+  async function stage(rect: Rect) {
+    if (selecting || background || crop) return
+    selecting = true
+    try {
+      if (mode === 'record') {
+        await invoke('capture_done', { rect })
+        return
+      }
+      toolbar = new Toolbar(tools, { mode: 'stage', onCommand: command })
+      tools.hidden = false
+      editor.hidden = false
+      document.body.classList.add('editing')
+      updateCrop(rect)
+      ink.on('state', updateToolbar)
+      ink.on('change', updateToolbar)
+      ink.on('copy', () => void exportImage('copy'))
+      ink.on('save', () => void exportImage('save'))
+      ink.on('pin', () => void exportImage('pin'))
+      ink.on('close', () => void cancel())
+      updateToolbar()
+      queued ||= await invoke<boolean>('capture_stage', { rect })
+      if (queued) void exportImage('pin')
+    } catch (error) {
+      showError(error)
+    } finally {
+      selecting = false
+    }
+  }
+
+  function hitEdge(rect: Rect, p: Point): Edge | undefined {
+    const margin = 5 * css
+    if (p.x < rect.x - margin || p.x > rect.x + rect.w + margin
+      || p.y < rect.y - margin || p.y > rect.y + rect.h + margin) return
+    const horizontal = Math.abs(p.x - rect.x) <= margin ? 'w' : Math.abs(p.x - rect.x - rect.w) <= margin ? 'e' : ''
+    const vertical = Math.abs(p.y - rect.y) <= margin ? 'n' : Math.abs(p.y - rect.y - rect.h) <= margin ? 's' : ''
+    return (vertical + horizontal || 'move') as Edge
+  }
+
+  function sendInk(type: 'down' | 'move' | 'up' | 'leave' | 'right' | 'cancel', p: Point, shiftKey: boolean) {
+    if (crop) ink.pointer({ type, x: (p.x - crop.x) * pixelX, y: (p.y - crop.y) * pixelY, shiftKey })
+  }
+
+  const inTools = (event: Event) => event.composedPath().includes(tools)
+  const textInput = (event: Event) => event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement
+
+  document.addEventListener('pointerdown', event => {
+    if (inTools(event) || textInput(event) || busy || selecting) return
+    const p = point(event)
+    if (event.button === 2) {
+      if (crop && ink.state().tool) sendInk('right', p, event.shiftKey)
+      else void cancel()
+      return
+    }
+    if (event.button !== 0) return
+    if (background) {
+      void invoke('capture_focus').catch(showError)
+      return
+    }
+    if (crop) {
+      const state = ink.state()
+      const edge = !state.marked && !state.editing ? hitEdge(crop, p) : undefined
+      if (edge && (!state.tool || edge !== 'move')) {
+        adjustment = { start: p, rect: crop, edge, pointerId: event.pointerId }
+      } else if (state.tool) {
+        event.preventDefault()
+        drawing = event.pointerId
+        sendInk('down', p, event.shiftKey)
+      } else {
+        return
+      }
+    } else {
+      drag = { start: p, pointerId: event.pointerId }
+    }
+    document.body.setPointerCapture(event.pointerId)
+    schedule()
+  })
+
+  document.addEventListener('pointermove', event => {
+    if (background || busy) return
+    const p = point(event)
+    pointer = p
+    if (adjustment) {
+      const { rect, start, edge } = adjustment
+      crop = resize(rect, bounds, edge, p.x - start.x, p.y - start.y)
+    } else if (drag) {
+      if (drag.rect || Math.max(Math.abs(drag.start.x - p.x), Math.abs(drag.start.y - p.y)) >= 6) {
+        drag.rect = dragRectangle(drag.start, p, bounds)
+      }
+    } else if (!crop) {
+      query(p)
+    }
+    if (crop && !adjustment) {
+      const state = ink.state()
+      const edge = !state.marked && !state.editing ? hitEdge(crop, p) : undefined
+      document.body.style.cursor = edge && (!state.tool || edge !== 'move')
+        ? (edge === 'move' ? 'move' : edge + '-resize') : 'default'
+      if (state.tool && (drawing !== undefined || !inTools(event))) sendInk('move', p, event.shiftKey)
+    }
+    schedule()
+  })
+
+  document.addEventListener('pointerup', event => {
+    const p = point(event)
+    if (adjustment?.pointerId === event.pointerId) {
+      const { rect, start, edge } = adjustment
+      adjustment = undefined
+      updateCrop(resize(rect, bounds, edge, p.x - start.x, p.y - start.y))
+    } else if (drag?.pointerId === event.pointerId) {
+      const { start } = drag
+      const moved = !!drag.rect || Math.max(Math.abs(start.x - p.x), Math.abs(start.y - p.y)) >= 6
+      drag = undefined
+      const rect = moved ? dragRectangle(start, p, bounds) : fallback(p)
+      if (rect && rect.w >= 16 && rect.h >= 16) void stage(rect)
+    } else if (drawing === event.pointerId) {
+      drawing = undefined
+      sendInk('up', p, event.shiftKey)
+    }
+    schedule()
+  })
+
+  document.addEventListener('lostpointercapture', event => {
+    if (drawing === event.pointerId) {
+      drawing = undefined
+      sendInk('cancel', point(event), false)
+    }
+    if (drag?.pointerId === event.pointerId || adjustment?.pointerId === event.pointerId) void cancel()
+  })
+
+  document.addEventListener('pointerleave', event => {
+    if (crop) sendInk('leave', point(event), false)
+  })
+  document.addEventListener('dblclick', event => {
+    if (crop && !ink.state().tool && !inTools(event) && contains(crop, point(event))) void exportImage('copy')
+  })
+  document.addEventListener('contextmenu', event => event.preventDefault())
+  document.addEventListener('wheel', event => {
+    if (crop && !busy && !inTools(event) && ink.wheel(event.deltaY)) event.preventDefault()
+  }, { passive: false })
+  document.addEventListener('keydown', event => {
+    if (busy || event.defaultPrevented || event.target instanceof HTMLInputElement) return
+    if (crop && ink.key(event)) return
+    if (event.key === 'Escape') { event.preventDefault(); void cancel() }
+    if (!crop || textInput(event) || !(event.ctrlKey || event.metaKey)) return
+    const action = ({ c: 'copy', s: 'save', t: 'pin' } as const)[event.key.toLowerCase() as 'c' | 's' | 't']
+    if (action) { event.preventDefault(); void exportImage(action) }
+  })
+
+  await win.listen('capture:pin', () => {
+    if (!crop) queued = true
+    else void exportImage('pin')
+  })
+  await win.listen('capture:background', () => {
+    background = true
+    drag = undefined
+    document.body.style.cursor = 'default'
+    schedule()
+  })
+  const layoutSignature = () => [innerWidth, innerHeight, window.devicePixelRatio].join(':')
+  window.addEventListener('resize', () => {
+    if (loaded && initialLayout !== layoutSignature()) void cancel()
+  })
+  window.setInterval(() => {
+    if (!crop && !background && pointer) query(pointer)
+  }, 32)
+  paint()
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  await invoke('capture_ready')
+  initialLayout = layoutSignature()
+  loaded = true
+}
+
+void run().catch(error => { showError(error); window.setTimeout(() => void cancel(), 1000) })

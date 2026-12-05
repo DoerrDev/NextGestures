@@ -297,7 +297,7 @@ fn handle(st: &mut HookState, msg: u32, ms: &MSLLHOOKSTRUCT) -> bool {
     handle_with_blacklist(st, msg, ms, || {
         // 贴图上的按键、滚轮交给原生窗口，右键关闭不会被全局手势吞掉。
         let native_input = msg == WM_MOUSEWHEEL || button_of(msg, ms).is_some_and(|(_, down)| down);
-        if native_input && super::pin::is_at(pt) {
+        if native_input && crate::input_guard::native_input_at(pt) {
             return true;
         }
         // 普通滚动、未启用的触发键和总开关关闭时不需要查询目标窗口。
@@ -345,7 +345,7 @@ fn handle_with_blacklist(
         return trigger_released;
     }
 
-    if super::region::is_selecting() {
+    if crate::input_guard::gestures_suspended() {
         return false;
     }
 
@@ -631,39 +631,6 @@ mod tests {
         assert!(st.stroke_started.is_none());
         assert_eq!(st.wheel, [WheelDir::Up]);
         reset(&mut st);
-    }
-
-    #[test]
-    #[ignore = "opens a real desktop pin window; run alone"]
-    fn desktop_pin_right_button_bypasses_gesture_hook() {
-        use windows::core::w;
-        use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, HTCAPTION, IsWindowVisible, SendMessageW, WM_NCRBUTTONUP};
-        let worker = std::thread::spawn(|| super::super::pin::open(super::super::pin::Bounds {
-            x: 100, y: 100, width: 240, height: 160,
-        }));
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let hwnd = loop {
-            if let Ok(hwnd) = unsafe { FindWindowW(w!("NextGesturesQuickPin"), None) } {
-                if unsafe { IsWindowVisible(hwnd) }.as_bool() { break hwnd; }
-            }
-            assert!(Instant::now() < deadline);
-            std::thread::sleep(Duration::from_millis(25));
-        };
-        let previous = TRIGGER_MASK.swap(TriggerButton::Right.bit(), Relaxed);
-        let mut st = state(TriggerButton::Right);
-        reset(&mut st);
-        let ms = MSLLHOOKSTRUCT { pt: POINT { x: 150, y: 150 }, ..Default::default() };
-        let down = handle(&mut st, WM_RBUTTONDOWN, &ms);
-        let bypass = st.bypass_button;
-        let up = handle(&mut st, WM_RBUTTONUP, &ms);
-        TRIGGER_MASK.store(previous, Relaxed);
-        unsafe { SendMessageW(hwnd, WM_NCRBUTTONUP, Some(WPARAM(HTCAPTION as usize)), None); }
-        worker.join().unwrap().unwrap();
-        assert!(!down && !up);
-        assert_eq!(bypass, Some(TriggerButton::Right));
-        assert_eq!(st.phase, Phase::Idle);
-        assert!(st.bypass_button.is_none());
-        println!("Pin right down/up passed the gesture hook with Right trigger enabled");
     }
 
     #[test]

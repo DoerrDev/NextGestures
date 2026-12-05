@@ -177,14 +177,14 @@ fn on_main(f: impl FnOnce() + Send + 'static) {
     }
     unsafe extern "C" {
         static _dispatch_main_q: u8;
-        fn dispatch_async_f(queue: *const u8, ctx: *mut std::ffi::c_void, work: extern "C" fn(*mut std::ffi::c_void));
+        fn dispatch_async_f(queue: *const std::ffi::c_void, ctx: *mut std::ffi::c_void, work: extern "C" fn(*mut std::ffi::c_void));
     }
     extern "C" fn run(ctx: *mut std::ffi::c_void) {
         let f = unsafe { Box::from_raw(ctx.cast::<Box<dyn FnOnce() + Send>>()) };
         f();
     }
     let boxed: Box<Box<dyn FnOnce() + Send>> = Box::new(Box::new(f));
-    unsafe { dispatch_async_f(&raw const _dispatch_main_q, Box::into_raw(boxed).cast(), run) };
+    unsafe { dispatch_async_f((&raw const _dispatch_main_q).cast(), Box::into_raw(boxed).cast(), run) };
 }
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ pub fn spawn(app: AppHandle, action: Action) {
 
 pub fn spawn_from_shortcut(app: AppHandle, action: Action, chord: hotkey::Chord) {
     if matches!(action, Action::Pin) {
-        match gesture_platform::pin::request_screenshot_pin() {
+        match crate::capture::request_pin(&app) {
             Ok(true) => return,
             Ok(false) => {}
             Err(error) => {
@@ -56,7 +56,7 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
         Action::None => Ok(()),
         Action::Unsupported => anyhow::bail!("当前版本不支持此动作"),
         Action::Screenshot => {
-            crate::pin::spawn(app.clone());
+            crate::capture::screenshot(app.clone());
             Ok(())
         }
         Action::Pin => {
@@ -64,10 +64,7 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
             Ok(())
         }
         Action::RecordRegion => {
-            #[cfg(windows)]
-            crate::recorder::spawn(app.clone());
-            #[cfg(not(windows))]
-            crate::engine::toast(app, "macOS 暂不支持录屏");
+            crate::capture::record(app.clone());
             Ok(())
         }
         Action::AiCustom { .. } => {
@@ -97,12 +94,12 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
             let status = reply.status;
             let shown = if reply.body.trim().is_empty() { "（响应内容为空）".to_string() } else { reply.body.clone() };
             if !reply.ok {
-                crate::quickformater::show_card(format!("请求失败 · HTTP {status}"), shown, true);
+                crate::quickformater::show_card(app, format!("请求失败 · HTTP {status}"), shown, true);
                 return Ok(());
             }
             match response {
                 HttpResponse::Notice => crate::engine::toast(app, &format!("请求已发送 ({status})")),
-                HttpResponse::Popup => crate::quickformater::show_card(format!("HTTP {status}"), shown, false),
+                HttpResponse::Popup => crate::quickformater::show_card(app, format!("HTTP {status}"), shown, false),
                 HttpResponse::Copy if reply.body.is_empty() => {
                     crate::engine::toast(app, &format!("请求已发送 ({status})，响应为空"));
                 }

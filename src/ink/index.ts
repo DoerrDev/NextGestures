@@ -151,6 +151,10 @@ export class InkEditor {
     }
   }
 
+  shapesSnapshot() {
+    return structuredClone(this.shapes)
+  }
+
   export() {
     this.settle()
     return {

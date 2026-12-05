@@ -11,6 +11,11 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         overlay: resolve(__dirname, 'overlay.html'),
+        capture: resolve(__dirname, 'capture.html'),
+        pin: resolve(__dirname, 'pin.html'),
+        toolbar: resolve(__dirname, 'toolbar.html'),
+        card: resolve(__dirname, 'card.html'),
+        recorder: resolve(__dirname, 'recorder.html'),
       },
     },
   },

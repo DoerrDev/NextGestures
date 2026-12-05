@@ -1416,6 +1416,7 @@ name = "gesture-platform"
 version = "1.4.3"
 dependencies = [
  "anyhow",
+ "cc",
  "crossbeam-channel",
  "gesture-core",
  "log",
@@ -1426,6 +1427,7 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "png 0.18.1",
+ "serde",
  "windows 0.62.2",
 ]
 
@@ -2399,6 +2401,7 @@ name = "next-gestures"
 version = "1.4.3"
 dependencies = [
  "anyhow",
+ "cc",
  "chrono",
  "crossbeam-channel",
  "env_logger",
@@ -2406,6 +2409,10 @@ dependencies = [
  "gesture-platform",
  "gif",
  "log",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-graphics",
+ "objc2-foundation",
  "reqwest 0.12.28",
  "serde",
  "serde_json",

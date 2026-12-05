@@ -3,7 +3,7 @@
 use super::{intersection, selection_region};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
-use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
 };
@@ -17,21 +17,8 @@ const MAX_ELEMENTS: usize = 4000;
 
 #[derive(Debug)]
 pub(super) struct Component {
-    bounds: RECT,
-    priority: u8,
-}
-
-pub(super) fn component_at(components: &[Component], cursor: POINT) -> Option<RECT> {
-    components
-        .iter()
-        .filter(|component| super::contains(component.bounds, cursor))
-        .min_by_key(|component| {
-            let bounds = component.bounds;
-            let area =
-                i64::from(bounds.right - bounds.left) * i64::from(bounds.bottom - bounds.top);
-            (component.priority, area)
-        })
-        .map(|component| component.bounds)
+    pub(super) bounds: RECT,
+    pub(super) priority: u8,
 }
 
 pub(super) fn request(window: usize, bounds: RECT) -> Option<Receiver<Vec<Component>>> {

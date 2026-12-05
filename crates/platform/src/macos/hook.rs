@@ -345,6 +345,7 @@ trait Env {
     fn picking(&self) -> bool;
     /// 黑名单窗口中开始的按键 / 滚轮序列整段放行
     fn blacklisted(&self, input: &Input) -> bool;
+    fn suspended(&self) -> bool { false }
     fn edge_region(&self, pt: (i32, i32)) -> Option<Region>;
     fn edge_click_region(&self, pt: (i32, i32), btn: TriggerButton) -> Option<Region>;
     fn hover_region(&self, pt: (i32, i32)) -> Option<Region>;
@@ -371,10 +372,14 @@ impl Env for RealEnv {
     fn picking(&self) -> bool {
         PICKING.load(Relaxed)
     }
+    fn suspended(&self) -> bool {
+        crate::input_guard::gestures_suspended()
+    }
     fn blacklisted(&self, input: &Input) -> bool {
         // 普通滚动、未启用的触发键和总开关关闭时不需要查询目标窗口。
-        // TODO(macos): Windows 在这里先判断贴图窗口（pin::is_at）与截图选区（region::is_selecting），
-        // macOS 的 pin/region 模块目前没有对应函数。
+        if crate::input_guard::native_input_at(input.pt) {
+            return true;
+        }
         self.enabled()
             && super::blacklist::active()
             && match input.kind {
@@ -600,6 +605,10 @@ fn handle_inner(st: &mut HookState, env: &impl Env, input: &Input) -> bool {
         let trigger_released = button_event.is_some_and(|(button, down)| !down && Some(button) == st.button);
         cancel_long_stroke(st, env, trigger_released);
         return trigger_released;
+    }
+
+    if env.suspended() {
+        return false;
     }
 
     if env.picking() {

@@ -2,15 +2,17 @@
 
 mod action;
 mod autostart;
+mod capture;
 mod commands;
 mod config_io;
 mod engine;
 mod feedback;
+mod image_io;
+mod native_window;
 mod overlay;
 mod permissions;
 mod pin;
 mod quickformater;
-#[cfg(windows)]
 mod recorder;
 mod settings_window;
 mod state;
@@ -92,13 +94,47 @@ fn main() {
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init());
-    #[cfg(target_os = "macos")]
-    let builder = builder.plugin(tauri_plugin_dialog::init());
     builder
+        .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol("ngcap", |ctx, request, responder| {
+            let app = ctx.app_handle();
+            let label = ctx.webview_label();
+            let path = request.uri().path();
+            responder.respond(capture::protocol_frame(app, label, path)
+                .or_else(|| pin::protocol_frame(app, label, path))
+                .unwrap_or_else(|| tauri::http::Response::builder().status(404).body(Vec::new()).unwrap()));
+        })
+        .manage(capture::Capture::default())
+        .manage(pin::State::default())
         .manage(state)
         .manage(settings_window::Lifecycle::default())
         .manage(overlay::Overlay::default())
         .invoke_handler(tauri::generate_handler![
+            capture::capture_init,
+            capture::capture_ready,
+            capture::capture_elements,
+            capture::capture_cancel,
+            capture::capture_stage,
+            capture::capture_focus,
+            capture::capture_done,
+            capture::capture_export,
+            pin::pin_init,
+            pin::pin_ready,
+            pin::pin_text_image,
+            pin::pin_update,
+            pin::pin_export,
+            pin::pin_close,
+            pin::toolbar_ready,
+            pin::toolbar_command,
+            quickformater::card::card_ready,
+            quickformater::card::card_set_rect,
+            quickformater::card::card_copy,
+            quickformater::card::card_close,
+            recorder::rec_ready,
+            recorder::rec_start,
+            recorder::rec_stop,
+            recorder::rec_cancel,
+            recorder::rec_set_options,
             commands::get_config,
             commands::config_path,
             commands::save_settings,
@@ -161,6 +197,7 @@ fn main() {
             Ok(())
         })
         .on_window_event(|win, event| {
+            if win.label().starts_with("pin-") { pin::on_event(win, event); }
             if win.label() != settings_window::LABEL {
                 return;
             }
@@ -187,6 +224,10 @@ fn main() {
                     settings_window::on_destroyed(app);
                 } else if label == overlay::LABEL {
                     overlay::on_destroyed(app);
+                } else if label.starts_with("pin-") {
+                    pin::on_destroyed(app, &label);
+                } else if label.starts_with("capture-") {
+                    capture::on_destroyed(app, &label);
                 }
             }
             _ => {}

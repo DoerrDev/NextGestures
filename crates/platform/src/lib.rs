@@ -1,3 +1,6 @@
+pub mod card_input;
+pub mod capture;
+pub mod input_guard;
 mod types;
 pub use types::{Chord, HookEvent, InstalledApp, KeyRecEvent, PinContent, WindowInfo};
 
@@ -7,16 +10,9 @@ mod windows;
 mod macos;
 
 #[cfg(windows)]
-pub use windows::{clipboard, hook, hotkey, input, keyrec, pin, shell, window};
-#[cfg(windows)]
-pub use windows::region::select_region;
-#[cfg(windows)]
-pub use windows::pin_toolbar::{
-    RecordingButton, draw_recording_button, paint_toolbar_surface, release_toolbar_frame,
-    set_toolbar_rounding, show_toolbar_frame,
-};
+pub use windows::{clipboard, hook, hotkey, input, keyrec, shell, window};
 #[cfg(target_os = "macos")]
-pub use macos::{clipboard, hook, hotkey, input, keyrec, permissions, pin, shell, window};
+pub use macos::{clipboard, hook, hotkey, input, keyrec, permissions, shell, window};
 
 #[cfg(not(any(windows, target_os = "macos")))]
 compile_error!("目前仅支持 Windows 与 macOS");
