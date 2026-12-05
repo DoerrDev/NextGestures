@@ -2,8 +2,11 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
+use gesture_platform::capture::Rect;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+#[cfg(windows)]
+use tauri::{PhysicalPosition, PhysicalSize};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::state::AppState;
 
@@ -326,15 +329,26 @@ pub fn on_destroyed(app: &AppHandle) {
 }
 
 /// 每次手势开始前校正位置。显示器休眠或分辨率变化可能挪动窗口。
+#[cfg(windows)]
 fn position(app: &AppHandle, win: &WebviewWindow) -> Result<()> {
-    let (origin, size) = virtual_bounds(app)?;
-    let want_pos = PhysicalPosition::new(origin.0, origin.1);
-    let want_size = PhysicalSize::new(size.0, size.1);
+    let bounds = virtual_bounds(app)?;
+    let want_pos = PhysicalPosition::new(bounds.x, bounds.y);
+    let want_size = PhysicalSize::new(bounds.w, bounds.h);
     if win.outer_position().ok() != Some(want_pos) {
         win.set_position(want_pos)?;
     }
     if win.outer_size().ok() != Some(want_size) {
         win.set_size(want_size)?;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn position(app: &AppHandle, win: &WebviewWindow) -> Result<()> {
+    let bounds = virtual_bounds(app)?;
+    // AppKit and the mouse hook both use screen points, even across mixed-DPI displays.
+    if crate::native_window::frame(win).ok() != Some(bounds) {
+        crate::native_window::set_frame(win, bounds)?;
     }
     Ok(())
 }
@@ -368,29 +382,48 @@ pub fn apply_z_order(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
-/// overlay 窗口左上角在虚拟屏幕中的物理坐标，前端用它换算 canvas 坐标
+/// overlay 左上角使用与鼠标事件相同的单位（Windows 像素或 macOS 屏幕点）。
 pub fn origin(app: &AppHandle) -> (i32, i32) {
-    virtual_bounds(app).map(|(o, _)| o).unwrap_or((0, 0))
+    virtual_bounds(app).map(|b| (b.x, b.y)).unwrap_or((0, 0))
 }
 
 pub fn size(app: &AppHandle) -> (u32, u32) {
-    virtual_bounds(app).map(|(_, s)| s).unwrap_or((1920, 1080))
+    virtual_bounds(app).map(|b| (b.w, b.h)).unwrap_or((1920, 1080))
 }
 
-fn virtual_bounds(app: &AppHandle) -> Result<((i32, i32), (u32, u32))> {
-    let monitors = app.available_monitors()?;
-    let mut bounds: Option<(i32, i32, i32, i32)> = None;
-    for m in &monitors {
-        let p = m.position();
-        let s = m.size();
-        let (l, t, r, b) = (p.x, p.y, p.x + s.width as i32, p.y + s.height as i32);
-        bounds = Some(match bounds {
-            None => (l, t, r, b),
-            Some(o) => (o.0.min(l), o.1.min(t), o.2.max(r), o.3.max(b)),
-        });
+#[cfg(target_os = "macos")]
+fn virtual_bounds(app: &AppHandle) -> Result<Rect> {
+    fn bounds_on_main() -> Result<Rect> {
+        union_bounds(
+            gesture_platform::capture::monitors()?
+                .into_iter()
+                .map(|monitor| monitor.bounds),
+        )
     }
-    let (l, t, r, b) = bounds.context("没有可用显示器")?;
-    Ok(((l, t), ((r - l) as u32, (b - t) as u32)))
+
+    if objc2::MainThreadMarker::new().is_some() {
+        bounds_on_main()
+    } else {
+        crate::native_window::on_main(app, bounds_on_main)
+    }
+}
+
+#[cfg(windows)]
+fn virtual_bounds(app: &AppHandle) -> Result<Rect> {
+    union_bounds(app.available_monitors()?.iter().map(|monitor| Rect {
+        x: monitor.position().x,
+        y: monitor.position().y,
+        w: monitor.size().width,
+        h: monitor.size().height,
+    }))
+}
+
+fn union_bounds(monitors: impl Iterator<Item = Rect>) -> Result<Rect> {
+    let bounds = monitors
+        .map(|b| (b.x, b.y, b.right(), b.bottom()))
+        .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)));
+    let (left, top, right, bottom) = bounds.context("没有可用显示器")?;
+    Rect::from_edges(left, top, right, bottom).context("无效的显示器范围")
 }
 
 #[cfg(windows)]

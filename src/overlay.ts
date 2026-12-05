@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 
 interface TrailBegin {
   origin: [number, number]
+  coordinates_in_screen_points: boolean
   color: string
   width: number
   show_trail: boolean
@@ -35,6 +36,7 @@ const label = document.getElementById('label') as HTMLDivElement
 const ctx = canvas.getContext('2d')!
 
 let origin: [number, number] = [0, 0]
+let coordinatesInScreenPoints = false
 let style = {
   color: '#4d4dff',
   width: 3,
@@ -108,12 +110,11 @@ function schedule() {
 }
 
 /** 画布只画锐利实线，辉光交给 CSS drop-shadow 由合成器出，不会逐段叠加也不吃 CPU */
-function applyStyle() {
-  const dpr = window.devicePixelRatio || 1
+function applyStyle(lineScale: number) {
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.strokeStyle = matched ? style.color : style.missColor
-  ctx.lineWidth = style.width * dpr
+  ctx.lineWidth = style.width * lineScale
   // 每帧重设同样的 filter 也会触发样式重算
   const filter =
     matched && style.glowBlur > 0
@@ -130,7 +131,10 @@ function repaint() {
   if (!style.showTrail) return
   if (points.length < 2) return
   resize()
-  applyStyle()
+  const dpr = window.devicePixelRatio || 1
+  const coordinateScale = coordinatesInScreenPoints ? dpr : 1
+  applyStyle(dpr / coordinateScale)
+  ctx.setTransform(coordinateScale, 0, 0, coordinateScale, 0, 0)
   ctx.beginPath()
   ctx.moveTo(points[0][0], points[0][1])
   for (let i = 1; i < points.length - 1; i++) {
@@ -141,6 +145,7 @@ function repaint() {
   const [ex, ey] = points[points.length - 1]
   ctx.lineTo(ex, ey)
   ctx.stroke()
+  ctx.resetTransform()
   dirty = true
 }
 
@@ -149,13 +154,14 @@ window.addEventListener('resize', () => {
   if (labelMode) placeLabel()
 })
 
-/** 传入的是虚拟屏幕物理坐标，减去窗口原点即为画布坐标 */
+/** 原点和轨迹使用相同的屏幕单位，Retina 缩放在绘制时应用。 */
 const toLocal = (p: [number, number]): [number, number] => [p[0] - origin[0], p[1] - origin[1]]
 
 onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
   clearTrail()
   if (labelMode !== 'settings') hideLabel(false)
   origin = payload.origin
+  coordinatesInScreenPoints = payload.coordinates_in_screen_points
   style = {
     color: payload.color,
     width: payload.width,
@@ -172,7 +178,6 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
       payload.hint_offset_y,
     )
   }
-  applyStyle()
 })
 
 /** 后端按 ~4ms 批量推送（见 engine::TRAIL_FLUSH），关闭轨迹显示时不会推送 */

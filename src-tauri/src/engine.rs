@@ -14,6 +14,7 @@ use crate::state::AppState;
 #[derive(Serialize, Clone)]
 struct TrailBegin {
     origin: [i32; 2],
+    coordinates_in_screen_points: bool,
     color: String,
     width: f32,
     show_trail: bool,
@@ -371,6 +372,7 @@ fn begin_trail(app: &AppHandle) -> bool {
         }
         TrailBegin {
             origin: [0, 0],
+            coordinates_in_screen_points: cfg!(target_os = "macos"),
             color: cfg.settings.trail_color.clone(),
             width: cfg.settings.trail_width,
             show_trail: cfg.settings.show_trail,
