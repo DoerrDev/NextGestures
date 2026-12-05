@@ -341,7 +341,7 @@ async function run() {
     if (!crop && !background && pointer) query(pointer)
   }, 32)
   paint()
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  // A hidden WKWebView may defer animation frames until the native window is shown.
   await invoke('capture_ready')
   initialLayout = layoutSignature()
   loaded = true

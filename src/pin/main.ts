@@ -284,7 +284,7 @@ async function run() {
     flashTimer = window.setTimeout(() => { flash = false; draw() }, 500)
   })
   draw()
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  // A hidden WKWebView may defer animation frames until the native window is shown.
   await invoke('pin_ready')
   selected = true
   draw()
