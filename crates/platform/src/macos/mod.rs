@@ -1,4 +1,4 @@
-//! macOS 后端。TODO(macos-phase2): 各模块目前是桩实现，按文件分工补全。
+//! macOS 后端。pin 仍是桩实现，第 3 阶段由跨平台 webview 取代（见 docs/macos-port）。
 
 mod appinfo;
 pub mod clipboard;

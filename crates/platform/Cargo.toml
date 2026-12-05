@@ -35,7 +35,7 @@ windows = { version = "0.62", features = [
     "Win32_Storage_FileSystem",
 ] }
 
-# TODO(macos-phase2): 各后端按需使用，这里预先声明避免并行修改 Cargo.toml 冲突
+# macOS 后端依赖（objc2 系列与 Tauri 依赖的版本对齐）
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = "0.3"
