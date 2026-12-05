@@ -88,7 +88,22 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .build()
 }
 
+/// 设置窗口打开期间显示 Dock 图标并加入 Cmd+Tab，关闭后恢复纯托盘形态。
+#[cfg(target_os = "macos")]
+fn set_dock_presence(app: &AppHandle, visible: bool) {
+    let policy = if visible {
+        tauri::ActivationPolicy::Regular
+    } else {
+        tauri::ActivationPolicy::Accessory
+    };
+    if let Err(error) = app.set_activation_policy(policy) {
+        log::warn!("无法切换激活策略: {error}");
+    }
+}
+
 fn reveal(win: &WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    set_dock_presence(win.app_handle(), true);
     let _ = win.show();
     let _ = win.unminimize();
     #[cfg(target_os = "macos")]
@@ -136,6 +151,8 @@ pub fn hide(app: &AppHandle) {
         state.close_token
     };
     let _ = win.hide();
+    #[cfg(target_os = "macos")]
+    set_dock_presence(app, false);
     super::notify_main_visibility(app, false);
     // 前端确认没有草稿或保存操作后才销毁 WebView。
     let _ = win.emit_to(LABEL, "settings:release-requested", token);
