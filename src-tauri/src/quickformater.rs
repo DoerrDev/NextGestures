@@ -1,4 +1,3 @@
-use std::io::{BufRead, BufReader, Read};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -11,7 +10,7 @@ use gesture_platform::card_input::selection;
 
 pub(crate) mod card;
 
-const RESPONSE_LIMIT: u64 = 2 * 1024 * 1024;
+const RESPONSE_LIMIT: usize = 2 * 1024 * 1024;
 static IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 
 /// 一次 AI 动作的执行参数，指向 `AiSettings::actions` 里的某一项
@@ -60,7 +59,7 @@ fn endpoint(base_url: &str) -> Result<reqwest::Url> {
     Ok(url)
 }
 
-fn request(
+async fn request(
     config: &AiSettings,
     endpoint: reqwest::Url,
     mode: Mode,
@@ -68,7 +67,7 @@ fn request(
     on_delta: impl FnMut(&str) -> Result<()>,
 ) -> Result<String> {
     ensure!(source.len() <= 256 * 1024, "选中的文字过长，请缩短选区");
-    let mut client = reqwest::blocking::Client::builder()
+    let mut client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(60))
         .redirect(reqwest::redirect::Policy::none());
@@ -99,7 +98,7 @@ fn request(
     if !key.is_empty() {
         req = req.bearer_auth(key);
     }
-    let response = req.send().map_err(|error| {
+    let mut response = req.send().await.map_err(|error| {
         if error.is_timeout() {
             anyhow::anyhow!("AI 请求超时")
         } else {
@@ -115,69 +114,120 @@ fn request(
             _ => bail!("AI 接口请求失败（HTTP {status}）"),
         }
     }
-    parse_response(BufReader::new(response.take(RESPONSE_LIMIT + 1)), on_delta)
+    let mut parser = ResponseParser::new(on_delta);
+    while !parser.done {
+        let Some(bytes) = response.chunk().await.context("读取 AI 响应失败")? else {
+            break;
+        };
+        parser.push(&bytes)?;
+    }
+    parser.finish()
 }
 
-fn parse_response(
-    reader: impl BufRead,
-    mut on_delta: impl FnMut(&str) -> Result<()>,
-) -> Result<String> {
-    let (mut raw, mut text, mut sse) = (String::new(), String::new(), false);
-    let mut finished = false;
-    let mut received = 0;
-    for line in reader.lines() {
-        let line = line.context("读取 AI 响应失败")?;
-        received += line.len() as u64 + 1;
-        ensure!(received <= RESPONSE_LIMIT, "AI 响应超过大小限制");
-        if let Some(data) = line.strip_prefix("data:") {
-            sse = true;
-            let data = data.trim();
-            if data == "[DONE]" {
-                finished = true;
-                break;
-            }
-            if data.is_empty() {
-                continue;
-            }
-            let chunk: Value =
-                serde_json::from_str(data).map_err(|_| anyhow::anyhow!("AI 流式响应格式错误"))?;
-            ensure!(chunk.get("error").is_none(), "AI 服务返回错误");
-            if let Some(reason) = chunk.pointer("/choices/0/finish_reason").and_then(Value::as_str) {
-                ensure!(reason == "stop", "AI 回复未完整生成");
-                finished = true;
-            }
-            if let Some(delta) = chunk
-                .pointer("/choices/0/delta/content")
-                .and_then(Value::as_str)
-            {
-                text.push_str(delta);
-                on_delta(delta)?;
-            } else if let Some(content) = chunk
-                .pointer("/choices/0/message/content")
-                .and_then(Value::as_str)
-            {
-                text.push_str(content);
-                on_delta(content)?;
-            }
-        } else if !sse {
-            raw.push_str(&line);
-            raw.push('\n');
+struct ResponseParser<F> {
+    delta: F,
+    line: Vec<u8>,
+    raw: String,
+    text: String,
+    received: usize,
+    sse: bool,
+    finished: bool,
+    done: bool,
+}
+
+impl<F: FnMut(&str) -> Result<()>> ResponseParser<F> {
+    fn new(delta: F) -> Self {
+        Self {
+            delta,
+            line: Vec::new(),
+            raw: String::new(),
+            text: String::new(),
+            received: 0,
+            sse: false,
+            finished: false,
+            done: false,
         }
     }
-    ensure!(!sse || finished, "AI 流式响应提前中断");
-    if !sse {
-        let response: Value =
-            serde_json::from_str(&raw).map_err(|_| anyhow::anyhow!("AI 响应格式错误"))?;
-        ensure!(response.get("error").is_none(), "AI 服务返回错误");
-        ensure!(response.pointer("/choices/0/finish_reason").and_then(Value::as_str).is_none_or(|reason| reason == "stop"), "AI 回复未完整生成");
-        text = response
-            .pointer("/choices/0/message/content")
-            .and_then(Value::as_str)
-            .context("AI 响应缺少文本内容")?
-            .to_owned();
+
+    fn push(&mut self, bytes: &[u8]) -> Result<()> {
+        for part in bytes.split_inclusive(|byte| *byte == b'\n') {
+            if self.done {
+                break;
+            }
+            self.received += part.len();
+            ensure!(self.received <= RESPONSE_LIMIT, "AI 响应超过大小限制");
+            self.line.extend_from_slice(part);
+            if part.ends_with(b"\n") {
+                self.read_line()?;
+            }
+        }
+        Ok(())
     }
-    ensure!(!text.trim().is_empty(), "AI 返回了空内容");
-    Ok(text)
+
+    fn read_line(&mut self) -> Result<()> {
+        let mut bytes = std::mem::take(&mut self.line);
+        let line = std::str::from_utf8(&bytes).context("读取 AI 响应失败")?;
+        let line = line.strip_suffix('\n').unwrap_or(line);
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if let Some(data) = line.strip_prefix("data:") {
+            self.sse = true;
+            self.read_delta(data.trim())?;
+        } else if !self.sse {
+            self.raw.push_str(line);
+            self.raw.push('\n');
+        }
+        bytes.clear();
+        self.line = bytes;
+        Ok(())
+    }
+
+    fn read_delta(&mut self, data: &str) -> Result<()> {
+        if data == "[DONE]" {
+            self.finished = true;
+            self.done = true;
+            return Ok(());
+        }
+        if data.is_empty() {
+            return Ok(());
+        }
+        let chunk: Value =
+            serde_json::from_str(data).map_err(|_| anyhow::anyhow!("AI 流式响应格式错误"))?;
+        ensure!(chunk.get("error").is_none(), "AI 服务返回错误");
+        if let Some(reason) = chunk.pointer("/choices/0/finish_reason").and_then(Value::as_str) {
+            ensure!(reason == "stop", "AI 回复未完整生成");
+            self.finished = true;
+        }
+        if let Some(delta) = chunk.pointer("/choices/0/delta/content").and_then(Value::as_str)
+            .or_else(|| chunk.pointer("/choices/0/message/content").and_then(Value::as_str))
+        {
+            self.text.push_str(delta);
+            (self.delta)(delta)?;
+        }
+        Ok(())
+    }
+
+    fn finish(mut self) -> Result<String> {
+        if !self.done && !self.line.is_empty() {
+            self.read_line()?;
+        }
+        ensure!(!self.sse || self.finished, "AI 流式响应提前中断");
+        let text = if self.sse {
+            self.text
+        } else {
+            let response: Value =
+                serde_json::from_str(&self.raw).map_err(|_| anyhow::anyhow!("AI 响应格式错误"))?;
+            ensure!(response.get("error").is_none(), "AI 服务返回错误");
+            ensure!(
+                response.pointer("/choices/0/finish_reason")
+                    .and_then(Value::as_str).is_none_or(|reason| reason == "stop"),
+                "AI 回复未完整生成"
+            );
+            response.pointer("/choices/0/message/content")
+                .and_then(Value::as_str).context("AI 响应缺少文本内容")?.to_owned()
+        };
+        ensure!(!text.trim().is_empty(), "AI 返回了空内容");
+        Ok(text)
+    }
 }
 
 /// 以单独一行 `<notes>` 为界，拆成（正文，说明）
@@ -272,6 +322,15 @@ pub fn show_card(app: &AppHandle, title: String, text: String, error: bool) {
 mod tests {
     use super::*;
 
+    fn parse_response(bytes: &[u8], delta: impl FnMut(&str) -> Result<()>) -> Result<String> {
+        let mut parser = ResponseParser::new(delta);
+        // Split UTF-8, CRLF, and SSE lines across network reads.
+        for chunk in bytes.chunks(1) {
+            parser.push(chunk)?;
+        }
+        parser.finish()
+    }
+
     #[test]
     fn accepts_stream_and_json() {
         let stream = b"data: {\"choices\":[{\"delta\":{\"content\":\"hello \"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"world\"}}]}\n\ndata: [DONE]\n";
@@ -316,7 +375,7 @@ mod tests {
 
     #[test]
     fn posts_selected_text_with_the_correct_prompt_for_each_action() {
-        use std::io::Write;
+        use std::io::{BufRead, BufReader, Read, Write};
         use std::net::TcpListener;
 
         use gesture_core::ai_presets::{self, JYUTPING_ID, POLISH_ID, TRANSLATE_ID};
@@ -385,13 +444,13 @@ mod tests {
                 write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
             });
             let mode = Mode::for_action(&action, &config).unwrap();
-            let result = request(
+            let result = tauri::async_runtime::block_on(request(
                 &config,
                 endpoint(&config.base_url).unwrap(),
                 mode,
                 "選中文字",
                 |_| Ok(()),
-            )
+            ))
             .unwrap();
             worker.join().unwrap();
             assert_eq!(result, answer);
