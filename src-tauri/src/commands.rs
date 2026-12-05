@@ -248,7 +248,10 @@ struct KeySequencePreview {
 
 #[tauri::command]
 pub fn begin_key_sequence(window: tauri::WebviewWindow, id: String) -> R<()> {
+    #[cfg(windows)]
     let owner = window.hwnd().map_err(err)?.0 as usize;
+    #[cfg(not(windows))]
+    let owner = 0;
     let preview_id = id.clone();
     keyrec::sequence::begin(id, owner, move |event| {
         let _ = window.emit("key-sequence:event", KeySequencePreview { id: preview_id.clone(), event });

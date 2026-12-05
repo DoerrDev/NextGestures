@@ -163,13 +163,40 @@ pub fn start(app: &AppHandle) {
         .expect("启动反馈轮询线程失败");
 }
 
-/// sha256("nextgesture:" + 机器码)，机器码取注册表 MachineGuid，取不到退回主机名
+/// sha256("nextgesture:" + 机器码)，机器码取注册表 MachineGuid（macOS 为 IOPlatformUUID），取不到退回主机名
 fn machine_id_hash() -> String {
-    let raw = machine_guid().unwrap_or_else(|| std::env::var("COMPUTERNAME").unwrap_or_default());
+    let raw = machine_guid().unwrap_or_else(hostname);
     let digest = Sha256::digest(format!("{APP_ID}:{raw}").as_bytes());
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+#[cfg(windows)]
+fn hostname() -> String {
+    std::env::var("COMPUTERNAME").unwrap_or_default()
+}
+
+#[cfg(target_os = "macos")]
+fn hostname() -> String {
+    std::process::Command::new("hostname")
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+#[cfg(target_os = "macos")]
+fn machine_guid() -> Option<String> {
+    let out = std::process::Command::new("ioreg")
+        .args(["-rd1", "-c", "IOPlatformExpertDevice"])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().find(|l| l.contains("IOPlatformUUID"))?;
+    let uuid = line.split('"').nth(3)?;
+    (!uuid.is_empty()).then(|| uuid.to_string())
+}
+
+#[cfg(windows)]
 fn machine_guid() -> Option<String> {
     use windows::Win32::Foundation::ERROR_SUCCESS;
     use windows::Win32::System::Registry::{

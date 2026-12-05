@@ -64,7 +64,10 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
             Ok(())
         }
         Action::RecordRegion => {
+            #[cfg(windows)]
             crate::recorder::spawn(app.clone());
+            #[cfg(not(windows))]
+            crate::engine::toast(app, "macOS 暂不支持录屏");
             Ok(())
         }
         Action::AiCustom { .. } => {
@@ -194,8 +197,14 @@ fn percent_encode(text: &str) -> String {
 
 fn run_command(program: &str, args: &[String], shell: bool) -> Result<()> {
     let mut cmd = if shell {
+        #[cfg(windows)]
         let mut c = Command::new("cmd");
+        #[cfg(windows)]
         c.arg("/C").arg(program).args(args);
+        #[cfg(target_os = "macos")]
+        let mut c = Command::new("sh");
+        #[cfg(target_os = "macos")]
+        c.arg("-c").arg(program).args(args);
         c
     } else {
         let mut c = Command::new(program);

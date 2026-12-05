@@ -9,6 +9,7 @@ mod feedback;
 mod overlay;
 mod pin;
 mod quickformater;
+#[cfg(windows)]
 mod recorder;
 mod settings_window;
 mod state;
@@ -60,16 +61,25 @@ fn toggle_shortcuts(app: &AppHandle) {
     engine::toast(app, &message);
 }
 
+#[cfg(windows)]
+fn data_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var("APPDATA").expect("缺少 APPDATA"))
+}
+
+#[cfg(target_os = "macos")]
+fn data_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var("HOME").expect("缺少 HOME")).join("Library/Application Support")
+}
+
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let tray_only = std::env::args_os().skip(1).any(|arg| arg == settings_window::TRAY_ARG);
 
     // 必须在 Builder 构建窗口之前注入，否则前端首帧 invoke 会拿不到 State
-    let dir = std::path::PathBuf::from(std::env::var("APPDATA").expect("缺少 APPDATA"))
-        .join("com.nextgestures.app");
+    let dir = data_dir().join("com.nextgestures.app");
     let state = AppState::load(dir.join("config.toml")).expect("加载配置失败");
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // 默认情况下窗口聚焦时会注册 Raw Input，此时系统不再回调本进程的低级键盘钩子，
         // 设置窗口在前台时快捷键录制就一个键都收不到。我们不用 DeviceEvent，直接关掉
         .device_event_filter(tauri::DeviceEventFilter::Always)
@@ -80,7 +90,10 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_process::init());
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_plugin_dialog::init());
+    builder
         .manage(state)
         .manage(settings_window::Lifecycle::default())
         .manage(overlay::Overlay::default())
@@ -128,6 +141,9 @@ fn main() {
             config_io::open_config_folder,
         ])
         .setup(move |app| {
+            // 纯托盘应用：不在 Dock 显示图标
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             engine::start(app.handle());
             build_tray(app)?;
             app.manage(feedback::Backend::new(app.package_info().version.to_string()));

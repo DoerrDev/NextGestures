@@ -1,15 +1,22 @@
 //! 配置导入 / 导出：系统文件对话框、导入前自动备份，合并规则见 `gesture_core::transfer`。
 
+#[cfg(windows)]
 use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
+#[cfg(windows)]
+use anyhow::ensure;
 use gesture_core::transfer::{self, ExportMeta, ExportOptions, Mode, Report};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State, WebviewWindow};
+#[cfg(windows)]
 use windows::Win32::Foundation::HWND;
+#[cfg(windows)]
 use windows::Win32::System::SystemInformation::GetLocalTime;
+#[cfg(windows)]
 use windows::Win32::UI::Controls::Dialogs::*;
+#[cfg(windows)]
 use windows::core::{PWSTR, w};
 
 use crate::state::AppState;
@@ -23,11 +30,25 @@ fn err(e: impl std::fmt::Display) -> String {
     format!("{e:#}")
 }
 
-fn owner(window: &WebviewWindow) -> R<usize> {
+/// 文件对话框的父级：Windows 为窗口句柄，macOS 用 AppHandle 调对话框插件
+#[cfg(windows)]
+type Owner = usize;
+#[cfg(target_os = "macos")]
+type Owner = AppHandle;
+
+#[cfg(windows)]
+fn owner(window: &WebviewWindow) -> R<Owner> {
     Ok(window.hwnd().map_err(err)?.0 as usize)
 }
 
+#[cfg(target_os = "macos")]
+fn owner(window: &WebviewWindow) -> R<Owner> {
+    use tauri::Manager;
+    Ok(window.app_handle().clone())
+}
+
 /// 本地时间，`sep` 用于日期与时间之间
+#[cfg(windows)]
 fn now(date_sep: &str, sep: &str, time_sep: &str) -> String {
     let t = unsafe { GetLocalTime() };
     format!(
@@ -36,6 +57,17 @@ fn now(date_sep: &str, sep: &str, time_sep: &str) -> String {
     )
 }
 
+#[cfg(target_os = "macos")]
+fn now(date_sep: &str, sep: &str, time_sep: &str) -> String {
+    use chrono::{Datelike, Timelike};
+    let t = chrono::Local::now();
+    format!(
+        "{:04}{date_sep}{:02}{date_sep}{:02}{sep}{:02}{time_sep}{:02}{time_sep}{:02}",
+        t.year(), t.month(), t.day(), t.hour(), t.minute(), t.second()
+    )
+}
+
+#[cfg(windows)]
 fn file_dialog(owner: usize, save: bool, default_name: &str) -> Result<Option<PathBuf>> {
     let mut file = vec![0u16; 32_768];
     for (slot, unit) in file.iter_mut().zip(default_name.encode_utf16()) {
@@ -68,7 +100,23 @@ fn file_dialog(owner: usize, save: bool, default_name: &str) -> Result<Option<Pa
     Ok(Some(PathBuf::from(std::ffi::OsString::from_wide(&file[..end]))))
 }
 
-async fn dialog(owner: usize, save: bool, default_name: String) -> R<Option<PathBuf>> {
+#[cfg(target_os = "macos")]
+fn file_dialog(owner: AppHandle, save: bool, default_name: &str) -> Result<Option<PathBuf>> {
+    use tauri_plugin_dialog::DialogExt;
+    let builder = owner
+        .dialog()
+        .file()
+        .add_filter("NextGestures 配置", &["toml"])
+        .set_title(if save { "导出配置" } else { "导入配置" });
+    let picked = if save {
+        builder.set_file_name(default_name).blocking_save_file()
+    } else {
+        builder.blocking_pick_file()
+    };
+    picked.map(|p| p.into_path().context("无效的文件路径")).transpose()
+}
+
+async fn dialog(owner: Owner, save: bool, default_name: String) -> R<Option<PathBuf>> {
     tauri::async_runtime::spawn_blocking(move || file_dialog(owner, save, &default_name))
         .await
         .map_err(err)?
@@ -186,10 +234,15 @@ fn backup(config: &Path) -> Result<()> {
 /// 在资源管理器中打开配置文件所在文件夹并选中它
 #[tauri::command]
 pub fn open_config_folder(state: State<AppState>) -> R<()> {
-    use std::os::windows::process::CommandExt;
-    std::process::Command::new("explorer.exe")
-        .raw_arg(format!("/select,\"{}\"", state.path.display()))
-        .spawn()
-        .map_err(err)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer.exe")
+            .raw_arg(format!("/select,\"{}\"", state.path.display()))
+            .spawn()
+            .map_err(err)?;
+    }
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open").arg("-R").arg(&state.path).spawn().map_err(err)?;
     Ok(())
 }
