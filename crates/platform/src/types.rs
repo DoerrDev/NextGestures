@@ -7,7 +7,7 @@ pub enum HookEvent {
     /// 移动超过阈值，正式进入手势态
     Start { button: Option<TriggerButton>, region: Option<Region>, point: (i32, i32) },
     Move { point: (i32, i32) },
-    Wheel { dir: WheelDir, region: Option<Region> },
+    Wheel { dir: WheelDir, region: Option<Region>, point: (i32, i32) },
     LeftClick { point: (i32, i32) },
     End {
         button: Option<TriggerButton>,
@@ -25,7 +25,7 @@ pub enum HookEvent {
     /// 鼠标进出屏幕边角（配置了停留手势时才回报）
     EdgeHover { region: Option<Region> },
     /// 在边角内单击了触发键；未命中手势时需补发真实点击
-    EdgeClick { button: TriggerButton, region: Region },
+    EdgeClick { button: TriggerButton, region: Region, point: (i32, i32) },
     /// 只为边角单击接管的按键被拖动了，补发按下交还给系统
     PassThroughPress { button: TriggerButton },
     /// 准心拾取结果

@@ -1,9 +1,16 @@
 import { listen } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
+import type { Rect } from './common/image'
+
+interface HintPlacement {
+  bounds: Rect
+  coordinates_in_screen_points: boolean
+}
 
 interface TrailBegin {
   origin: [number, number]
   coordinates_in_screen_points: boolean
+  hint_placement: HintPlacement | null
   color: string
   width: number
   show_trail: boolean
@@ -22,6 +29,7 @@ interface GestureHint {
   color: string
   offset_x: number
   offset_y: number
+  placement: HintPlacement | null
 }
 
 interface GestureHintPreview {
@@ -50,6 +58,8 @@ let labelMode: 'preview' | 'toast' | 'settings' | null = null
 let labelTimer = 0
 let leaveTimer = 0
 let labelOffset: [number, number] = [0, 0]
+let labelPlacement: HintPlacement | null = null
+let trailHintPlacement: HintPlacement | null = null
 /** 每帧整条重画：用经过中点的二次贝塞尔平滑，避免逐段叠加带来的锯齿 */
 const points: [number, number][] = []
 let raf = 0
@@ -162,6 +172,7 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
   if (labelMode !== 'settings') hideLabel(false)
   origin = payload.origin
   coordinatesInScreenPoints = payload.coordinates_in_screen_points
+  trailHintPlacement = payload.hint_placement
   style = {
     color: payload.color,
     width: payload.width,
@@ -199,7 +210,7 @@ onOverlayEvent<string | null>('trail:match', (name) => {
     if (labelMode === 'preview') hideLabel(true)
     return
   }
-  showLabel(name, 'preview')
+  showLabel(name, 'preview', trailHintPlacement)
 })
 
 function endTrail() {
@@ -210,7 +221,7 @@ onOverlayEvent('trail:end', endTrail)
 
 onOverlayEvent<GestureHint>('gesture:hint-show', (hint) => {
   setLabelStyle(hint.font_size, hint.color, hint.offset_x, hint.offset_y)
-  showLabel(hint.name, 'preview')
+  showLabel(hint.name, 'preview', hint.placement)
 })
 
 onOverlayEvent('gesture:execute', () => {
@@ -224,7 +235,7 @@ onOverlayEvent('gesture:execute', () => {
 onOverlayEvent<GestureHint>('gesture:toast', (hint) => {
   if (labelMode === 'settings') return
   setLabelStyle(hint.font_size, hint.color, hint.offset_x, hint.offset_y)
-  showLabel(hint.name, 'toast')
+  showLabel(hint.name, 'toast', hint.placement)
   labelTimer = window.setTimeout(() => {
     if (labelMode === 'toast') hideLabel(true)
   }, 1400)
@@ -272,16 +283,30 @@ function setLabelStyle(fontSize: number, color: string, offsetX: number, offsetY
 }
 
 function placeLabel() {
-  const x = Math.round((window.innerWidth - label.offsetWidth) / 2 + labelOffset[0])
-  const y = Math.round((window.innerHeight - label.offsetHeight) / 2 + labelOffset[1])
-  label.style.left = `${x}px`
-  label.style.top = `${y}px`
+  const { bounds, coordinates_in_screen_points } = labelPlacement ?? {}
+  const scale = coordinates_in_screen_points ? 1 : window.devicePixelRatio || 1
+  const width = bounds ? bounds.w / scale : window.innerWidth
+  const height = bounds ? bounds.h / scale : window.innerHeight
+  label.style.maxWidth = bounds ? `${Math.max(0, Math.min(560, width - 48))}px` : ''
+  const x = labelPosition(width - label.offsetWidth, labelOffset[0])
+  const y = labelPosition(height - label.offsetHeight, labelOffset[1])
+  label.style.left = `${Math.round((bounds?.x ?? 0) / scale + x)}px`
+  label.style.top = `${Math.round((bounds?.y ?? 0) / scale + y)}px`
 }
 
-function showLabel(text: string, mode: 'preview' | 'toast' | 'settings') {
+function labelPosition(space: number, offset: number) {
+  const centered = space / 2 + offset
+  if (!labelPlacement) return centered
+  // Leave room for the entry and exit animations inside the triggering display.
+  const inset = Math.max(0, Math.min(24, space / 2))
+  return Math.max(inset, Math.min(centered, space - inset))
+}
+
+function showLabel(text: string, mode: 'preview' | 'toast' | 'settings', placement: HintPlacement | null = null) {
   window.clearTimeout(labelTimer)
   window.clearTimeout(leaveTimer)
   labelMode = mode
+  labelPlacement = placement
   label.textContent = text
   label.classList.remove('visible', 'leaving', 'static')
   placeLabel()

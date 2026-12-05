@@ -412,7 +412,7 @@ fn handle_with_blacklist(
             st.wheel_acc -= st.wheel_acc.signum() * WHEEL_DELTA;
             if st.wheel.last() != Some(&dir) {
                 st.wheel.push(dir);
-                send(HookEvent::Wheel { dir, region: st.region });
+                send(HookEvent::Wheel { dir, region: st.region, point: st.start });
             }
         }
         return true;
@@ -520,9 +520,10 @@ fn handle_with_blacklist(
     match st.phase {
         Phase::Candidate => {
             let region = st.region;
+            let point = st.start;
             reset(st);
             send(match region {
-                Some(region) => HookEvent::EdgeClick { button: btn, region },
+                Some(region) => HookEvent::EdgeClick { button: btn, region, point },
                 None => HookEvent::PassThroughClick { button: btn },
             });
             true

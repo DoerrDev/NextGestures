@@ -15,6 +15,7 @@ use crate::state::AppState;
 struct TrailBegin {
     origin: [i32; 2],
     coordinates_in_screen_points: bool,
+    hint_placement: Option<overlay::HintPlacement>,
     color: String,
     width: f32,
     show_trail: bool,
@@ -34,6 +35,7 @@ struct GestureHint {
     color: String,
     offset_x: i32,
     offset_y: i32,
+    placement: Option<overlay::HintPlacement>,
 }
 
 #[derive(Serialize, Clone)]
@@ -95,6 +97,7 @@ struct Session {
     wheel: Vec<WheelDir>,
     left_click: bool,
     exe: String,
+    start: (i32, i32),
     raw: Vec<(i32, i32)>,
     live: LiveMatch,
     fired: bool,
@@ -230,7 +233,7 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
             HookEvent::EdgeHover { region } => {
                 hover = region.and_then(|r| enter_edge(&app, r));
             }
-            HookEvent::EdgeClick { button, region } => {
+            HookEvent::EdgeClick { button, region, point } => {
                 if recording(&app) {
                     finish_recording(&app, Some(button), Some(region), &[], &[], vec![], false);
                     continue;
@@ -238,7 +241,7 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                 let exe = window::foreground_exe();
                 let hit = lookup(&app, &exe, Some(button), Some(region), &[], false, &[]);
                 match hit {
-                    Some(hit) => fire(&app, &exe, hit, true),
+                    Some(hit) => fire(&app, &exe, hit, Some(point)),
                     None => input::click(button),
                 }
             }
@@ -257,21 +260,23 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                     wheel,
                     left_click: false,
                     exe: window::foreground_exe(),
+                    start: point,
                     raw: vec![point],
                     live: LiveMatch::default(),
                     fired: false,
                     shown_name: None,
-                    show_trail: begin_trail(&app),
+                    show_trail: begin_trail(&app, point),
                 });
                 emit_live(&app, session.as_ref().unwrap());
             }
-            HookEvent::Wheel { dir, region } => {
+            HookEvent::Wheel { dir, region, point } => {
                 let s = session.get_or_insert_with(|| Session {
                     button: None,
                     region,
                     wheel: vec![],
                     left_click: false,
                     exe: window::foreground_exe(),
+                    start: point,
                     raw: vec![],
                     live: LiveMatch::default(),
                     fired: false,
@@ -329,7 +334,8 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                         let show_hint = s.as_ref().is_none_or(|s| {
                             s.shown_name.as_deref() != Some(hit.name.as_str())
                         });
-                        fire(&app, &exe, hit, show_hint)
+                        let point = s.as_ref().map(|s| s.start).or_else(|| points.first().copied());
+                        fire(&app, &exe, hit, show_hint.then(|| point.unwrap_or_else(input::cursor_pos)))
                     }
                     None => log::debug!(
                         "手势结束未命中 {button:?} {region:?} {wheel:?} 采样 {} 点 @ {} 最接近: {}",
@@ -363,7 +369,7 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
 }
 
 /// 返回本次手势是否显示轨迹
-fn begin_trail(app: &AppHandle) -> bool {
+fn begin_trail(app: &AppHandle, point: (i32, i32)) -> bool {
     let state = app.state::<AppState>();
     let mut style = {
         let cfg = state.config.read().unwrap();
@@ -373,6 +379,7 @@ fn begin_trail(app: &AppHandle) -> bool {
         TrailBegin {
             origin: [0, 0],
             coordinates_in_screen_points: cfg!(target_os = "macos"),
+            hint_placement: None,
             color: cfg.settings.trail_color.clone(),
             width: cfg.settings.trail_width,
             show_trail: cfg.settings.show_trail,
@@ -385,8 +392,7 @@ fn begin_trail(app: &AppHandle) -> bool {
             hint_offset_y: cfg.settings.gesture_hint_offset_y,
         }
     };
-    let o = overlay::origin(app);
-    style.origin = [o.0, o.1];
+    (style.origin, style.hint_placement) = overlay::gesture_geometry(app, point);
     let show_trail = style.show_trail;
     overlay::emit(app, "trail:begin", style);
     show_trail
@@ -495,7 +501,7 @@ fn on_partial(app: &AppHandle, s: &mut Session, movement: bool) {
     {
         s.fired = true;
         let exe = s.exe.clone();
-        fire(app, &exe, hit, false);
+        fire(app, &exe, hit, None);
     }
 }
 
@@ -515,7 +521,7 @@ fn on_wheel_partial(app: &AppHandle, s: &mut Session) {
     s.fired = true;
     s.shown_name = Some(hit.name.clone());
     let exe = s.exe.clone();
-    fire(app, &exe, hit, true);
+    fire(app, &exe, hit, Some(s.start));
 }
 
 fn to_input<'a>(
@@ -569,7 +575,7 @@ fn fire_dwell(app: &AppHandle, h: Hover) {
         })
     };
     if let Some(hit) = hit {
-        fire(app, &h.exe, hit, true);
+        fire(app, &h.exe, hit, Some(input::cursor_pos()));
     }
 }
 
@@ -648,9 +654,12 @@ fn nearest(
     }
 }
 
-fn fire(app: &AppHandle, exe: &str, hit: Hit, show_hint: bool) {
+fn fire(app: &AppHandle, exe: &str, hit: Hit, hint_at: Option<(i32, i32)>) {
     log::info!("命中手势 {} (score {:.3}) @ {}", hit.name, hit.score, exe);
-    if show_hint && show_match_hint(app) {
+    if let Some(point) = hint_at
+        && show_match_hint(app)
+    {
+        let (_, placement) = overlay::gesture_geometry(app, point);
         let state = app.state::<AppState>();
         let cfg = state.config.read().unwrap();
         overlay::emit(
@@ -662,6 +671,7 @@ fn fire(app: &AppHandle, exe: &str, hit: Hit, show_hint: bool) {
                 color: cfg.settings.gesture_hint_color.clone(),
                 offset_x: cfg.settings.gesture_hint_offset_x,
                 offset_y: cfg.settings.gesture_hint_offset_y,
+                placement,
             },
         );
     }
@@ -692,6 +702,7 @@ pub fn toast(app: &AppHandle, text: &str) {
             color: cfg.settings.gesture_hint_color.clone(),
             offset_x: cfg.settings.gesture_hint_offset_x,
             offset_y: cfg.settings.gesture_hint_offset_y,
+            placement: None,
         },
     );
 }

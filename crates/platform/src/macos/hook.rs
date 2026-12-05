@@ -765,9 +765,10 @@ fn handle_inner(st: &mut HookState, env: &impl Env, input: &Input) -> bool {
     match st.phase {
         Phase::Candidate => {
             let region = st.region;
+            let point = st.start;
             reset(st);
             env.send(match region {
-                Some(region) => HookEvent::EdgeClick { button: btn, region },
+                Some(region) => HookEvent::EdgeClick { button: btn, region, point },
                 None => HookEvent::PassThroughClick { button: btn },
             });
             true
@@ -788,7 +789,7 @@ fn accumulate_wheel(st: &mut HookState, env: &impl Env, delta: i32) {
         st.wheel_acc -= st.wheel_acc.signum() * WHEEL_DELTA;
         if st.wheel.last() != Some(&dir) {
             st.wheel.push(dir);
-            env.send(HookEvent::Wheel { dir, region: st.region });
+            env.send(HookEvent::Wheel { dir, region: st.region, point: st.start });
         }
     }
 }

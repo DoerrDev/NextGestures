@@ -382,24 +382,48 @@ pub fn apply_z_order(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
-/// overlay 左上角使用与鼠标事件相同的单位（Windows 像素或 macOS 屏幕点）。
-pub fn origin(app: &AppHandle) -> (i32, i32) {
-    virtual_bounds(app).map(|b| (b.x, b.y)).unwrap_or((0, 0))
-}
-
 pub fn size(app: &AppHandle) -> (u32, u32) {
     virtual_bounds(app).map(|b| (b.w, b.h)).unwrap_or((1920, 1080))
 }
 
-#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Serialize)]
+pub struct HintPlacement {
+    bounds: Rect,
+    coordinates_in_screen_points: bool,
+}
+
+/// 坐标以虚拟桌面左上角为原点，单位与鼠标事件一致。
+pub fn gesture_geometry(
+    app: &AppHandle,
+    point: (i32, i32),
+) -> ([i32; 2], Option<HintPlacement>) {
+    let Ok(monitors) = monitor_bounds(app) else {
+        return ([0, 0], None);
+    };
+    let Ok(desktop) = union_bounds(monitors.iter().copied()) else {
+        return ([0, 0], None);
+    };
+    let placement = monitors.into_iter().find(|bounds| bounds.contains(point)).map(|bounds| {
+        HintPlacement {
+            bounds: Rect { x: bounds.x - desktop.x, y: bounds.y - desktop.y, ..bounds },
+            coordinates_in_screen_points: cfg!(target_os = "macos"),
+        }
+    });
+    ([desktop.x, desktop.y], placement)
+}
+
 fn virtual_bounds(app: &AppHandle) -> Result<Rect> {
-    fn bounds_on_main() -> Result<Rect> {
-        union_bounds(
-            gesture_platform::capture::monitors()?
-                .into_iter()
-                .map(|monitor| monitor.bounds),
-        )
-    }
+    union_bounds(monitor_bounds(app)?.into_iter())
+}
+
+#[cfg(target_os = "macos")]
+fn monitor_bounds(app: &AppHandle) -> Result<Vec<Rect>> {
+    let bounds_on_main = || {
+        Ok(gesture_platform::capture::monitors()?
+            .into_iter()
+            .map(|monitor| monitor.bounds)
+            .collect())
+    };
 
     if objc2::MainThreadMarker::new().is_some() {
         bounds_on_main()
@@ -409,13 +433,17 @@ fn virtual_bounds(app: &AppHandle) -> Result<Rect> {
 }
 
 #[cfg(windows)]
-fn virtual_bounds(app: &AppHandle) -> Result<Rect> {
-    union_bounds(app.available_monitors()?.iter().map(|monitor| Rect {
-        x: monitor.position().x,
-        y: monitor.position().y,
-        w: monitor.size().width,
-        h: monitor.size().height,
-    }))
+fn monitor_bounds(app: &AppHandle) -> Result<Vec<Rect>> {
+    Ok(app
+        .available_monitors()?
+        .iter()
+        .map(|monitor| Rect {
+            x: monitor.position().x,
+            y: monitor.position().y,
+            w: monitor.size().width,
+            h: monitor.size().height,
+        })
+        .collect())
 }
 
 fn union_bounds(monitors: impl Iterator<Item = Rect>) -> Result<Rect> {
