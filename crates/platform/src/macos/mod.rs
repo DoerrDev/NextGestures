@@ -4,6 +4,7 @@ pub mod clipboard;
 pub mod hook;
 pub mod hotkey;
 pub mod input;
+mod keys;
 pub mod keyrec;
 pub mod pin;
 pub mod shell;
