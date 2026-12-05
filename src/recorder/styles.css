@@ -1,0 +1,128 @@
+:root {
+  color-scheme: light dark;
+  color: #22252b;
+  font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --surface: #f7f7f8;
+  --edge: #d6d8db;
+  --button: #fff;
+  --hover: #ebeff4;
+  --accent: #dc352e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #eceff3;
+    --surface: #202328;
+    --edge: #474b54;
+    --button: #2d3036;
+    --hover: #393e47;
+    --accent: #ff675a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+}
+
+.record-toolbar {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+
+.record-toolbar button, .settings {
+  height: 30px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  padding: 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--button);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.record-toolbar button:not(:disabled):hover, .settings[data-disabled="false"]:hover {
+  background: var(--hover);
+}
+
+.primary {
+  width: 92px;
+}
+
+.settings {
+  position: relative;
+  width: 142px;
+}
+
+.settings select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+  font: inherit;
+}
+
+.settings:focus-within {
+  outline: 2px solid #2983e8;
+  outline-offset: -2px;
+}
+
+.cancel {
+  width: 30px;
+}
+
+.primary svg, .cancel svg {
+  color: var(--accent);
+}
+
+.record-toolbar button:disabled, .settings[data-disabled="true"] {
+  opacity: .48;
+  cursor: default;
+}
+
+.record-toolbar button:disabled svg {
+  color: currentColor;
+}
+
+.record-border {
+  width: 100%;
+  height: 100%;
+  border: 3px solid #2983e8;
+  pointer-events: none;
+}
+
+.record-border[data-phase="recording"] {
+  border-color: #ef362e;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
