@@ -1,0 +1,610 @@
+//! Coordinates a transient webview, selection access, and streaming updates.
+
+mod completion;
+
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, ensure};
+use gesture_core::AiSettings;
+use gesture_platform::capture::{Monitor, Rect, monitors};
+use gesture_platform::card_input::{
+    Dismiss, foreground_token, selection, selection_anchor, watch_dismiss,
+};
+use serde::{Deserialize, Serialize};
+use tauri::{
+    AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+};
+
+use super::{InProgress, Mode, endpoint, request};
+use crate::native_window::{self, Level, near_monitor, on_main};
+use completion::{Completion, complete};
+
+const LABEL: &str = "card";
+const SHADOW_PAD: f64 = 16.0;
+const FOREGROUND_INTERVAL: Duration = Duration::from_millis(250);
+static NEXT_SESSION: AtomicU32 = AtomicU32::new(1);
+static SINGLE_CARD: Mutex<()> = Mutex::new(());
+static ACTIVE: Mutex<Option<(u32, mpsc::Sender<Event>)>> = Mutex::new(None);
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Bounds {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+impl From<Rect> for Bounds {
+    fn from(rect: Rect) -> Self {
+        Self {
+            left: rect.x,
+            top: rect.y,
+            right: rect.x.saturating_add_unsigned(rect.w),
+            bottom: rect.y.saturating_add_unsigned(rect.h),
+        }
+    }
+}
+
+impl Bounds {
+    fn contains(self, x: i32, y: i32) -> bool {
+        self.left <= x && x < self.right && self.top <= y && y < self.bottom
+    }
+
+    fn intersection(self, other: Self) -> Option<Self> {
+        let clipped = Self {
+            left: self.left.max(other.left),
+            top: self.top.max(other.top),
+            right: self.right.min(other.right),
+            bottom: self.bottom.min(other.bottom),
+        };
+        (clipped.right > clipped.left && clipped.bottom > clipped.top).then_some(clipped)
+    }
+
+    fn with_shadow(self, pad: i32) -> Rect {
+        Rect {
+            x: self.left.saturating_sub(pad),
+            y: self.top.saturating_sub(pad),
+            w: self
+                .right
+                .abs_diff(self.left)
+                .saturating_add(2 * pad as u32),
+            h: self
+                .bottom
+                .abs_diff(self.top)
+                .saturating_add(2 * pad as u32),
+        }
+    }
+
+    fn overlap(self, other: Self) -> u64 {
+        self.intersection(other).map_or(0, |r| {
+            u64::from(r.right.abs_diff(r.left)) * u64::from(r.bottom.abs_diff(r.top))
+        })
+    }
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Result,
+    Tutor,
+    Info,
+    Error,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Open<'a> {
+    kind: Kind,
+    title: &'a str,
+    text: &'a str,
+    estimate: Option<&'a str>,
+    streaming: bool,
+    anchor: Bounds,
+    work: Bounds,
+    scale: f64,
+    cursor: (i32, i32),
+    auto_close: u32,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Finish {
+    kind: Kind,
+    text: String,
+    auto_close: u32,
+}
+
+enum Event {
+    Ready,
+    Frame(Bounds),
+    Copy(String),
+    Close,
+    Escape,
+    Outside,
+    Wheel(i32),
+    Delta,
+    Done(Result<Completion>),
+}
+
+fn command(window: &WebviewWindow, session: u32, event: Event) {
+    if window.label() != LABEL {
+        return;
+    }
+    if let Some((id, sender)) = &*ACTIVE.lock().unwrap()
+        && *id == session
+    {
+        let _ = sender.send(event);
+    }
+}
+
+#[tauri::command]
+pub fn card_ready(window: WebviewWindow, session: u32) {
+    command(&window, session, Event::Ready);
+}
+
+#[tauri::command]
+pub fn card_set_rect(window: WebviewWindow, session: u32, rect: Bounds) {
+    command(&window, session, Event::Frame(rect));
+}
+
+#[tauri::command]
+pub fn card_copy(window: WebviewWindow, session: u32, text: String) {
+    command(&window, session, Event::Copy(text));
+}
+
+#[tauri::command]
+pub fn card_close(window: WebviewWindow, session: u32) {
+    command(&window, session, Event::Close);
+}
+
+struct Card {
+    window: WebviewWindow,
+    events: mpsc::Receiver<Event>,
+    foreground: u64,
+    work: Bounds,
+    shadow: i32,
+    bounds: Arc<Mutex<Option<Bounds>>>,
+    shown: bool,
+    owner: usize,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl Card {
+    fn create(
+        app: &AppHandle,
+        open: Open<'_>,
+        owner: usize,
+        foreground: u64,
+    ) -> Result<(Self, mpsc::Sender<Event>)> {
+        let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
+        let (send, events) = mpsc::channel();
+        *ACTIVE.lock().unwrap() = Some((id, send.clone()));
+        let app_handle = app.clone();
+        let destroyed = send.clone();
+        let window = on_main(app, move || {
+            let window =
+                WebviewWindowBuilder::new(&app_handle, LABEL, WebviewUrl::App("card.html".into()))
+                    .inner_size(200.0, 100.0)
+                    .initialization_script(format!("window.__nextGesturesCardSession = {id};"))
+                    .title("NextGestures")
+                    .transparent(true)
+                    .decorations(false)
+                    .visible(false)
+                    .focused(false)
+                    .focusable(false)
+                    .always_on_top(true)
+                    .skip_taskbar(true)
+                    .shadow(false)
+                    .resizable(false)
+                    .build()?;
+            if let Err(error) = native_window::configure(&window, Level::NonActivating) {
+                let _ = window.destroy();
+                return Err(error);
+            }
+            window.on_window_event(move |event| {
+                if matches!(event, WindowEvent::Destroyed) {
+                    let _ = destroyed.send(Event::Close);
+                }
+            });
+            Ok(window)
+        });
+        let window = match window {
+            Ok(window) => window,
+            Err(error) => {
+                *ACTIVE.lock().unwrap() = None;
+                return Err(error);
+            }
+        };
+        let mut card = Self {
+            window,
+            events,
+            foreground,
+            work: open.work,
+            shadow: (SHADOW_PAD * open.scale).round() as i32,
+            bounds: Arc::new(Mutex::new(None)),
+            shown: false,
+            owner,
+            cancelled: Arc::new(AtomicBool::new(false)),
+        };
+        ensure!(
+            matches!(
+                card.events.recv_timeout(Duration::from_secs(5)),
+                Ok(Event::Ready)
+            ),
+            "卡片页面加载失败"
+        );
+        card.window.emit_to(LABEL, "card:open", &open)?;
+        ensure!(
+            matches!(card.events.recv_timeout(Duration::from_secs(5)), Ok(Event::Frame(rect)) if card.frame(rect)?),
+            "卡片页面布局失败"
+        );
+        Ok((card, send))
+    }
+
+    fn frame(&mut self, bounds: Bounds) -> Result<bool> {
+        if bounds.intersection(self.work) != Some(bounds) {
+            return Ok(false);
+        }
+        let frame = bounds.with_shadow(self.shadow);
+        let window = self.window.clone();
+        let show = !self.shown;
+        on_main(self.window.app_handle(), move || {
+            native_window::set_frame(&window, frame)?;
+            if show {
+                window.show()?;
+            }
+            Ok(())
+        })?;
+        self.shown = true;
+        *self.bounds.lock().unwrap() = Some(bounds);
+        Ok(true)
+    }
+
+    fn observe(
+        &mut self,
+        sender: mpsc::Sender<Event>,
+        replace: bool,
+        mut pending: bool,
+        streaming: Arc<Mutex<StreamBuffer>>,
+        auto_close: u32,
+    ) -> Result<()> {
+        let bounds = self.bounds.clone();
+        let _watch = watch_dismiss(move |event| {
+            let inside = |x, y| {
+                bounds
+                    .lock()
+                    .unwrap()
+                    .is_some_and(|bounds| bounds.contains(x, y))
+            };
+            match event {
+                Dismiss::Escape => {
+                    let _ = sender.send(Event::Escape);
+                }
+                Dismiss::MouseDown(x, y) if !inside(x, y) => {
+                    let _ = sender.send(Event::Outside);
+                }
+                Dismiss::Wheel(x, y, delta) if inside(x, y) => {
+                    return sender.send(Event::Wheel(delta)).is_ok();
+                }
+                _ => {}
+            }
+            false
+        })
+        .ok();
+        let mut poll_at = Instant::now() + FOREGROUND_INTERVAL;
+        let mut deadline = close_at(auto_close);
+        loop {
+            let now = Instant::now();
+            if deadline.is_some_and(|deadline| now >= deadline) {
+                break;
+            }
+            if now >= poll_at {
+                if self.foreground != foreground_token() {
+                    break;
+                }
+                poll_at = now + FOREGROUND_INTERVAL;
+            }
+            let wait_until = deadline.map_or(poll_at, |deadline| deadline.min(poll_at));
+            let event = match self
+                .events
+                .recv_timeout(wait_until.saturating_duration_since(now))
+            {
+                Ok(event) => event,
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            };
+            match event {
+                Event::Close | Event::Escape => break,
+                Event::Outside if !pending || !replace => break,
+                Event::Frame(bounds) => {
+                    self.frame(bounds)?;
+                }
+                Event::Copy(text) if !pending && !text.trim().is_empty() => {
+                    match selection::copy_result(self.owner, text.trim()) {
+                        Ok(()) => self.window.emit_to(LABEL, "card:copied", ())?,
+                        Err(error) => log::warn!("复制 AI 结果失败: {error:#}"),
+                    }
+                }
+                Event::Wheel(delta) => self.window.emit_to(LABEL, "card:wheel", delta)?,
+                Event::Delta => {
+                    let delta = {
+                        let mut stream = streaming.lock().unwrap();
+                        stream.notified = false;
+                        std::mem::take(&mut stream.text)
+                    };
+                    self.window.emit_to(LABEL, "card:append", delta)?;
+                }
+                Event::Done(result) => {
+                    pending = false;
+                    match result {
+                        Ok(Completion::Silent) => break,
+                        Ok(Completion::Card(kind, text, auto_close)) => {
+                            self.window.emit_to(
+                                LABEL,
+                                "card:finish",
+                                Finish {
+                                    kind,
+                                    text,
+                                    auto_close,
+                                },
+                            )?;
+                            deadline = close_at(auto_close);
+                        }
+                        Err(error) => self.window.emit_to(LABEL, "card:fail", error.to_string())?,
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Card {
+    fn drop(&mut self) {
+        self.cancelled.store(true, Ordering::Release);
+        *ACTIVE.lock().unwrap() = None;
+        let window = self.window.clone();
+        let _ = on_main(self.window.app_handle(), move || {
+            window.destroy().map_err(Into::into)
+        });
+    }
+}
+
+fn close_at(milliseconds: u32) -> Option<Instant> {
+    (milliseconds != 0).then(|| Instant::now() + Duration::from_millis(u64::from(milliseconds)))
+}
+
+#[derive(Default)]
+struct StreamBuffer {
+    text: String,
+    notified: bool,
+}
+
+fn placement(
+    monitors: &[Monitor],
+    selected: Option<(i32, i32, i32, i32)>,
+    cursor: (i32, i32),
+) -> Result<(Bounds, Monitor)> {
+    if let Some((left, top, right, bottom)) = selected {
+        let bounds = Bounds {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        if let Some(monitor) = monitors
+            .iter()
+            .max_by_key(|monitor| bounds.overlap(monitor.bounds.into()))
+            && let Some(anchor) = bounds.intersection(monitor.bounds.into())
+        {
+            return Ok((anchor, *monitor));
+        }
+    }
+    let monitor = near_monitor(monitors, cursor).context("找不到 AI 卡片所在显示器")?;
+    let (x, y) = cursor;
+    let h = (10.0 * monitor.css_scale).round() as i32;
+    Ok((
+        Bounds {
+            left: x - 1,
+            top: y - h,
+            right: x + 1,
+            bottom: y + h,
+        },
+        monitor,
+    ))
+}
+
+struct Placement {
+    anchor: Bounds,
+    work: Bounds,
+    scale: f64,
+    cursor: (i32, i32),
+}
+
+impl Placement {
+    fn new(selected: Option<(i32, i32, i32, i32)>, cursor: (i32, i32)) -> Result<Self> {
+        let monitors = monitors()?;
+        let (anchor, monitor) = placement(&monitors, selected, cursor)?;
+        Ok(Self {
+            anchor,
+            work: monitor.work.into(),
+            scale: monitor.css_scale,
+            cursor,
+        })
+    }
+
+    fn open<'a>(
+        &self,
+        kind: Kind,
+        title: &'a str,
+        text: &'a str,
+        estimate: Option<&'a str>,
+        auto_close: u32,
+    ) -> Open<'a> {
+        Open {
+            kind,
+            title,
+            text,
+            estimate,
+            streaming: estimate.is_some(),
+            anchor: self.anchor,
+            work: self.work,
+            scale: self.scale,
+            cursor: self.cursor,
+            auto_close,
+        }
+    }
+}
+
+pub(super) fn run(
+    app: &AppHandle,
+    mode: Mode,
+    config: AiSettings,
+    target: selection::Target,
+    cursor: (i32, i32),
+    foreground: u64,
+    progress: Arc<InProgress>,
+) -> Result<()> {
+    let _singleton = SINGLE_CARD
+        .try_lock()
+        .map_err(|_| anyhow::anyhow!("已有结果卡片打开，请稍候"))?;
+    let owner = selection::clipboard_owner()?;
+    let url = endpoint(&config.base_url).and_then(|url| {
+        ensure!(
+            !config.model.trim().is_empty(),
+            "请先在「AI 动作 → AI 服务」中填写模型"
+        );
+        Ok(url)
+    });
+    let url = match url {
+        Ok(url) => url,
+        Err(error) => {
+            return show_notice(
+                app,
+                Placement::new(None, cursor)?,
+                owner,
+                foreground,
+                Kind::Error,
+                "",
+                &error.to_string(),
+                0,
+            );
+        }
+    };
+
+    let (send_anchor, receive_anchor) = mpsc::sync_channel(1);
+    let anchor_start = Instant::now();
+    let _anchor_worker = thread::Builder::new()
+        .name("quick-formater-anchor".into())
+        .spawn(move || {
+            let selected = selection_anchor();
+            if target.is_current() && anchor_start.elapsed() <= Duration::from_millis(200) {
+                let _ = send_anchor.send(selected);
+            }
+        })?;
+    let range = mode.replace.then(|| target.writable_range()).flatten();
+    let captured = selection::capture(owner, target);
+    let anchor = receive_anchor
+        .recv_timeout(Duration::from_millis(200).saturating_sub(anchor_start.elapsed()))
+        .ok()
+        .flatten()
+        .filter(|_| target.is_current());
+    let position = Placement::new(anchor, cursor)?;
+    let source = match captured {
+        Ok(text) => text,
+        Err(error) => {
+            return show_notice(
+                app,
+                position,
+                owner,
+                foreground_token(),
+                Kind::Info,
+                "",
+                &error.to_string(),
+                2500,
+            );
+        }
+    };
+    let title = config.actions[mode.index].name.trim();
+    let (mut card, events) = Card::create(
+        app,
+        position.open(Kind::Result, title, "", Some(&source), 0),
+        owner,
+        foreground,
+    )?;
+    let cancelled = card.cancelled.clone();
+    let sender = events.clone();
+    let streaming = Arc::new(Mutex::new(StreamBuffer::default()));
+    let worker_streaming = streaming.clone();
+    thread::Builder::new()
+        .name("quick-formater-ai".into())
+        .spawn(move || {
+            let _progress = progress;
+            let is_active = || !cancelled.load(Ordering::Acquire);
+            let result = request(&config, url, mode, &source, |delta| {
+                ensure!(is_active(), "请求已取消");
+                if !mode.replace && !delta.is_empty() {
+                    let mut stream = worker_streaming.lock().unwrap();
+                    stream.text.push_str(delta);
+                    if !stream.notified {
+                        stream.notified = events.send(Event::Delta).is_ok();
+                    }
+                }
+                Ok(())
+            })
+            .and_then(|output| {
+                ensure!(is_active(), "请求已取消");
+                let active = || is_active() && range.is_some() && range == target.writable_range();
+                complete(mode, &source, &output, |text| {
+                    active()
+                        && selection::replace(owner, target, &source, text, active).unwrap_or(false)
+                })
+            });
+            if is_active() {
+                let _ = events.send(Event::Done(result));
+            }
+        })?;
+    card.observe(sender, mode.replace, true, streaming, 0)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_notice(
+    app: &AppHandle,
+    position: Placement,
+    owner: usize,
+    foreground: u64,
+    kind: Kind,
+    title: &str,
+    text: &str,
+    auto_close: u32,
+) -> Result<()> {
+    let (mut card, sender) = Card::create(
+        app,
+        position.open(kind, title, text, None, auto_close),
+        owner,
+        foreground,
+    )?;
+    card.observe(sender, false, false, Arc::default(), auto_close)
+}
+
+pub(super) fn show_result(app: &AppHandle, title: &str, text: String, error: bool) -> Result<()> {
+    let _singleton = SINGLE_CARD
+        .try_lock()
+        .map_err(|_| anyhow::anyhow!("已有结果卡片打开，请稍候"))?;
+    let position = Placement::new(None, gesture_platform::input::cursor_pos())?;
+    let kind = if error { Kind::Error } else { Kind::Result };
+    show_notice(
+        app,
+        position,
+        selection::clipboard_owner()?,
+        foreground_token(),
+        kind,
+        title,
+        &text,
+        0,
+    )
+}

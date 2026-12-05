@@ -253,58 +253,80 @@ fn ax_selected_text() -> Option<String> {
 
 /// 取当前选中文本：先走辅助功能，取不到再「备份剪贴板 → Cmd+C → 等变化 → 读 → 还原」
 pub fn read_selection() -> Result<String> {
-    if let Some(t) = ax_selected_text() {
-        return Ok(t);
-    }
-    copy_selection_via_clipboard()
+    read_selection_while(|| true)
 }
 
-fn copy_selection_via_clipboard() -> Result<String> {
-    let backup = snapshot().ok();
+static SELECTION_CLIPBOARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub(crate) fn read_selection_while(active: impl Fn() -> bool) -> Result<String> {
+    ensure!(active(), "取词过程中窗口已切换");
+    if let Some(text) = ax_selected_text() {
+        ensure!(active(), "取词过程中窗口已切换");
+        return Ok(text);
+    }
+
+    let _access = SELECTION_CLIPBOARD.lock().unwrap_or_else(|error| error.into_inner());
     let before = sequence_number();
+    let backup = snapshot()?;
+    ensure!(active() && sequence_number() == before, "取词过程中窗口或剪贴板已变化");
     post_cmd_key(KEY_C)?;
-    let deadline = Instant::now() + Duration::from_millis(600);
-    let mut text = String::new();
+    let deadline = Instant::now() + Duration::from_secs(1);
     while Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(15));
-        if sequence_number() != before {
-            // 等目标程序把各格式写完
-            std::thread::sleep(Duration::from_millis(30));
-            text = get_text().unwrap_or_default();
-            break;
+        std::thread::sleep(Duration::from_millis(10));
+        ensure!(active(), "取词过程中窗口已切换");
+        let copied = sequence_number();
+        if copied != before {
+            std::thread::sleep(Duration::from_millis(40));
+            let text = get_text().unwrap_or_default();
+            ensure!(sequence_number() == copied, "剪贴板已被其他程序更新，请重试");
+            backup.restore()?;
+            ensure!(active(), "取词过程中窗口已切换");
+            return Ok(text);
         }
     }
-    if let Some(b) = backup
-        && sequence_number() != before
-    {
-        let _ = b.restore();
-    }
-    Ok(text)
+    Ok(String::new())
 }
 
 /// 用 `text` 替换前台程序的当前选区：临时写入剪贴板 → Cmd+V → 还原原剪贴板。
-/// 返回是否已发出粘贴
 pub fn replace_selection(text: &str) -> Result<bool> {
+    replace_selection_while(text, || true)
+}
+
+pub(crate) fn replace_selection_while(text: &str, active: impl Fn() -> bool) -> Result<bool> {
+    let _access = SELECTION_CLIPBOARD.lock().unwrap_or_else(|error| error.into_inner());
+    let before = sequence_number();
     let backup = snapshot()?;
+    if !active() || sequence_number() != before {
+        return Ok(false);
+    }
+
     let pb = pb();
-    pb.clearContents();
     let item = NSPasteboardItem::new();
     unsafe {
         item.setString_forType(&NSString::from_str(text), NSPasteboardTypeString);
-        // 提示剪贴板管理器不要记录这次临时内容
         item.setData_forType(&nsdata(b""), &NSString::from_str(TRANSIENT));
         item.setData_forType(&nsdata(b""), &NSString::from_str(CONCEALED));
     }
-    ensure!(pb.writeObjects(&NSArray::from_retained_slice(&[ProtocolObject::from_retained(item)])), "写入剪贴板失败");
-    let ours = sequence_number();
-    post_cmd_key(KEY_V)?;
-    // 目标程序读取需要一点时间
-    std::thread::sleep(Duration::from_millis(400));
-    // 期间剪贴板被别人改过就不覆盖
-    if sequence_number() == ours {
-        let _ = backup.restore();
+    let cleared = pb.clearContents() as u32;
+    if !pb.writeObjects(&NSArray::from_retained_slice(&[ProtocolObject::from_retained(item)])) {
+        if sequence_number() == cleared {
+            backup.restore()?;
+        }
+        bail!("写入剪贴板失败");
     }
-    Ok(true)
+    let ours = sequence_number();
+    let sent = if active() && sequence_number() == ours {
+        post_cmd_key(KEY_V).map(|()| true)
+    } else {
+        Ok(false)
+    };
+    if sent.as_ref().is_ok_and(|sent| *sent) {
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    if sequence_number() == ours {
+        backup.restore()?;
+    }
+    sent
 }
 
 #[cfg(test)]

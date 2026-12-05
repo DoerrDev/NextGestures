@@ -3,7 +3,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
-use gesture_platform::input;
+use crate::input;
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, WPARAM, LPARAM};
 use windows::Win32::System::{DataExchange::*, Memory::*};
 use windows::Win32::UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*};
