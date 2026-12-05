@@ -7,7 +7,7 @@ mod backend;
 mod common;
 
 use anyhow::{Context, Result, ensure};
-use gesture_platform::capture::Rect;
+use gesture_platform::{capture::Rect, input_guard};
 use serde::Serialize;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{
@@ -28,6 +28,10 @@ use common::{
 
 const TOOLBAR: &str = "rec-toolbar";
 const BORDER: &str = "rec-border";
+
+fn label(role: &str, id: u32) -> String {
+    format!("{role}-{id}")
+}
 const READY_TIMEOUT: Duration = Duration::from_secs(8);
 const STATE_EVENT: &str = "rec:state";
 const BORDER_READY: u8 = 1;
@@ -206,19 +210,20 @@ fn make_window(
     let border = label == BORDER;
     let role = if border { "border" } else { "toolbar" };
     let path = format!("recorder.html?role={role}&id={id}");
-    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(path.into()))
-        .title("录屏")
-        .inner_size(f64::from(rect.w) / scale, f64::from(rect.h) / scale)
-        .decorations(false)
-        .transparent(true)
-        .visible(false)
-        .focused(false)
-        .focusable(!border)
-        .resizable(false)
-        .skip_taskbar(true)
-        .always_on_top(true)
-        .shadow(false)
-        .content_protected(true);
+    let builder =
+        WebviewWindowBuilder::new(app, self::label(label, id), WebviewUrl::App(path.into()))
+            .title("录屏")
+            .inner_size(f64::from(rect.w) / scale, f64::from(rect.h) / scale)
+            .decorations(false)
+            .transparent(true)
+            .visible(false)
+            .focused(false)
+            .focusable(!border)
+            .resizable(false)
+            .skip_taskbar(true)
+            .always_on_top(true)
+            .shadow(false)
+            .content_protected(true);
 
     let window = builder.build()?;
     native_window::set_frame(&window, rect)?;
@@ -257,22 +262,26 @@ fn close(app: &AppHandle, id: u32) {
         return;
     }
     for label in [BORDER, TOOLBAR] {
-        if let Some(window) = app.get_webview_window(label) {
+        if let Some(window) = app.get_webview_window(&self::label(label, id)) {
             let _ = window.destroy();
         }
     }
+    input_guard::set_recording_input_rect(None);
     clear(id);
 }
 
-fn hide(app: &AppHandle, label: &str) {
-    if let Some(window) = app.get_webview_window(label) {
+fn hide(app: &AppHandle, role: &str, id: u32) {
+    if role == TOOLBAR {
+        input_guard::set_recording_input_rect(None);
+    }
+    if let Some(window) = app.get_webview_window(&label(role, id)) {
         let _ = window.hide();
     }
 }
 
-fn publish(app: &AppHandle, state: State) {
+fn publish(app: &AppHandle, id: u32, state: State) {
     for label in [BORDER, TOOLBAR] {
-        let _ = app.emit_to(label, STATE_EVENT, state);
+        let _ = app.emit_to(self::label(label, id), STATE_EVENT, state);
     }
 }
 
@@ -281,16 +290,18 @@ fn report(app: &AppHandle, error: anyhow::Error) {
     crate::engine::toast(app, &format!("录屏失败：{error:#}"));
 }
 
-fn checked_toolbar(window: &WebviewWindow) -> Result<()> {
-    ensure!(window.label() == TOOLBAR, "无效的录屏工具栏");
+fn checked_toolbar(window: &WebviewWindow, id: u32) -> Result<()> {
+    ensure!(window.label() == label(TOOLBAR, id), "无效的录屏工具栏");
     Ok(())
 }
 
 fn readiness(app: &AppHandle, id: u32, label: &str) -> Result<State> {
-    let flag = match label {
-        BORDER => BORDER_READY,
-        TOOLBAR => TOOLBAR_READY,
-        _ => anyhow::bail!("无效的录屏窗口"),
+    let flag = if label == self::label(BORDER, id) {
+        BORDER_READY
+    } else if label == self::label(TOOLBAR, id) {
+        TOOLBAR_READY
+    } else {
+        anyhow::bail!("无效的录屏窗口");
     };
     let (show, state) = with_controls(id, |controls| {
         let before = controls.ready;
@@ -302,10 +313,15 @@ fn readiness(app: &AppHandle, id: u32, label: &str) -> Result<State> {
     })?;
     if show {
         let result = (|| -> Result<()> {
-            let border = app.get_webview_window(BORDER).context("缺少录屏边框")?;
-            let toolbar = app.get_webview_window(TOOLBAR).context("缺少录屏工具栏")?;
+            let border = app
+                .get_webview_window(&self::label(BORDER, id))
+                .context("缺少录屏边框")?;
+            let toolbar = app
+                .get_webview_window(&self::label(TOOLBAR, id))
+                .context("缺少录屏工具栏")?;
             border.show()?;
             toolbar.show()?;
+            input_guard::set_recording_input_rect(Some(native_window::frame(&toolbar)?));
             native_window::foreground(&toolbar)?;
             Ok(())
         })();
@@ -327,8 +343,14 @@ pub fn rec_ready(app: AppHandle, window: WebviewWindow, id: u32) -> Result<State
 fn start(app: &AppHandle, id: u32) -> Result<()> {
     #[cfg(target_os = "macos")]
     let exclude = [
-        backend::window_number(&app.get_webview_window(BORDER).context("缺少录屏边框")?)?,
-        backend::window_number(&app.get_webview_window(TOOLBAR).context("缺少录屏工具栏")?)?,
+        backend::window_number(
+            &app.get_webview_window(&self::label(BORDER, id))
+                .context("缺少录屏边框")?,
+        )?,
+        backend::window_number(
+            &app.get_webview_window(&self::label(TOOLBAR, id))
+                .context("缺少录屏工具栏")?,
+        )?,
     ];
     #[cfg(windows)]
     let exclude = [0; 2];
@@ -373,7 +395,7 @@ fn start(app: &AppHandle, id: u32) -> Result<()> {
         })?;
         return Err(error.into());
     }
-    publish(app, state);
+    publish(app, id, state);
     Ok(())
 }
 
@@ -388,8 +410,8 @@ fn stop(app: &AppHandle, id: u32) -> Result<()> {
         controls.state.phase = Phase::Saving;
         Ok(controls.state)
     })?;
-    hide(app, BORDER);
-    publish(app, state);
+    hide(app, BORDER, id);
+    publish(app, id, state);
     Ok(())
 }
 
@@ -406,8 +428,8 @@ fn cancel(app: &AppHandle, id: u32) -> Result<()> {
         Phase::Saving => anyhow::bail!("录屏正在保存"),
     })?;
     if keep_session {
-        hide(app, BORDER);
-        hide(app, TOOLBAR);
+        hide(app, BORDER, id);
+        hide(app, TOOLBAR, id);
     } else {
         close(app, id);
     }
@@ -416,7 +438,7 @@ fn cancel(app: &AppHandle, id: u32) -> Result<()> {
 
 #[tauri::command]
 pub fn rec_start(app: AppHandle, window: WebviewWindow, id: u32) -> Result<(), String> {
-    checked_toolbar(&window)
+    checked_toolbar(&window, id)
         .and_then(|_| {
             start(&app, id).map_err(|error| {
                 let details = format_error(error);
@@ -429,14 +451,14 @@ pub fn rec_start(app: AppHandle, window: WebviewWindow, id: u32) -> Result<(), S
 
 #[tauri::command]
 pub fn rec_stop(app: AppHandle, window: WebviewWindow, id: u32) -> Result<(), String> {
-    checked_toolbar(&window)
+    checked_toolbar(&window, id)
         .and_then(|_| stop(&app, id))
         .map_err(format_error)
 }
 
 #[tauri::command]
 pub fn rec_cancel(app: AppHandle, window: WebviewWindow, id: u32) -> Result<(), String> {
-    checked_toolbar(&window)
+    checked_toolbar(&window, id)
         .and_then(|_| cancel(&app, id))
         .map_err(format_error)
 }
@@ -449,7 +471,7 @@ pub fn rec_set_options(
     fps: Option<u32>,
     quality: Option<Quality>,
 ) -> Result<(), String> {
-    checked_toolbar(&window)
+    checked_toolbar(&window, id)
         .and_then(|_| {
             let state = with_controls(id, |controls| {
                 ensure!(controls.state.phase == Phase::Idle, "录屏正在进行");
@@ -462,7 +484,7 @@ pub fn rec_set_options(
                 }
                 Ok(controls.state)
             })?;
-            publish(&app, state);
+            publish(&app, id, state);
             Ok(())
         })
         .map_err(format_error)
@@ -485,8 +507,8 @@ fn finish(app: &AppHandle, id: u32, result: Result<tempfile::TempDir>) {
             return;
         }
     };
-    hide(app, BORDER);
-    hide(app, TOOLBAR);
+    hide(app, BORDER, id);
+    hide(app, TOOLBAR, id);
     let name = chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string();
     let ui = app.clone();
     app.dialog()
