@@ -1,6 +1,6 @@
 # macOS 移植交接文档
 
-接手前先读本文，再读 [phase3-design.md](phase3-design.md)（第 3 阶段的验收清单与架构）。
+本文记录第 2 阶段结束时的交接。当前构建方式与实机测试步骤见 [第 3 阶段验证](phase3-verification.md)。
 
 - 分支：`macos-port`（基于 `master` 0adf2d6），**未推送**。
 - 状态时间：2026-12-05。

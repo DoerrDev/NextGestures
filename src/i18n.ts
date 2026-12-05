@@ -307,7 +307,9 @@ const zhCN = {
   importBackupNote: '导入前会自动备份当前配置（配置文件夹 / backups）。',
   importButton: '导入',
   importDone: '导入完成',
-  permAccessibilityMissing: '需要「辅助功能」权限才能识别鼠标手势并模拟按键。授权后无需重启。',
+  permAccessibilityMissing: '需要「辅助功能」权限才能识别鼠标手势并模拟按键。',
+  permInputMissing: '需要「输入监控」权限才能监听全局键鼠事件。',
+  permScreenMissing: '需要「屏幕与系统音频录制」权限才能截图或录屏。',
   permOpenSettings: '打开系统设置',
 }
 

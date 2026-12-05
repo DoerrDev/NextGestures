@@ -22,8 +22,12 @@ impl Rect {
         Some(Self {
             x: left,
             y: top,
-            w: u32::try_from(right.checked_sub(left)?).ok().filter(|w| *w > 0)?,
-            h: u32::try_from(bottom.checked_sub(top)?).ok().filter(|h| *h > 0)?,
+            w: u32::try_from(right.checked_sub(left)?)
+                .ok()
+                .filter(|w| *w > 0)?,
+            h: u32::try_from(bottom.checked_sub(top)?)
+                .ok()
+                .filter(|h| *h > 0)?,
         })
     }
 
@@ -79,7 +83,11 @@ pub struct Frame {
 
 pub fn validate_image(w: u32, h: u32) -> anyhow::Result<usize> {
     anyhow::ensure!(
-        w > 0 && h > 0 && w <= 16_384 && h <= 16_384 && u64::from(w) * u64::from(h) <= 32 * 1024 * 1024,
+        w > 0
+            && h > 0
+            && w <= 16_384
+            && h <= 16_384
+            && u64::from(w) * u64::from(h) <= 32 * 1024 * 1024,
         "图片过大或尺寸无效"
     );
     Ok(w as usize * h as usize * 4)

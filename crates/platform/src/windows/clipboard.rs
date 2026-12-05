@@ -82,14 +82,18 @@ fn image_dib(width: i32, height: i32, pixels: &[u8]) -> Result<Vec<u8>> {
     Ok(dib)
 }
 
-pub fn set_image_bgra(
+pub fn set_image_rgba(
     owner: windows::Win32::Foundation::HWND,
     width: i32,
     height: i32,
     pixels: &[u8],
 ) -> Result<()> {
     use windows::Win32::Foundation::GlobalFree;
-    let dib = image_dib(width, height, pixels)?;
+    let mut bgra = pixels.to_vec();
+    for pixel in bgra.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    let dib = image_dib(width, height, &bgra)?;
     let mut opened = false;
     for _ in 0..10 {
         if unsafe { OpenClipboard(Some(owner)) }.is_ok() {
@@ -218,7 +222,10 @@ pub fn pin_content() -> Result<Option<PinContent>> {
                     .ok()
             })
         });
-    if let Some((width, height, pixels)) = image {
+    if let Some((width, height, mut pixels)) = image {
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
         return Ok(Some(PinContent::Image { width, height, pixels }));
     }
     let text = text.map(|bytes| {

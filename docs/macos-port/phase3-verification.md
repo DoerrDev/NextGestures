@@ -1,0 +1,35 @@
+# 第 3 阶段验证
+
+macOS 和 Windows 共用截图选区、Canvas 标注、贴图、录屏工具栏和 AI 结果卡片。Windows 使用 GDI 抓图和 Media Foundation 编码。macOS 截图在 14.0 起使用 ScreenCaptureKit 的截图接口，更早版本走 Core Graphics。区域录屏至少需要 macOS 12.3，并使用 ScreenCaptureKit 和 AVFoundation。
+
+## 本地构建
+
+```bash
+npm install
+npm run build
+npm test
+node --test tests/card-placement.mjs
+cargo test --locked --workspace
+./script/build_and_run.sh --verify
+```
+
+调试版位于 `target/debug/bundle/macos/NextGestures.app`。Codex 工作区的 Run 动作也使用同一脚本。
+
+从 macOS 交叉检查 Windows 应用时，需安装 Rust 的 `x86_64-pc-windows-msvc` 目标、`cargo-xwin` 和 PATH 可见的 LLVM 工具（`clang`、`lld-link`、`llvm-rc`、`llvm-lib`）。
+
+```bash
+npm run build
+XWIN_ARCH=x86_64 XWIN_CROSS_COMPILER=clang cargo xwin check --locked \
+  --target x86_64-pc-windows-msvc --workspace --all-targets --features tauri/custom-protocol
+```
+
+## 实机验收清单
+
+macOS 在系统设置里授权辅助功能、输入监控、屏幕与系统音频录制。旧版 macOS 的屏幕权限名称为「屏幕录制」。可在设置里用对应动作的测试按钮启动截图、贴图和录屏。AI 动作用有选中文本的窗口触发。
+
+- 先执行 [第 2 阶段键鼠清单](HANDOFF.md#7-手动测试清单第-2-阶段需要授权)。
+- 在主屏与副屏分别测试窗口和控件吸附、反向拖选和越界拖选。拖动八个控制点，画一笔后验证选区锁定。复制或保存后检查原始像素尺寸，取消保存应回到编辑。截图确认之前按贴图热键，应在选择完区域后贴出。
+- 贴出剪贴板图片、纯文本和富文本。检查透明内容白底合成、空格打开工具栏、单按 Control 折叠和展开、缩放、透明度、复制和保存。关闭后立即触发贴图，检查标注、位置和透明度恢复。
+- 录屏选区覆盖贴近屏幕边缘和任务栏的位置。开始前切换清晰度与帧率，停止后各导出一次 MP4 和 GIF。检查画面、时长、边框和工具栏排除。测试录制中取消和保存对话框取消。
+- AI 动作用真实选区触发，验证选区附近定位、流式结果、复制、替换和取消。处理期间切换前台程序，确认不会把结果写到新程序。
+- 用 Windows 和 macOS 各执行一次。权限与真实桌面的测试需在对应系统执行。完整细节见 [第 3 阶段设计](phase3-design.md)。

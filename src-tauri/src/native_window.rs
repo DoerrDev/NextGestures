@@ -14,7 +14,9 @@ pub fn on_main<T: Send + 'static>(
     operation: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
     let (send, receive) = std::sync::mpsc::sync_channel(1);
-    app.run_on_main_thread(move || { let _ = send.send(operation()); })?;
+    app.run_on_main_thread(move || {
+        let _ = send.send(operation());
+    })?;
     receive.recv()?
 }
 
@@ -43,12 +45,17 @@ mod platform {
 
     pub fn configure(window: &WebviewWindow, level: Level) -> Result<()> {
         let native = native(window)?;
-        let floating = match level { Level::Capture => 1000, _ => 101 };
+        let floating = match level {
+            Level::Capture => 1000,
+            _ => 101,
+        };
         native.setLevel(floating);
-        native.setCollectionBehavior(NSWindowCollectionBehavior::CanJoinAllSpaces
-            | NSWindowCollectionBehavior::FullScreenAuxiliary
-            | NSWindowCollectionBehavior::Stationary
-            | NSWindowCollectionBehavior::IgnoresCycle);
+        native.setCollectionBehavior(
+            NSWindowCollectionBehavior::CanJoinAllSpaces
+                | NSWindowCollectionBehavior::FullScreenAuxiliary
+                | NSWindowCollectionBehavior::Stationary
+                | NSWindowCollectionBehavior::IgnoresCycle,
+        );
         Ok(())
     }
 
@@ -100,23 +107,45 @@ mod platform {
         unsafe {
             if matches!(level, Level::NonActivating) {
                 let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW).0 as isize);
+                SetWindowLongPtrW(
+                    hwnd,
+                    GWL_EXSTYLE,
+                    style | (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW).0 as isize,
+                );
             }
-            SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0,
-                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOOWNERZORDER)?;
+            SetWindowPos(
+                hwnd,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOOWNERZORDER,
+            )?;
         }
         Ok(())
     }
 
     pub fn set_frame(window: &WebviewWindow, rect: Rect) -> Result<()> {
-        unsafe { SetWindowPos(handle(window)?, None, rect.x, rect.y, rect.w as i32, rect.h as i32,
-            SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER)?; }
+        unsafe {
+            SetWindowPos(
+                handle(window)?,
+                None,
+                rect.x,
+                rect.y,
+                rect.w as i32,
+                rect.h as i32,
+                SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER,
+            )?;
+        }
         Ok(())
     }
 
     pub fn frame(window: &WebviewWindow) -> Result<Rect> {
         let mut frame = windows::Win32::Foundation::RECT::default();
-        unsafe { GetWindowRect(handle(window)?, &mut frame)?; }
+        unsafe {
+            GetWindowRect(handle(window)?, &mut frame)?;
+        }
         Rect::from_edges(frame.left, frame.top, frame.right, frame.bottom)
             .ok_or_else(|| anyhow::anyhow!("无效的窗口位置"))
     }
@@ -126,10 +155,13 @@ mod platform {
         unsafe {
             let current = GetCurrentThreadId();
             let previous = GetWindowThreadProcessId(GetForegroundWindow(), None);
-            let attached = previous != 0 && previous != current
+            let attached = previous != 0
+                && previous != current
                 && AttachThreadInput(current, previous, true).as_bool();
             let _ = SetForegroundWindow(hwnd);
-            if attached { let _ = AttachThreadInput(current, previous, false); }
+            if attached {
+                let _ = AttachThreadInput(current, previous, false);
+            }
         }
         Ok(())
     }

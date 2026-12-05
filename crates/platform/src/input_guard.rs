@@ -24,6 +24,13 @@ pub(crate) fn gestures_suspended() -> bool {
 }
 
 pub(crate) fn native_input_at(point: (i32, i32)) -> bool {
-    RECORDING_INPUT.read().unwrap().is_some_and(|rect| rect.contains(point))
-        || NATIVE_INPUT.read().unwrap().iter().any(|rect| rect.contains(point))
+    RECORDING_INPUT
+        .read()
+        .unwrap()
+        .is_some_and(|rect| rect.contains(point))
+        || NATIVE_INPUT
+            .read()
+            .unwrap()
+            .iter()
+            .any(|rect| rect.contains(point))
 }

@@ -217,6 +217,7 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("启动 NextGestures 失败")
         .run(|app, event| match event {
+            RunEvent::Exit => pin::discard_history(app),
             // 最后一个 WebView 被释放后，托盘、手势和快捷键仍需运行。
             RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
             RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } => {

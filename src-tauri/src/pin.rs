@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::io::Write;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, mpsc};
 
 use anyhow::{Context, Result, ensure};
 use gesture_platform::capture::{self, Frame, Monitor, Rect, validate_image};
@@ -9,7 +9,11 @@ use gesture_platform::{PinContent, clipboard, input, input_guard};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::{capture::Area, image_io::{self, Upload}, native_window::{self, Level}};
+use crate::{
+    capture::Area,
+    image_io::{self, Upload},
+    native_window::{self, Level},
+};
 
 const LIMIT: usize = 20;
 const TOOLBAR: &str = "pin-toolbar";
@@ -49,10 +53,16 @@ struct Closed {
     monitor: Monitor,
 }
 
+enum History {
+    Pending(mpsc::Receiver<Result<Closed>>),
+    Ready(Closed),
+}
+
 #[derive(Default)]
 struct Pins {
     open: BTreeMap<u32, Pin>,
-    history: BTreeMap<u64, Closed>,
+    history: BTreeMap<u64, History>,
+    history_dir: Option<tempfile::TempDir>,
     close_order: u64,
     focused: Option<u32>,
     last_sequence: Option<u32>,
@@ -63,10 +73,16 @@ struct Pins {
 #[derive(Default)]
 pub struct State(Mutex<Pins>);
 
-fn label(id: u32) -> String { format!("pin-{id}") }
+fn label(id: u32) -> String {
+    format!("pin-{id}")
+}
 
 fn id(window: &WebviewWindow) -> Result<u32> {
-    window.label().strip_prefix("pin-").and_then(|id| id.parse().ok()).context("无效的贴图窗口")
+    window
+        .label()
+        .strip_prefix("pin-")
+        .and_then(|id| id.parse().ok())
+        .context("无效的贴图窗口")
 }
 
 fn change<T>(app: &AppHandle, operation: impl FnOnce(&mut Pins) -> Result<T>) -> Result<T> {
@@ -75,7 +91,8 @@ fn change<T>(app: &AppHandle, operation: impl FnOnce(&mut Pins) -> Result<T>) ->
 
 pub fn spawn_paste(app: AppHandle) {
     std::thread::spawn(move || {
-        let result = if matches!(crate::capture::request_pin(&app), Ok(true)) { Ok(()) } else { paste(&app) };
+        let result = crate::capture::request_pin(&app)
+            .and_then(|claimed| if claimed { Ok(()) } else { paste(&app) });
         if let Err(error) = result {
             log::warn!("贴图失败：{error:#}");
             crate::engine::toast(&app, &error.to_string());
@@ -86,15 +103,28 @@ pub fn spawn_paste(app: AppHandle) {
 pub fn from_capture(app: &AppHandle, area: Area, upload: Upload) -> Result<()> {
     upload.rgba()?;
     let Upload { meta, bytes } = upload;
-    let view = View { zoom: 1.0, alpha: 255, folded: false, shapes: meta.shapes };
-    let picture = Picture::Image(Frame { rgba: bytes, w: meta.w, h: meta.h });
+    let view = View {
+        zoom: 1.0,
+        alpha: 255,
+        folded: false,
+        shapes: meta.shapes,
+    };
+    let picture = Picture::Image(Frame {
+        rgba: bytes,
+        w: meta.w,
+        h: meta.h,
+    });
     let owner = app.clone();
-    native_window::on_main(app, move || open(&owner, picture, view, area.rect, area.monitor))
+    native_window::on_main(app, move || {
+        open(&owner, picture, view, area.rect, area.monitor)
+    })
 }
 
 fn paste(app: &AppHandle) -> Result<()> {
     let sequence = clipboard::sequence_number();
-    let changed = change(app, |pins| Ok(pins.last_sequence.replace(sequence) != Some(sequence)))?;
+    let changed = change(app, |pins| {
+        Ok(pins.last_sequence.replace(sequence) != Some(sequence))
+    })?;
     if changed {
         match clipboard::pin_content() {
             Ok(Some(content)) => return from_clipboard(app, content),
@@ -103,18 +133,33 @@ fn paste(app: &AppHandle) -> Result<()> {
         }
     }
     let closed = change(app, |pins| {
-        ensure!(pins.open.len() < LIMIT, "已有 20 张贴图，请先关闭部分贴图");
+        ensure!(
+            pins.history.is_empty() || pins.open.len() < LIMIT,
+            "已有 20 张贴图，请先关闭部分贴图"
+        );
         Ok(pins.history.pop_last())
     })?;
-    if let Some((order, closed)) = closed {
+    if let Some((order, entry)) = closed {
+        let closed = match entry {
+            History::Ready(closed) => closed,
+            History::Pending(waiting) => waiting.recv()??,
+        };
         let result = restore(app, &closed);
         if result.is_err() {
-            change(app, |pins| { add_history(pins, order, closed); Ok(()) })?;
+            change(app, |pins| {
+                add_history(pins, order, History::Ready(closed));
+                Ok(())
+            })?;
         }
         return result;
     }
-    let ids = change(app, |pins| Ok(pins.open.keys().copied().collect::<Vec<_>>()))?;
-    ensure!(!ids.is_empty(), "剪贴板里没有图片或文字，也没有可恢复的贴图");
+    let ids = change(app, |pins| {
+        Ok(pins.open.keys().copied().collect::<Vec<_>>())
+    })?;
+    ensure!(
+        !ids.is_empty(),
+        "剪贴板里没有图片或文字，也没有可恢复的贴图"
+    );
     for id in ids {
         let _ = app.emit_to(label(id), "pin:flash", ());
     }
@@ -123,10 +168,20 @@ fn paste(app: &AppHandle) -> Result<()> {
 
 fn from_clipboard(app: &AppHandle, content: PinContent) -> Result<()> {
     let picture = match content {
-        PinContent::Image { width, height, pixels } => {
-            let mut frame = Frame { w: width as u32, h: height as u32, rgba: pixels };
-            ensure!(frame.rgba.len() == validate_image(frame.w, frame.h)?, "图片像素长度错误");
-            for pixel in frame.rgba.as_chunks_mut::<4>().0 { pixel.swap(0, 2); }
+        PinContent::Image {
+            width,
+            height,
+            pixels,
+        } => {
+            let frame = Frame {
+                w: width as u32,
+                h: height as u32,
+                rgba: pixels,
+            };
+            ensure!(
+                frame.rgba.len() == validate_image(frame.w, frame.h)?,
+                "图片像素长度错误"
+            );
             Picture::Image(frame)
         }
         PinContent::Text { text, rtf } => Picture::Text { text, rtf },
@@ -134,12 +189,23 @@ fn from_clipboard(app: &AppHandle, content: PinContent) -> Result<()> {
     let owner = app.clone();
     native_window::on_main(app, move || {
         let cursor = input::cursor_pos();
-        let monitor = native_window::near_monitor(&capture::monitors()?, cursor).context("没有可用的显示器")?;
+        let monitor = native_window::near_monitor(&capture::monitors()?, cursor)
+            .context("没有可用的显示器")?;
         let rect = match &picture {
             Picture::Image(frame) => near_cursor(monitor, frame.w, frame.h, cursor),
-            Picture::Text { .. } => Rect { x: cursor.0, y: cursor.1, w: 1, h: 1 },
+            Picture::Text { .. } => Rect {
+                x: cursor.0,
+                y: cursor.1,
+                w: 1,
+                h: 1,
+            },
         };
-        let view = View { zoom: 1.0, alpha: 255, folded: false, shapes: Vec::new() };
+        let view = View {
+            zoom: 1.0,
+            alpha: 255,
+            folded: false,
+            shapes: Vec::new(),
+        };
         open(&owner, picture, view, rect, monitor)
     })
 }
@@ -158,19 +224,43 @@ fn near_cursor(monitor: Monitor, w: u32, h: u32, cursor: (i32, i32)) -> Rect {
 
 fn restore(app: &AppHandle, closed: &Closed) -> Result<()> {
     let rgba = std::fs::read(closed.original.path())?;
-    ensure!(rgba.len() == validate_image(closed.w, closed.h)?, "贴图历史损坏");
-    let picture = Picture::Image(Frame { rgba, w: closed.w, h: closed.h });
-    let (view, rect, old_monitor) = (View { folded: false, ..closed.view.clone() }, closed.rect, closed.monitor);
+    ensure!(
+        rgba.len() == validate_image(closed.w, closed.h)?,
+        "贴图历史损坏"
+    );
+    let picture = Picture::Image(Frame {
+        rgba,
+        w: closed.w,
+        h: closed.h,
+    });
+    let (view, rect, old_monitor) = (
+        View {
+            folded: false,
+            ..closed.view.clone()
+        },
+        closed.rect,
+        closed.monitor,
+    );
     let owner = app.clone();
     native_window::on_main(app, move || {
         let screens = capture::monitors()?;
-        let monitor = native_window::near_monitor(&screens, (rect.x + rect.w as i32 / 2, rect.y + rect.h as i32 / 2))
-            .context("没有可用的显示器")?;
-        let rect = if screens.iter().any(|m| m.bounds.intersection(rect).is_some()) {
+        let monitor = native_window::near_monitor(
+            &screens,
+            (rect.x + rect.w as i32 / 2, rect.y + rect.h as i32 / 2),
+        )
+        .context("没有可用的显示器")?;
+        let rect = if screens
+            .iter()
+            .any(|m| m.bounds.intersection(rect).is_some())
+        {
             rect
         } else {
-            near_cursor(monitor, (f64::from(rect.w) * old_monitor.pixel_per_unit).round() as u32,
-                (f64::from(rect.h) * old_monitor.pixel_per_unit).round() as u32, input::cursor_pos())
+            near_cursor(
+                monitor,
+                (f64::from(rect.w) * old_monitor.pixel_per_unit).round() as u32,
+                (f64::from(rect.h) * old_monitor.pixel_per_unit).round() as u32,
+                input::cursor_pos(),
+            )
         };
         open(&owner, picture, view, rect, monitor)
     })
@@ -180,20 +270,43 @@ fn open(app: &AppHandle, picture: Picture, view: View, rect: Rect, monitor: Moni
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     change(app, |pins| {
         ensure!(pins.open.len() < LIMIT, "已有 20 张贴图，请先关闭部分贴图");
-        pins.open.insert(id, Pin { picture, view, rect, monitor, ready: false, closing: false, toolbar: None });
+        pins.open.insert(
+            id,
+            Pin {
+                picture,
+                view,
+                rect,
+                monitor,
+                ready: false,
+                closing: false,
+                toolbar: None,
+            },
+        );
         Ok(())
     })?;
     let result = (|| -> Result<()> {
         let window = WebviewWindowBuilder::new(app, label(id), WebviewUrl::App("pin.html".into()))
-            .title(TITLE).visible(false).transparent(true).decorations(false).shadow(true)
-            .always_on_top(true).skip_taskbar(true).resizable(false).build()?;
+            .title(TITLE)
+            .visible(false)
+            .transparent(true)
+            .decorations(false)
+            .shadow(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .build()?;
         native_window::configure(&window, Level::Floating)?;
         native_window::set_frame(&window, rect)?;
         Ok(())
     })();
     if result.is_err() {
-        change(app, |pins| { pins.open.remove(&id); Ok(()) })?;
-        if let Some(window) = app.get_webview_window(&label(id)) { let _ = window.destroy(); }
+        change(app, |pins| {
+            pins.open.remove(&id);
+            Ok(())
+        })?;
+        if let Some(window) = app.get_webview_window(&label(id)) {
+            let _ = window.destroy();
+        }
     } else {
         let owner = app.clone();
         std::thread::spawn(move || {
@@ -204,9 +317,12 @@ fn open(app: &AppHandle, picture: Picture, view: View, rect: Rect, monitor: Moni
                     return Ok(true);
                 }
                 Ok(false)
-            }).unwrap_or(false);
+            })
+            .unwrap_or(false);
             if abandoned {
-                if let Some(window) = owner.get_webview_window(&label(id)) { let _ = window.destroy(); }
+                if let Some(window) = owner.get_webview_window(&label(id)) {
+                    let _ = window.destroy();
+                }
                 crate::engine::toast(&owner, "贴图窗口加载超时");
             }
         });
@@ -234,21 +350,36 @@ pub fn pin_init(window: WebviewWindow) -> Result<Init, String> {
                 Picture::Image(_) => (Some(image_io::url(&format!("pin/{id}"))), None, None),
                 Picture::Text { text, rtf } => (None, Some(text.clone()), rtf.clone()),
             };
-            Ok(Init { url, text, rtf, view: pin.view.clone(), rect: pin.rect, monitor: pin.monitor })
+            Ok(Init {
+                url,
+                text,
+                rtf,
+                view: pin.view.clone(),
+                rect: pin.rect,
+                monitor: pin.monitor,
+            })
         })
-    })().map_err(|e| e.to_string())
+    })()
+    .map_err(|e| e.to_string())
 }
 
-pub fn protocol_frame(app: &AppHandle, label: &str, path: &str) -> Option<tauri::http::Response<Vec<u8>>> {
+pub fn protocol_frame(
+    app: &AppHandle,
+    label: &str,
+    path: &str,
+) -> Option<tauri::http::Response<Vec<u8>>> {
     let id = label.strip_prefix("pin-")?.parse::<u32>().ok()?;
-    if path != format!("/pin/{id}") { return None; }
+    if path != format!("/pin/{id}") {
+        return None;
+    }
     change(app, |pins| {
         let frame = match &pins.open.get(&id).context("贴图已关闭")?.picture {
             Picture::Image(frame) => frame,
             Picture::Text { .. } => anyhow::bail!("贴图尚未光栅化"),
         };
         Ok(image_io::frame_response(frame))
-    }).ok()
+    })
+    .ok()
 }
 
 #[tauri::command]
@@ -266,11 +397,15 @@ pub async fn pin_ready(window: WebviewWindow) -> Result<(), String> {
         native_window::configure(&window, Level::Floating)?;
         native_window::foreground(&window)?;
         refresh(&owner)
-    }).map_err(|e| e.to_string())
+    })
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub async fn pin_text_image(window: WebviewWindow, request: tauri::ipc::Request<'_>) -> Result<Rect, String> {
+pub async fn pin_text_image(
+    window: WebviewWindow,
+    request: tauri::ipc::Request<'_>,
+) -> Result<Rect, String> {
     let id = id(&window).map_err(|e| e.to_string())?;
     let upload = Upload::parse(request).map_err(|e| e.to_string())?;
     upload.rgba().map_err(|e| e.to_string())?;
@@ -279,27 +414,47 @@ pub async fn pin_text_image(window: WebviewWindow, request: tauri::ipc::Request<
     native_window::on_main(&app, move || {
         let rect = change(&owner, |pins| {
             let pin = pins.open.get_mut(&id).context("贴图已关闭")?;
-            ensure!(matches!(pin.picture, Picture::Text { .. }), "贴图已经初始化");
+            ensure!(
+                matches!(pin.picture, Picture::Text { .. }),
+                "贴图已经初始化"
+            );
             let (w, h) = (upload.meta.w, upload.meta.h);
-            pin.picture = Picture::Image(Frame { rgba: upload.bytes, w, h });
+            pin.picture = Picture::Image(Frame {
+                rgba: upload.bytes,
+                w,
+                h,
+            });
             pin.rect = near_cursor(pin.monitor, w, h, (pin.rect.x, pin.rect.y));
             Ok(pin.rect)
         })?;
         native_window::set_frame(&window, rect)?;
         Ok(rect)
-    }).map_err(|e| e.to_string())
+    })
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub async fn pin_update(window: WebviewWindow, view: View, rect: Option<image_io::WireRect>, toolbar: Option<serde_json::Value>) -> Result<(), String> {
+pub async fn pin_update(
+    window: WebviewWindow,
+    view: View,
+    rect: Option<image_io::WireRect>,
+    toolbar: Option<serde_json::Value>,
+) -> Result<(), String> {
     let id = id(&window).map_err(|e| e.to_string())?;
     let app = window.app_handle().clone();
     let owner = app.clone();
     native_window::on_main(&app, move || {
-        ensure!(view.zoom.is_finite() && (0.125..=4.0).contains(&view.zoom) && view.alpha >= 50, "无效的贴图状态");
+        ensure!(
+            view.zoom.is_finite() && (0.125..=4.0).contains(&view.zoom) && view.alpha >= 50,
+            "无效的贴图状态"
+        );
         let rect = rect.map(Rect::from);
         change(&owner, |pins| {
-            let pin = pins.open.get_mut(&id).filter(|pin| !pin.closing).context("贴图已关闭")?;
+            let pin = pins
+                .open
+                .get_mut(&id)
+                .filter(|pin| !pin.closing)
+                .context("贴图已关闭")?;
             if let Some(rect) = rect {
                 validate_image(rect.w, rect.h)?;
                 pin.rect = rect;
@@ -308,13 +463,19 @@ pub async fn pin_update(window: WebviewWindow, view: View, rect: Option<image_io
             pin.toolbar = toolbar;
             Ok(())
         })?;
-        if let Some(rect) = rect { native_window::set_frame(&window, rect)?; }
+        if let Some(rect) = rect {
+            native_window::set_frame(&window, rect)?;
+        }
         refresh(&owner)
-    }).map_err(|e| e.to_string())
+    })
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub async fn pin_export(window: WebviewWindow, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+pub async fn pin_export(
+    window: WebviewWindow,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), String> {
     id(&window).map_err(|e| e.to_string())?;
     let upload = Upload::parse(request).map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || -> Result<()> {
@@ -323,12 +484,17 @@ pub async fn pin_export(window: WebviewWindow, request: tauri::ipc::Request<'_>)
             "save" => image_io::save(&window, &upload).map(|_| ()),
             _ => anyhow::bail!("未知贴图操作"),
         }
-    }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }
 
-fn add_history(pins: &mut Pins, order: u64, closed: Closed) {
+fn add_history(pins: &mut Pins, order: u64, closed: History) {
     pins.history.insert(order, closed);
-    while pins.history.len() > LIMIT { pins.history.pop_first(); }
+    while pins.history.len() > LIMIT {
+        pins.history.pop_first();
+    }
 }
 
 #[tauri::command]
@@ -337,53 +503,127 @@ pub fn pin_close(window: WebviewWindow) -> Result<(), String> {
     change(window.app_handle(), |pins| {
         pins.open.get_mut(&id).context("贴图已关闭")?.closing = true;
         Ok(())
-    }).map_err(|e| e.to_string())?;
+    })
+    .map_err(|e| e.to_string())?;
     window.destroy().map_err(|e| e.to_string())
 }
 
 pub fn on_destroyed(app: &AppHandle, name: &str) {
     if name == TOOLBAR {
-        let _ = change(app, |pins| { pins.toolbar_ready = false; pins.toolbar_rect = None; Ok(()) });
+        let _ = change(app, |pins| {
+            pins.toolbar_ready = false;
+            pins.toolbar_rect = None;
+            Ok(())
+        });
         update_guard(app);
         return;
     }
-    let Some(id) = name.strip_prefix("pin-").and_then(|id| id.parse::<u32>().ok()) else { return };
+    let Some(id) = name
+        .strip_prefix("pin-")
+        .and_then(|id| id.parse::<u32>().ok())
+    else {
+        return;
+    };
     let entry = change(app, |pins| {
-        if pins.focused == Some(id) { pins.focused = None; }
+        if pins.focused == Some(id) {
+            pins.focused = None;
+        }
+        let Some(Pin {
+            picture: Picture::Image(frame),
+            rect,
+            view,
+            monitor,
+            ready: true,
+            ..
+        }) = pins.open.remove(&id)
+        else {
+            return Ok(None);
+        };
+        if pins.history_dir.is_none() {
+            pins.history_dir = Some(
+                tempfile::Builder::new()
+                    .prefix("nextgestures-pins-")
+                    .tempdir()?,
+            );
+        }
+        let file = tempfile::NamedTempFile::new_in(pins.history_dir.as_ref().unwrap().path())?;
+        let (send, receive) = mpsc::channel();
         pins.close_order += 1;
-        Ok(pins.open.remove(&id).map(|pin| (pins.close_order, pin)))
+        add_history(pins, pins.close_order, History::Pending(receive));
+        Ok(Some((frame, rect, view, monitor, file, send)))
     });
     let _ = refresh(app);
-    let Ok(Some((order, Pin { picture: Picture::Image(frame), rect, view, monitor, ready: true, .. }))) = entry else { return };
-    let owner = app.clone();
-    std::thread::spawn(move || {
-        let save = (|| -> Result<()> {
-            let mut file = tempfile::NamedTempFile::new()?;
-            file.write_all(&frame.rgba)?;
-            let rect = unfolded_rect(rect, &view, &frame, monitor);
-            let closed = Closed { original: file, w: frame.w, h: frame.h, rect, view, monitor };
-            change(&owner, |pins| { add_history(pins, order, closed); Ok(()) })
-        })();
-        if let Err(error) = save { log::warn!("保存贴图历史失败：{error:#}"); }
+    match entry {
+        Ok(Some((frame, rect, view, monitor, mut file, send))) => {
+            std::thread::spawn(move || {
+                let save = (|| -> Result<Closed> {
+                    file.write_all(&frame.rgba)?;
+                    let rect = unfolded_rect(rect, &view, &frame, monitor);
+                    Ok(Closed {
+                        original: file,
+                        w: frame.w,
+                        h: frame.h,
+                        rect,
+                        view,
+                        monitor,
+                    })
+                })();
+                if let Err(error) = &save {
+                    log::warn!("保存贴图历史失败：{error:#}");
+                }
+                let _ = send.send(save);
+            });
+        }
+        Err(error) => log::warn!("保存贴图历史失败：{error:#}"),
+        Ok(None) => {}
+    }
+}
+
+pub fn discard_history(app: &AppHandle) {
+    let _ = change(app, |pins| {
+        pins.history.clear();
+        pins.history_dir.take();
+        Ok(())
     });
 }
 
 fn unfolded_rect(rect: Rect, view: &View, frame: &Frame, monitor: Monitor) -> Rect {
-    if !view.folded { return rect; }
-    let w = (f64::from(frame.w) * view.zoom / monitor.pixel_per_unit).round().max(1.0) as u32;
-    let h = (f64::from(frame.h) * view.zoom / monitor.pixel_per_unit).round().max(1.0) as u32;
-    Rect { x: rect.x + (rect.w as i32 - w as i32) / 2, y: rect.y + (rect.h as i32 - h as i32) / 2, w, h }
+    if !view.folded {
+        return rect;
+    }
+    let w = (f64::from(frame.w) * view.zoom / monitor.pixel_per_unit)
+        .round()
+        .max(1.0) as u32;
+    let h = (f64::from(frame.h) * view.zoom / monitor.pixel_per_unit)
+        .round()
+        .max(1.0) as u32;
+    Rect {
+        x: rect.x + (rect.w as i32 - w as i32) / 2,
+        y: rect.y + (rect.h as i32 - h as i32) / 2,
+        w,
+        h,
+    }
 }
 
 pub fn on_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     let app = window.app_handle();
-    let Some(id) = window.label().strip_prefix("pin-").and_then(|id| id.parse::<u32>().ok()) else { return };
+    let Some(id) = window
+        .label()
+        .strip_prefix("pin-")
+        .and_then(|id| id.parse::<u32>().ok())
+    else {
+        return;
+    };
     match event {
         tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
-            let Some(window) = app.get_webview_window(window.label()) else { return };
+            let Some(window) = app.get_webview_window(window.label()) else {
+                return;
+            };
             if let Ok(rect) = native_window::frame(&window) {
                 let _ = change(app, |pins| {
-                    if let Some(pin) = pins.open.get_mut(&id) { pin.rect = rect; }
+                    if let Some(pin) = pins.open.get_mut(&id) {
+                        pin.rect = rect;
+                    }
                     Ok(())
                 });
                 let _ = window.emit("pin:frame", rect);
@@ -395,9 +635,14 @@ pub fn on_event(window: &tauri::Window, event: &tauri::WindowEvent) {
             let focused = *focused;
             let _ = app.run_on_main_thread(move || {
                 let _ = change(&owner, |pins| {
-                    let toolbar_key = owner.get_webview_window(TOOLBAR).is_some_and(|w| w.is_focused().unwrap_or(false));
-                    if focused { pins.focused = Some(id); }
-                    else if pins.focused == Some(id) && !toolbar_key { pins.focused = None; }
+                    let toolbar_key = owner
+                        .get_webview_window(TOOLBAR)
+                        .is_some_and(|w| w.is_focused().unwrap_or(false));
+                    if focused {
+                        pins.focused = Some(id);
+                    } else if pins.focused == Some(id) && !toolbar_key {
+                        pins.focused = None;
+                    }
                     Ok(())
                 });
                 let selected = change(&owner, |pins| Ok(pins.focused == Some(id))).unwrap_or(false);
@@ -424,14 +669,23 @@ fn toolbar_position(pin: Rect, work: Rect, dpi: f64) -> (Rect, f64) {
     let x = (pin.x + (pin.w as i32 - w as i32) / 2)
         .clamp(work.x, (work.right() - w as i32).max(work.x));
     let bottom = pin.bottom() + gap;
-    let y = if bottom + h as i32 <= work.bottom() { bottom } else { pin.y - gap - h as i32 }
-        .clamp(work.y, (work.bottom() - h as i32).max(work.y));
-    (Rect {x,y,w,h}, scale / dpi)
+    let y = if bottom + h as i32 <= work.bottom() {
+        bottom
+    } else {
+        pin.y - gap - h as i32
+    }
+    .clamp(work.y, (work.bottom() - h as i32).max(work.y));
+    (Rect { x, y, w, h }, scale / dpi)
 }
 
 fn update_guard(app: &AppHandle) {
     let _ = change(app, |pins| {
-        let mut rects = pins.open.values().filter(|pin| pin.ready).map(|pin| pin.rect).collect::<Vec<_>>();
+        let mut rects = pins
+            .open
+            .values()
+            .filter(|pin| pin.ready)
+            .map(|pin| pin.rect)
+            .collect::<Vec<_>>();
         rects.extend(pins.toolbar_rect);
         input_guard::set_native_input_rects(rects);
         Ok(())
@@ -439,22 +693,37 @@ fn update_guard(app: &AppHandle) {
 }
 
 fn refresh(app: &AppHandle) -> Result<()> {
-    let state = change(app, |pins| Ok((|| {
-        let id = pins.focused?;
-        let pin = pins.open.get(&id)?;
-        let toolbar = pin.toolbar.clone()?;
-        (pin.ready && !pin.view.folded && !pin.closing).then_some((id, pin.rect, toolbar))
-    })()))?;
+    let state = change(app, |pins| {
+        Ok((|| {
+            let id = pins.focused?;
+            let pin = pins.open.get(&id)?;
+            let toolbar = pin.toolbar.clone()?;
+            (pin.ready && !pin.view.folded && !pin.closing).then_some((id, pin.rect, toolbar))
+        })())
+    })?;
     let toolbar = app.get_webview_window(TOOLBAR);
     if let Some((id, pin, state)) = state {
-        let monitor = native_window::near_monitor(&capture::monitors()?, (pin.x + pin.w as i32 / 2, pin.y + pin.h as i32 / 2))
-            .context("没有可用的显示器")?;
+        let monitor = native_window::near_monitor(
+            &capture::monitors()?,
+            (pin.x + pin.w as i32 / 2, pin.y + pin.h as i32 / 2),
+        )
+        .context("没有可用的显示器")?;
         let (rect, scale) = toolbar_position(pin, monitor.work, monitor.css_scale);
-        let window = if let Some(window) = toolbar { window } else {
+        let window = if let Some(window) = toolbar {
+            window
+        } else {
             WebviewWindowBuilder::new(app, TOOLBAR, WebviewUrl::App("toolbar.html".into()))
-                .title("贴图工具栏").visible(false).focused(false).focusable(false)
-                .transparent(true).decorations(false).shadow(false).always_on_top(true).skip_taskbar(true)
-                .resizable(false).build()?
+                .title("贴图工具栏")
+                .visible(false)
+                .focused(false)
+                .focusable(false)
+                .transparent(true)
+                .decorations(false)
+                .shadow(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .build()?
         };
         native_window::configure(&window, Level::NonActivating)?;
         native_window::set_frame(&window, rect)?;
@@ -462,11 +731,19 @@ fn refresh(app: &AppHandle) -> Result<()> {
             window.emit("toolbar:state", ToolbarPayload { id, state, scale })?;
             window.show()?;
             native_window::configure(&window, Level::NonActivating)?;
-            change(app, |pins| { pins.toolbar_rect = Some(rect); Ok(()) })?;
+            change(app, |pins| {
+                pins.toolbar_rect = Some(rect);
+                Ok(())
+            })?;
         }
     } else {
-        if let Some(window) = toolbar { window.hide()?; }
-        change(app, |pins| { pins.toolbar_rect = None; Ok(()) })?;
+        if let Some(window) = toolbar {
+            window.hide()?;
+        }
+        change(app, |pins| {
+            pins.toolbar_rect = None;
+            Ok(())
+        })?;
     }
     update_guard(app);
     Ok(())
@@ -474,21 +751,73 @@ fn refresh(app: &AppHandle) -> Result<()> {
 
 #[tauri::command]
 pub async fn toolbar_ready(window: WebviewWindow) -> Result<(), String> {
-    if window.label() != TOOLBAR { return Err("无效的贴图工具栏".into()); }
+    if window.label() != TOOLBAR {
+        return Err("无效的贴图工具栏".into());
+    }
     let app = window.app_handle().clone();
     let owner = app.clone();
     native_window::on_main(&app, move || {
-        change(&owner, |pins| { pins.toolbar_ready = true; Ok(()) })?;
+        change(&owner, |pins| {
+            pins.toolbar_ready = true;
+            Ok(())
+        })?;
         refresh(&owner)
-    }).map_err(|e| e.to_string())
+    })
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn toolbar_command(window: WebviewWindow, pin_id: u32, command: String) -> Result<(), String> {
-    if window.label() != TOOLBAR { return Err("无效的贴图工具栏".into()); }
+    if window.label() != TOOLBAR {
+        return Err("无效的贴图工具栏".into());
+    }
     let owner = window.app_handle();
-    let selected = change(owner, |pins| Ok(pins.focused == Some(pin_id) && pins.toolbar_rect.is_some()))
-        .map_err(|e| e.to_string())?;
-    if selected { owner.emit_to(label(pin_id), "toolbar:command", command).map_err(|e| e.to_string())?; }
+    let selected = change(owner, |pins| {
+        Ok(pins.focused == Some(pin_id) && pins.toolbar_rect.is_some())
+    })
+    .map_err(|e| e.to_string())?;
+    if selected {
+        owner
+            .emit_to(label(pin_id), "toolbar:command", command)
+            .map_err(|e| e.to_string())?;
+    }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toolbar_flips_above_taskbar_and_stays_on_negative_coordinate_monitor() {
+        let work = Rect {
+            x: -1920,
+            y: -200,
+            w: 1920,
+            h: 1000,
+        };
+        let pin = Rect {
+            x: -1920,
+            y: 650,
+            w: 200,
+            h: 120,
+        };
+        let (placed, scale) = toolbar_position(pin, work, 1.25);
+        assert_eq!(placed.x, work.x);
+        assert_eq!(placed.bottom(), 640);
+        assert_eq!(placed.intersection(work), Some(placed));
+        assert_eq!(scale, 1.0);
+    }
+
+    #[test]
+    fn history_evicts_oldest_even_if_disk_writes_finish_out_of_order() {
+        let mut pins = Pins::default();
+        for order in (0..24).rev() {
+            let (_, waiting) = mpsc::channel();
+            add_history(&mut pins, order, History::Pending(waiting));
+        }
+        assert_eq!(pins.history.len(), LIMIT);
+        assert_eq!(pins.history.pop_last().map(|(order, _)| order), Some(23));
+        assert_eq!(pins.history.pop_first().map(|(order, _)| order), Some(4));
+    }
 }

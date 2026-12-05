@@ -63,21 +63,12 @@ fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// BGRA（上到下）→ RGBA
-fn bgra_to_rgba(pixels: &[u8]) -> Vec<u8> {
-    let mut out = pixels.to_vec();
-    for px in out.as_chunks_mut::<4>().0 {
-        px.swap(0, 2);
-    }
-    out
-}
-
-pub fn set_image_bgra(width: i32, height: i32, pixels: &[u8]) -> Result<()> {
+pub fn set_image_rgba(width: i32, height: i32, pixels: &[u8]) -> Result<()> {
     ensure!(
         width > 0 && height > 0 && width as u64 * height as u64 * 4 == pixels.len() as u64,
         "图片像素长度错误"
     );
-    let png = encode_png(width as u32, height as u32, &bgra_to_rgba(pixels))?;
+    let png = encode_png(width as u32, height as u32, pixels)?;
     let pb = pb();
     pb.clearContents();
     let mut ok = unsafe { pb.setData_forType(Some(&nsdata(&png)), NSPasteboardTypePNG) };
@@ -91,10 +82,10 @@ pub fn set_image_bgra(width: i32, height: i32, pixels: &[u8]) -> Result<()> {
 
 // ---------- 贴图内容 ----------
 
-/// 直通 alpha 的像素合成到白底，输出不透明 BGRA。
-fn over_white(blue: u8, green: u8, red: u8, alpha: u8) -> [u8; 4] {
+/// 直通 alpha 的像素合成到白底，输出不透明 RGBA。
+fn over_white(red: u8, green: u8, blue: u8, alpha: u8) -> [u8; 4] {
     let mix = |c: u8| ((u32::from(c) * u32::from(alpha) + 255 * (255 - u32::from(alpha)) + 127) / 255) as u8;
-    [mix(blue), mix(green), mix(red), 255]
+    [mix(red), mix(green), mix(blue), 255]
 }
 
 fn decode_png(bytes: &[u8]) -> Result<(i32, i32, Vec<u8>)> {
@@ -121,7 +112,7 @@ fn decode_png(bytes: &[u8]) -> Result<(i32, i32, Vec<u8>)> {
                 3 => (px[0], px[1], px[2], 255),
                 _ => (px[0], px[1], px[2], px[3]),
             };
-            pixels.extend_from_slice(&over_white(b, g, r, a));
+            pixels.extend_from_slice(&over_white(r, g, b, a));
         }
     }
     ensure!(pixels.len() == width * height * 4, "PNG 数据不完整");
@@ -335,9 +326,8 @@ mod tests {
 
     #[test]
     fn bgra_swap_and_png_flatten() {
-        assert_eq!(bgra_to_rgba(&[1, 2, 3, 4]), vec![3, 2, 1, 4]);
         let png = encode_png(2, 1, &[255, 0, 0, 255, 0, 0, 0, 0]).unwrap();
-        assert_eq!(decode_png(&png).unwrap(), (2, 1, vec![0, 0, 255, 255, 255, 255, 255, 255]));
+        assert_eq!(decode_png(&png).unwrap(), (2, 1, vec![255, 0, 0, 255, 255, 255, 255, 255]));
     }
 
     /// 读写真实剪贴板；测试内保存并还原用户原内容
@@ -352,7 +342,7 @@ mod tests {
             Some(PinContent::Text { text, .. }) => assert_eq!(text, "ng-clipboard-test ✓"),
             _ => panic!("应为文字"),
         }
-        set_image_bgra(2, 1, &[255, 0, 0, 255, 0, 255, 0, 255]).unwrap();
+        set_image_rgba(2, 1, &[255, 0, 0, 255, 0, 255, 0, 255]).unwrap();
         match pin_content().unwrap() {
             Some(PinContent::Image { width, height, pixels }) => {
                 assert_eq!((width, height), (2, 1));
