@@ -2,6 +2,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+bundle="target/debug/bundle/macos/NextGestures.app"
+case "${1:-}" in
+  --reset-permissions)
+    # 清掉旧签名留下的授权条目（开关显示已开启但实际无效）
+    tccutil reset All com.nextgestures.app
+    exit 0
+    ;;
+  --reveal)
+    open -R "$bundle"
+    exit 0
+    ;;
+esac
+
 if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
@@ -15,7 +28,6 @@ if [[ -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
 fi
 
 npm run tauri build -- --debug --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
-bundle="target/debug/bundle/macos/NextGestures.app"
 executable="$PWD/$bundle/Contents/MacOS/next-gestures"
 if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
   codesign --verify --strict "$bundle"
@@ -35,5 +47,5 @@ case "${1:-run}" in
     ;;
   --logs) exec "$executable" ;;
   --debug) exec lldb "$executable" ;;
-  *) printf '%s\n' "Usage: $0 [run|--verify|--logs|--debug]" >&2; exit 2 ;;
+  *) printf '%s\n' "Usage: $0 [run|--verify|--logs|--debug|--reset-permissions|--reveal]" >&2; exit 2 ;;
 esac

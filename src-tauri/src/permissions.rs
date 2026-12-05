@@ -41,7 +41,9 @@ pub fn open_privacy_settings(kind: String) -> Result<(), String> {
             p::PrivacyKind::ScreenCapture => {
                 p::request_screen_capture();
             }
-            p::PrivacyKind::InputMonitoring => {}
+            p::PrivacyKind::InputMonitoring => {
+                p::request_input_monitoring();
+            }
         }
         p::open_privacy_settings(kind).map_err(|e| e.to_string())
     }

@@ -15,7 +15,7 @@ cargo test --locked --workspace
 
 调试版位于 `target/debug/bundle/macos/NextGestures.app`。Codex 工作区的 Run 动作也使用同一脚本。
 
-脚本会使用 `APPLE_SIGNING_IDENTITY` 指定的签名身份，或者自动选用钥匙串里唯一有效的 Apple Development 身份。使用同一证书重建可保留稳定的代码签名要求。若之前授权的是临时签名版，请在系统设置中移除旧条目并添加上面的调试包。
+脚本会使用 `APPLE_SIGNING_IDENTITY` 指定的签名身份，或者自动选用钥匙串里唯一有效的 Apple Development 身份。使用同一证书重建可保留稳定的代码签名要求。若之前授权的是临时签名版，先运行 `script/build_and_run.sh --reset-permissions` 清掉旧条目，再在应用里逐项点授权（会弹出系统提示并自动加入列表）。需要手动添加时，`--reveal` 会在访达中显示调试包，可直接拖进系统设置的列表。
 
 从 macOS 交叉检查 Windows 应用时，需安装 Rust 的 `x86_64-pc-windows-msvc` 目标、`cargo-xwin` 和 PATH 可见的 LLVM 工具（`clang`、`lld-link`、`llvm-rc`、`llvm-lib`）。
 

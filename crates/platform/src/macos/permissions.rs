@@ -62,6 +62,14 @@ pub fn input_monitoring_allowed() -> bool {
     unsafe { CGPreflightListenEventAccess() }
 }
 
+/// 触发系统的输入监控授权提示（同时把本 App 加入输入监控列表），返回当前是否已授权
+pub fn request_input_monitoring() -> bool {
+    unsafe extern "C" {
+        fn CGRequestListenEventAccess() -> bool;
+    }
+    unsafe { CGRequestListenEventAccess() }
+}
+
 pub fn open_privacy_settings(kind: PrivacyKind) -> Result<()> {
     let status = std::process::Command::new("open").arg(kind.url()).status()?;
     if status.success() { Ok(()) } else { Err(anyhow!("无法打开系统设置")) }
