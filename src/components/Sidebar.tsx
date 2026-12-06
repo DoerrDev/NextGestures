@@ -269,6 +269,7 @@ export function Sidebar(props: Props) {
               </option>
             ))}
           </select>
+          <ChevronDown className="chev" size={14} strokeWidth={1.8} aria-hidden="true" />
         </label>
         <button type="button" role="switch" aria-checked={props.dark} className="nv" title={tip(t('darkMode'))}
           onClick={props.onToggleDark}>

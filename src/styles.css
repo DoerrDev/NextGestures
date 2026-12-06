@@ -2643,6 +2643,7 @@ body.resizing {
   flex: 1;
   overflow: auto;
   padding: 2px 18px 22px;
+  container: gesture-editor / inline-size;
 }
 
 .p-banner {
@@ -2746,7 +2747,8 @@ body.resizing {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
-.hero > svg {
+.hero > svg,
+.hero-preview > svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2823,12 +2825,48 @@ body.resizing {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--k) 25%, transparent);
 }
 
-.hero-ops {
+.hero-preview {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  inset: 0;
+}
+
+.hero-toolbar {
+  position: absolute;
+  inset: 8px 8px auto;
+  z-index: 1;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
+}
+
+.hero-toolbar .hint {
+  position: static;
+}
+
+.hero-ops {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+
+@container gesture-editor (max-width: 380px) {
+  .hero.mode-draw {
+    aspect-ratio: auto;
+  }
+
+  .hero-toolbar {
+    position: relative;
+    inset: auto;
+    padding: 8px 8px 0;
+  }
+
+  .hero-preview {
+    position: relative;
+    aspect-ratio: 560 / 300;
+  }
 }
 
 .hero-foot {
@@ -3176,6 +3214,29 @@ body.resizing {
   font-size: 12px;
 }
 
+.p-field .seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.p-field .seg button {
+  justify-content: center;
+  min-height: 26px;
+  height: auto;
+  padding: 4px 6px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+
+@container gesture-editor (max-width: 430px) {
+  .p-field .seg:lang(en):has(> button:nth-child(4):last-child) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .p-field .val {
   font-weight: 600;
 }
@@ -3207,8 +3268,9 @@ body.resizing {
 
 .hotbox {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   margin-top: 12px;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -3219,8 +3281,7 @@ body.resizing {
 .hotbox .hl {
   display: flex;
   flex-direction: column;
-  flex: none;
-  min-width: 70px;
+  min-width: min(70px, 100%);
 }
 
 .hotbox .hl b {
@@ -3228,18 +3289,30 @@ body.resizing {
 }
 
 .hotbox .hotkey {
-  flex: 1;
+  flex: 1 1 min(100%, 270px);
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .hotbox .hotkey-box {
-  flex-wrap: nowrap;
-  overflow: hidden;
+  flex: 1 1 120px;
 }
 
 .hotbox .hotkey > button {
   flex: none;
-  white-space: nowrap;
+}
+
+.hotbox .hotkey > .btn-outline {
+  margin-left: auto;
+}
+
+@container gesture-editor (max-width: 420px) {
+  .hotbox .hl {
+    flex: 1 0 100%;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+  }
 }
 
 .agrp + .agrp {
@@ -4443,6 +4516,8 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
 .nv-lang select {
   flex: 1;
   min-width: 0;
+  appearance: none;
+  padding: 0 20px 0 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -4451,6 +4526,8 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
   outline: none;
 }
 
-.compact .nv-lang select {
-  display: none;
+.nv-lang .chev {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
 }

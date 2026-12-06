@@ -575,43 +575,45 @@ export function GesturePane(props: Props) {
     }
     return (
       <>
-        {body}
-        <div className="hint">
-          {recording ? (
-            <>
-              <span className="rec-dot" />
-              {t('gpRecordingRelease')}
-            </>
-          ) : hasPath ? (
-            <>
-              <span className="live-dot" />
-              {t('gpReplayPath')}
-            </>
-          ) : wheelOnly ? (
-            t('gpWheelGesture')
-          ) : (
-            t('gpNoPath')
-          )}
-        </div>
-        <div className="hero-ops">
-          {hasPath && !recording && (
-            <button type="button" className="mini" onClick={() => setReplay((n) => n + 1)}>
-              <RotateCcw size={12} strokeWidth={2} />
-              {t('gpReplay')}
+        <div className="hero-toolbar">
+          <div className="hint">
+            {recording ? (
+              <>
+                <span className="rec-dot" />
+                {t('gpRecordingRelease')}
+              </>
+            ) : hasPath ? (
+              <>
+                <span className="live-dot" />
+                {t('gpReplayPath')}
+              </>
+            ) : wheelOnly ? (
+              t('gpWheelGesture')
+            ) : (
+              t('gpNoPath')
+            )}
+          </div>
+          <div className="hero-ops">
+            {hasPath && !recording && (
+              <button type="button" className="mini" onClick={() => setReplay((n) => n + 1)}>
+                <RotateCcw size={12} strokeWidth={2} />
+                {t('gpReplay')}
+              </button>
+            )}
+            <button type="button" className={recording ? 'mini rec' : 'mini'} disabled={!recording && busy}
+              onClick={recording ? cancelRecord : () => void startRecord()}>
+              {recording ? <Square size={11} strokeWidth={2.4} /> : <PenLine size={12} strokeWidth={2} />}
+              {recording ? t('cancel') : recorded ? t('reRecord') : t('record')}
             </button>
-          )}
-          <button type="button" className={recording ? 'mini rec' : 'mini'} disabled={!recording && busy}
-            onClick={recording ? cancelRecord : () => void startRecord()}>
-            {recording ? <Square size={11} strokeWidth={2.4} /> : <PenLine size={12} strokeWidth={2} />}
-            {recording ? t('cancel') : recorded ? t('reRecord') : t('record')}
-          </button>
-          {recorded && !recording && (
-            <button type="button" className="mini" disabled={busy} onClick={clearPath}>
-              <Eraser size={12} strokeWidth={2} />
-              {t('clearKeys')}
-            </button>
-          )}
+            {recorded && !recording && (
+              <button type="button" className="mini" disabled={busy} onClick={clearPath}>
+                <Eraser size={12} strokeWidth={2} />
+                {t('clearKeys')}
+              </button>
+            )}
+          </div>
         </div>
+        <div className="hero-preview">{body}</div>
       </>
     )
   }
