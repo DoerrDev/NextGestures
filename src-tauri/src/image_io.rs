@@ -1,3 +1,4 @@
+use crate::i18n;
 use anyhow::{Context, Result, ensure};
 use gesture_platform::capture::{Frame, Rect, validate_image};
 use serde::Deserialize;
@@ -43,12 +44,12 @@ pub struct Upload {
 impl Upload {
     pub fn parse(request: ipc::Request<'_>) -> Result<Self> {
         let ipc::InvokeBody::Raw(bytes) = request.body() else {
-            anyhow::bail!("需要二进制图片数据")
+            anyhow::bail!(i18n::t("b.img.needBinary"))
         };
-        let prefix = bytes.get(..4).context("缺少图片元数据")?.try_into()?;
+        let prefix = bytes.get(..4).context(i18n::t("b.img.noMeta"))?.try_into()?;
         let length = u32::from_le_bytes(prefix) as usize;
-        ensure!(length <= MAX_METADATA, "图片元数据过大");
-        let meta = serde_json::from_slice(bytes.get(4..4 + length).context("图片元数据不完整")?)?;
+        ensure!(length <= MAX_METADATA, i18n::t("b.img.metaTooBig"));
+        let meta = serde_json::from_slice(bytes.get(4..4 + length).context(i18n::t("b.img.metaIncomplete"))?)?;
         Ok(Self {
             meta,
             bytes: bytes[4 + length..].to_vec(),
@@ -58,7 +59,7 @@ impl Upload {
     pub fn rgba(&self) -> Result<&[u8]> {
         ensure!(
             self.bytes.len() == validate_image(self.meta.w, self.meta.h)?,
-            "图片像素长度错误"
+            i18n::t("b.pin.badPixels")
         );
         Ok(&self.bytes)
     }
@@ -110,7 +111,7 @@ pub fn save(window: &WebviewWindow, upload: &Upload) -> Result<bool> {
     use std::io::Write;
     ensure!(
         upload.bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
-        "图片编码失败"
+        i18n::t("b.img.encodeFailed")
     );
     let name = chrono::Local::now()
         .format("NextGestures_%Y-%m-%d_%H-%M-%S.png")
@@ -119,14 +120,14 @@ pub fn save(window: &WebviewWindow, upload: &Upload) -> Result<bool> {
         .dialog()
         .file()
         .set_parent(window)
-        .add_filter("PNG 图片", &["png"])
+        .add_filter(i18n::t("b.img.pngFilter"), &["png"])
         .set_file_name(name)
         .blocking_save_file()
     else {
         return Ok(false);
     };
     let path = path.into_path()?;
-    let dir = path.parent().context("无效的保存路径")?;
+    let dir = path.parent().context(i18n::t("b.img.badPath"))?;
     let mut output = tempfile::NamedTempFile::new_in(dir)?;
     output.write_all(&upload.bytes)?;
     output.as_file().sync_all()?;

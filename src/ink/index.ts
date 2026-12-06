@@ -2,6 +2,7 @@ import { previewSolid } from './preview'
 import { drawShape, ellipse, rectangle } from './raster'
 import type { Pixels, Rect } from './raster'
 import { TextLayout } from './text'
+import { t } from '../i18n'
 import { clamp, SWATCHES } from './types'
 import type { InkMode, InkState, NormalizedPointer, Point, Shape, TextShape, Tool, ToolButton, ToolbarCommandId } from './types'
 
@@ -155,12 +156,26 @@ export class InkEditor {
     return structuredClone(this.shapes)
   }
 
-  export() {
+  export(size = { w: this.base.width, h: this.base.height }) {
     this.settle()
+    const { w, h } = size
+    let rgba: ImageData['data']
+    if (this.surface && (w !== this.base.width || h !== this.base.height)) {
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('无法缩放图片')
+      context.imageSmoothingQuality = 'high'
+      context.drawImage(this.surface.canvas, 0, 0, w, h)
+      rgba = context.getImageData(0, 0, w, h).data
+    } else {
+      rgba = new Uint8ClampedArray(this.committed?.data ?? [])
+    }
     return {
-      rgba: new Uint8ClampedArray(this.committed?.data ?? []),
-      w: this.base.width,
-      h: this.base.height,
+      rgba,
+      w,
+      h,
       shapes: structuredClone(this.shapes),
     }
   }
@@ -514,7 +529,7 @@ export class InkEditor {
 
   private startInput(shape: TextShape) {
     const input = document.createElement('textarea')
-    input.setAttribute('aria-label', '标注文字')
+    input.setAttribute('aria-label', t('inkTextAria'))
     input.setAttribute('wrap', 'off')
     input.setAttribute('autocomplete', 'off')
     input.spellcheck = false

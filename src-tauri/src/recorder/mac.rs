@@ -1,4 +1,5 @@
 use super::common::{CaptureSpec, Command, FrameClock, GIF_PERIOD, GifExport, gif_dimensions};
+use crate::i18n;
 use anyhow::{Context, Result, anyhow, ensure};
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::os::unix::ffi::OsStrExt;
@@ -69,7 +70,7 @@ fn native_error(error: &ErrorBuffer) -> anyhow::Error {
     // All native routines write a nul-terminated UTF-8 message into this zeroed buffer.
     let message = unsafe { CStr::from_ptr(error.as_ptr()) }.to_string_lossy();
     if message.is_empty() {
-        anyhow!("macOS 媒体框架操作失败")
+        anyhow!(i18n::t("b.rec.macMedia"))
     } else {
         anyhow!("{}", message)
     }
@@ -202,10 +203,10 @@ pub(super) fn record(spec: CaptureSpec, command: Receiver<Command>, path: &Path)
         Err(error) => {
             log::debug!("录屏硬件编码初始化回退：{error:#}");
             if path.exists() {
-                std::fs::remove_file(path).context("清理上一次录屏编码初始化失败")?;
+                std::fs::remove_file(path).context(i18n::t("b.rec.cleanupFailed"))?;
             }
             Writer::start(path, w, h, fps, bitrate, false).with_context(|| {
-                format!("编码器启动失败（{w}×{h}，{fps} FPS），请降低清晰度或帧率")
+                crate::i18n::t_with("b.rec.encoderFailed", &[("w", &w.to_string()), ("h", &h.to_string()), ("fps", &fps.to_string())])
             })?
         }
     };

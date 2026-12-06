@@ -21,7 +21,7 @@ import {
   type WheelDir,
 } from './api'
 import { findConflicts } from './conflicts'
-import { actionCat, arrows, CAT_COLOR, CAT_GROUP, CAT_LABEL, evenTimes, normalizeStroke, REGION_ARROW, seqOf, templateFromSeq, triggerKind, TRIGGER_SHORT } from './gestureMeta'
+import { actionCat, arrows, CAT_COLOR, catGroups, CAT_LABEL, evenTimes, normalizeStroke, REGION_ARROW, seqOf, templateFromSeq, triggerKind, TRIGGER_SHORT } from './gestureMeta'
 import { setLang, t } from './i18n'
 import { keyLabel } from './keyLabels'
 import { describeAction } from './components/ActionEditor'
@@ -43,11 +43,11 @@ interface Toast {
   undo?: () => void
 }
 
-const FILTERS: [Exclude<Filter, 'conf'>, string][] = [
-  ['all', '全部'],
-  ['draw', '鼠标轨迹'],
-  ['edge', '屏幕边角'],
-  ['hot', '仅快捷键'],
+const filters = (): [Exclude<Filter, 'conf'>, string][] => [
+  ['all', t('filterAll')],
+  ['draw', t('mainFilterDraw')],
+  ['edge', t('screenEdge')],
+  ['hot', t('hotkeyOnly')],
 ]
 const KIND_FILTER = { path: 'draw', edge: 'edge', hotkey: 'hot', none: 'draw' } as const
 const NARROW = 1180
@@ -58,12 +58,12 @@ const isTyping = (el: EventTarget | null) =>
 /** 冲突横幅里描述「两者都用了什么」 */
 function triggerText(g: Gesture): string {
   if (g.region) {
-    const how = g.dwell_ms > 0 ? t('dwell') : g.trigger ? t(`edgeClick${g.trigger}`) : `滚轮 ${g.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}`
+    const how = g.dwell_ms > 0 ? t('dwell') : g.trigger ? t(`edgeClick${g.trigger}`) : t('mainWheelDirs', { dirs: g.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('') })
     return `${REGION_ARROW[g.region]} ${t(`region${g.region}`)} ${how}`
   }
   const parts = [g.trigger ? TRIGGER_SHORT[g.trigger] : '', arrows(seqOf(g.points))]
-  if (g.wheel.length) parts.push(`滚轮 ${g.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}`)
-  if (g.left_click) parts.push('+ 左键')
+  if (g.wheel.length) parts.push(t('mainWheelDirs', { dirs: g.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('') }))
+  if (g.left_click) parts.push(t('mainWithLeftClick'))
   return parts.filter(Boolean).join(' ')
 }
 
@@ -258,7 +258,7 @@ export function App() {
   /** 与列表显示顺序一致，供 ↑↓ 和面板里的 ‹ › 使用 */
   const ordered = useMemo(() => {
     const vis = (active?.gestures ?? []).filter(matches)
-    return CAT_GROUP.flatMap(([cat]) => vis.filter((g) => actionCat(g.action) === cat))
+    return catGroups().flatMap(([cat]) => vis.filter((g) => actionCat(g.action) === cat))
   }, [active, matches])
 
   /** 有未保存的更改时先确认再执行 */
@@ -360,7 +360,7 @@ export function App() {
         dirtyRef.current = false
         setEditing(null)
       }
-      showToast(`已删除「${g.name}」`, () => {
+      showToast(t('mainToastDeleted', { name: g.name }), () => {
         setToast(null)
         void guard(() => api.upsertGesture(profileId, g))
       })
@@ -397,7 +397,7 @@ export function App() {
     trackMutation(async () => {
       await api.removeAiAction(id)
       await reload()
-      flash('AI 动作已删除')
+      flash(t('mainAiActionDeleted'))
     })
 
   /** 新建面板：一律经过未保存确认 */
@@ -428,7 +428,7 @@ export function App() {
   const createZone = (region: Region, wheel: WheelDir) => openNew({ ...emptyGesture(), trigger: null, region, wheel: [wheel] })
   const createFromStroke = (trigger: TriggerButton, raw: Point[]) => {
     const points = normalizeStroke(raw)
-    if (!points) return flash('这条轨迹太短，无法使用')
+    if (!points) return flash(t('mainStrokeTooShort'))
     openNew({ ...emptyGesture(trigger), points, times: evenTimes(points.length) })
   }
 
@@ -437,8 +437,8 @@ export function App() {
   const listed = own.filter(matches)
 
   const viewSwitch = (
-    <div className="seg vsw" title="切换视图">
-      {([['list', '列表', List], ['map', '地图', MapIcon]] as const).map(([v, l, Icon]) => (
+    <div className="seg vsw" title={t('mainSwitchView')}>
+      {([['list', t('mainViewList'), List], ['map', t('mainViewMap'), MapIcon]] as const).map(([v, l, Icon]) => (
         <button key={v} type="button" className={view === v ? 'on' : ''}
           onClick={() => {
             setView(v)
@@ -479,6 +479,8 @@ export function App() {
         enabled={enabled}
         onToggleEnabled={() => void toggleMaster(!enabled).catch((e) => flash(String(e)))}
         dark={dark}
+        language={config.settings.language}
+        onLanguage={(language) => saveSettings({ ...config.settings, language })}
         onToggleDark={() => {
           localStorage.setItem('theme', dark ? 'light' : 'dark')
           setDark(!dark)
@@ -516,14 +518,14 @@ export function App() {
           <main className={activePassthrough ? 'main dim' : 'main'}>
             <div className="toolbar">
               <div className="crumb">
-                <span>{active.exe ? `${active.name} 专属手势` : '全局手势'}</span>
+                <span>{active.exe ? t('mainProfileGestures', { name: active.name }) : t('mainGlobalGestures')}</span>
                 <small>
-                  {own.length} 个 · {own.filter((g) => g.enabled).length} 个已启用
+                  {t('mainCounts', { total: own.length, enabled: own.filter((g) => g.enabled).length })}
                 </small>
               </div>
               <label className="search">
                 <Search size={15} strokeWidth={2} />
-                <input ref={searchRef} type="text" value={query} placeholder="搜索名称、按键、网址…" autoComplete="off"
+                <input ref={searchRef} type="text" value={query} placeholder={t('mainSearchPlaceholder')} autoComplete="off"
                   spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
                 <kbd>/</kbd>
               </label>
@@ -564,7 +566,7 @@ export function App() {
 
             {view === 'list' && (
               <div className="filters">
-                {FILTERS.map(([f, l]) => (
+                {filters().map(([f, l]) => (
                   <button key={f} type="button" className={filter === f ? 'fchip on' : 'fchip'} onClick={() => setFilter(f)}>
                     {l}
                     <span className="n">{kindCount(f)}</span>
@@ -573,7 +575,7 @@ export function App() {
                 {conflicts.ids.size > 0 && (
                   <button type="button" className={filter === 'conf' ? 'fchip bad on' : 'fchip bad'} onClick={() => setFilter('conf')}>
                     <TriangleAlert size={12} strokeWidth={2} />
-                    冲突
+                    {t('mainFilterConflict')}
                     <span className="n">{conflicts.ids.size}</span>
                   </button>
                 )}
@@ -593,9 +595,9 @@ export function App() {
             {!enabled && (
               <div className="pausebar" role="status">
                 <Pause size={15} strokeWidth={2} />
-                <b>手势识别已暂停</b>所有鼠标手势和快捷键暂时不会响应，仍然可以在这里编辑。
+                <b>{t('mainPausedTitle')}</b>{t('mainPausedBody')}
                 <button type="button" className="btn-outline" onClick={() => void toggleMaster(true).catch((e) => flash(String(e)))}>
-                  恢复
+                  {t('mainResume')}
                 </button>
               </div>
             )}
@@ -617,7 +619,7 @@ export function App() {
                 conflictIds={conflicts.ids}
                 hotkeyFailures={hotkeyFailures}
                 aiActions={aiActions}
-                emptyText={own.length ? '没有符合条件的手势' : t('noGesture')}
+                emptyText={own.length ? t('mainNoMatch') : t('noGesture')}
                 onSelect={select}
                 onToggle={toggleGesture}
                 onDuplicate={(g) => openNew(cloneGesture(g, t('copySuffix')))}
@@ -650,7 +652,7 @@ export function App() {
               isNew={editing.isNew}
               aiActions={aiActions}
               siblings={own}
-              profileName={active.exe ? `${active.name} 配置` : '全局配置'}
+              profileName={active.exe ? t('mainProfileConfig', { name: active.name }) : t('mainGlobalConfig')}
               conflicts={paneConflicts}
               hotkeyFailures={hotkeyFailures}
               onSave={saveGesture}
@@ -669,7 +671,7 @@ export function App() {
                 <Spline size={42} strokeWidth={1.2} />
                 {t('paneEmpty')}
                 <br />
-                或在地图上点一个<b>空位</b>直接新建
+                {t('mainMapHintPre')}<b>{t('mainMapHintBold')}</b>{t('mainMapHintPost')}
                 <div style={{ marginTop: 14 }}>
                   <button type="button" className="btn-outline btn-sm" onClick={() => openNew(emptyGesture())}>
                     <Plus size={14} strokeWidth={2} />
@@ -753,14 +755,14 @@ export function App() {
         <div className="mask" onMouseDown={(e) => e.target === e.currentTarget && setPendingNav(null)}>
           <div className="dialog narrow" role="alertdialog" aria-modal="true">
             <div className="dialog-head">
-              <h2>放弃未保存的更改？</h2>
+              <h2>{t('mainDiscardTitle')}</h2>
             </div>
             <div className="dialog-body">
-              <p>当前手势有尚未保存的修改，离开后这些修改会丢失。</p>
+              <p>{t('mainDiscardBody')}</p>
             </div>
             <div className="dialog-foot">
               <button type="button" className="btn-outline subtle" autoFocus onClick={() => setPendingNav(null)}>
-                继续编辑
+                {t('mainKeepEditing')}
               </button>
               <button
                 type="button"
@@ -772,7 +774,7 @@ export function App() {
                   fn()
                 }}
               >
-                放弃更改
+                {t('mainDiscard')}
               </button>
             </div>
           </div>
@@ -783,7 +785,7 @@ export function App() {
           <span>{toast.msg}</span>
           {toast.undo && (
             <button type="button" onClick={toast.undo}>
-              撤销
+              {t('mainUndo')}
             </button>
           )}
         </div>

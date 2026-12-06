@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use crate::i18n;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::SystemTime;
@@ -164,7 +165,7 @@ fn shortcut_bindings(config: &Config, strict: bool) -> Result<Vec<hotkey::Bindin
     let toggle = &config.settings.toggle_hotkey;
     if !toggle.is_empty() {
         let label = toggle.join(" + ");
-        match hotkey::Chord::parse(toggle).with_context(|| format!("总开关快捷键 [{label}]")) {
+        match hotkey::Chord::parse(toggle).with_context(|| i18n::t_with("a.hotkey.toggleCtx", &[("label", &label)])) {
             Ok(chord) => {
                 toggle_chord = Some(chord);
                 bindings.push((chord, label));
@@ -179,12 +180,12 @@ fn shortcut_bindings(config: &Config, strict: bool) -> Result<Vec<hotkey::Bindin
             let label = gesture.hotkey.join(" + ");
             let parsed = (|| {
                 let chord = hotkey::Chord::parse(&gesture.hotkey)
-                    .with_context(|| format!("快捷键 [{label}]"))?;
+                    .with_context(|| i18n::t_with("a.hotkey.ctx", &[("label", &label)]))?;
                 if Some(chord) == toggle_chord {
-                    bail!("快捷键 {label} 已被用作总开关快捷键，请换一个组合");
+                    bail!(i18n::t_with("a.hotkey.sameAsToggle", &[("label", &label)]));
                 }
                 if seen.contains(&chord) {
-                    bail!("同一配置组内已有手势使用 {label}");
+                    bail!(i18n::t_with("a.hotkey.dupInProfile", &[("label", &label)]));
                 }
                 Ok(chord)
             })();

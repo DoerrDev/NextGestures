@@ -135,7 +135,7 @@ function ScreenPicker({ draft, used, onPick }: { draft: Gesture; used: Set<Regio
   const mx = SX + SW / 2
   const my = SY + SH / 2 - 8
   const what =
-    kind === 'dwell' ? `停留 ${draft.dwell_ms}ms` : kind === 'click' ? t(`edgeClick${draft.trigger!}`) : `滚轮 ${draft.wheel[0] === 'Up' ? '↑' : '↓'}`
+    kind === 'dwell' ? t('gpDwellMs', { ms: draft.dwell_ms }) : kind === 'click' ? t(`edgeClick${draft.trigger!}`) : t('gpWheelDir', { dir: draft.wheel[0] === 'Up' ? '↑' : '↓' })
   const corner = z ? CORNERS[z] : undefined
   return (
     <svg viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet">
@@ -151,7 +151,7 @@ function ScreenPicker({ draft, used, onPick }: { draft: Gesture; used: Set<Regio
           const e = EDGES[k]
           return (
             <g key={k} className={['szone', k === z ? 'on' : '', used.has(k) && k !== z ? 'used' : ''].join(' ')} onClick={() => onPick(k)}>
-              <title>{t(`region${k}`) + (used.has(k) ? '（同样的触发已被占用）' : '')}</title>
+              <title>{t(`region${k}`) + (used.has(k) ? t('gpZoneUsed') : '')}</title>
               {c ? <circle cx={c[0]} cy={c[1]} r={SR} /> : <rect x={e![0]} y={e![1]} width={e![2]} height={e![3]} rx={ST / 2} />}
             </g>
           )
@@ -163,7 +163,7 @@ function ScreenPicker({ draft, used, onPick }: { draft: Gesture; used: Set<Regio
       <MouseMark button={kind === 'click' ? draft.trigger : null} wheel={kind === 'wheel' ? draft.wheel[0] ?? 'Down' : null} x={mx} y={my} scale={1.5} />
       {z && (
         <text className="scr-t" x={mx} y={SY + SH - 20}>
-          在「{t(`region${z}`)}」{what}
+          {t('gpRegionAction', { region: t(`region${z}`), what })}
         </text>
       )}
     </svg>
@@ -249,13 +249,13 @@ function PathReplay({ points, nonce }: { points: Point[]; nonce: number }) {
         </g>
         <g>
           <circle className="cv-start" cx={fx(cp[0][0])} cy={fx(cp[0][1])} r={12} />
-          <text className="cv-lbl" x={fx(cp[0][0])} y={fx(cp[0][1] + 4)}>起</text>
+          <text className="cv-lbl" x={fx(cp[0][0])} y={fx(cp[0][1] + 4)}>{t('gpStart')}</text>
         </g>
         {end && (
           <g ref={endM} transform={`translate(${fx(end[0])} ${fx(end[1])})`}>
             <circle className="cv-halo" r={22} />
             <circle className="cv-end" r={13} />
-            <text className="cv-lbl w" y={4}>终</text>
+            <text className="cv-lbl w" y={4}>{t('gpEnd')}</text>
           </g>
         )}
         <g ref={cur}>
@@ -264,10 +264,10 @@ function PathReplay({ points, nonce }: { points: Point[]; nonce: number }) {
         </g>
       </svg>
       <div className="hero-foot">
-        <span className="hlg"><i style={{ background: 'var(--surface)', boxShadow: 'inset 0 0 0 2px var(--k)' }} />起点</span>
-        <span className="hlg"><i style={{ background: 'var(--k)' }} />终点</span>
+        <span className="hlg"><i style={{ background: 'var(--surface)', boxShadow: 'inset 0 0 0 2px var(--k)' }} />{t('gpStartPoint')}</span>
+        <span className="hlg"><i style={{ background: 'var(--k)' }} />{t('gpEndPoint')}</span>
         <div className="dirseq" ref={chips}>
-          <span className="muted">方向</span>
+          <span className="muted">{t('gpDirection')}</span>
           {[...seq].map((c, i) => <span key={i} className="dchip">{ARROW[c as Dir]}</span>)}
         </div>
       </div>
@@ -426,7 +426,7 @@ export function GesturePane(props: Props) {
     const name = draft.name.trim()
     if (!name) return setError(t('needName'))
     if (draft.action.kind === 'launch_app' && !draft.action.app_id) return setError(t('needInstalledApp'))
-    if (!mouseSet && !hotkeySet) return setError(mode === 'edge' ? '请在示意图上选择一个屏幕边角' : t('needAnyTrigger'))
+    if (!mouseSet && !hotkeySet) return setError(mode === 'edge' ? t('gpPickCorner') : t('needAnyTrigger'))
 
     let out: Gesture
     if (mouseSet) {
@@ -498,7 +498,7 @@ export function GesturePane(props: Props) {
             onPick={(region) => setDraft({ ...draft, region, wheel: edgeKind === 'wheel' && !draft.wheel.length ? ['Down'] : draft.wheel })} />
           <div className="hint">
             <Monitor size={12} strokeWidth={2} />
-            点击屏幕示意图上的角或边
+            {t('gpClickDiagram')}
           </div>
         </>
       )
@@ -519,13 +519,13 @@ export function GesturePane(props: Props) {
             ) : (
               <div className="hero-empty">
                 <Keyboard size={32} strokeWidth={1.4} />
-                在下方录制一个快捷键
+                {t('gpRecordHotkeyBelow')}
               </div>
             )}
           </div>
           <div className="hint">
             <Keyboard size={12} strokeWidth={2} />
-            仅通过快捷键触发
+            {t('gpHotkeyOnlyHint')}
           </div>
         </>
       )
@@ -546,8 +546,8 @@ export function GesturePane(props: Props) {
             <>
               <circle className="cv-guide" cx={280} cy={128} r={44} />
               <MouseMark button={live?.trigger ?? 'Right'} wheel={null} x={280} y={126} scale={1.3} />
-              <text className="cv-gt" x={280} y={206}>按住{live?.trigger ? TRIGGER_SHORT[live.trigger] : '鼠标右键'}，在屏幕任意位置画出手势</text>
-              <text className="cv-gs" x={280} y={228}>松开即完成录制 · 也可以在屏幕边角滚动滚轮</text>
+              <text className="cv-gt" x={280} y={206}>{t('gpHoldDraw', { button: live?.trigger ? TRIGGER_SHORT[live.trigger] : t('gpRightButton') })}</text>
+              <text className="cv-gs" x={280} y={228}>{t('gpReleaseDone')}</text>
             </>
           )}
         </svg>
@@ -559,7 +559,7 @@ export function GesturePane(props: Props) {
         <svg viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet">
           <MouseMark button={draft.trigger} wheel={draft.wheel[0]} x={280} y={140} scale={3} />
           <text className="cv-gs" x={280} y={250}>
-            按住{draft.trigger ? TRIGGER_SHORT[draft.trigger] : ''}后滚轮 {draft.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}
+            {t('gpHoldWheel', { button: draft.trigger ? TRIGGER_SHORT[draft.trigger] : '', dir: draft.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('') })}
           </text>
         </svg>
       )
@@ -568,8 +568,8 @@ export function GesturePane(props: Props) {
         <svg viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet">
           <circle className="cv-guide" cx={280} cy={128} r={44} />
           <MouseMark button={draft.trigger ?? 'Right'} wheel={null} x={280} y={126} scale={1.3} />
-          <text className="cv-gt" x={280} y={206}>点击右上角「录制」，然后按住{TRIGGER_SHORT[draft.trigger ?? 'Right']}画出手势</text>
-          <text className="cv-gs" x={280} y={228}>录制在整个屏幕上进行 · 松开后自动回放并解析方向</text>
+          <text className="cv-gt" x={280} y={206}>{t('gpClickRecordHint', { button: TRIGGER_SHORT[draft.trigger ?? 'Right'] })}</text>
+          <text className="cv-gs" x={280} y={228}>{t('gpRecordWholeScreen')}</text>
         </svg>
       )
     }
@@ -580,24 +580,24 @@ export function GesturePane(props: Props) {
           {recording ? (
             <>
               <span className="rec-dot" />
-              录制中 · 松开鼠标完成
+              {t('gpRecordingRelease')}
             </>
           ) : hasPath ? (
             <>
               <span className="live-dot" />
-              轨迹回放
+              {t('gpReplayPath')}
             </>
           ) : wheelOnly ? (
-            '滚轮手势'
+            t('gpWheelGesture')
           ) : (
-            '尚未录制轨迹'
+            t('gpNoPath')
           )}
         </div>
         <div className="hero-ops">
           {hasPath && !recording && (
             <button type="button" className="mini" onClick={() => setReplay((n) => n + 1)}>
               <RotateCcw size={12} strokeWidth={2} />
-              重播
+              {t('gpReplay')}
             </button>
           )}
           <button type="button" className={recording ? 'mini rec' : 'mini'} disabled={!recording && busy}
@@ -608,7 +608,7 @@ export function GesturePane(props: Props) {
           {recorded && !recording && (
             <button type="button" className="mini" disabled={busy} onClick={clearPath}>
               <Eraser size={12} strokeWidth={2} />
-              清除
+              {t('clearKeys')}
             </button>
           )}
         </div>
@@ -622,13 +622,13 @@ export function GesturePane(props: Props) {
         <>
           <div className="p-fields">
             <label className="p-field">
-              <span>按住</span>
+              <span>{t('trigger')}</span>
               {seg(draft.trigger ?? 'Right', TRIGGERS.map((b) => [b, TRIGGER_SHORT[b]]), (b) =>
                 setDraft({ ...draft, trigger: b, left_click: b === 'Right' && draft.left_click }),
               )}
             </label>
             <label className="p-field">
-              <span>执行时机</span>
+              <span>{t('fireMode')}</span>
               {seg(
                 onReleaseOnly ? 'OnRelease' : draft.fire_mode,
                 [['OnRelease', t('onReleaseShort')], ['Immediate', t('immediateShort')]],
@@ -638,9 +638,9 @@ export function GesturePane(props: Props) {
             </label>
             {(draft.wheel.length > 0 || draft.left_click) && (
               <div className="p-field">
-                <span>附加</span>
+                <span>{t('gpExtra')}</span>
                 <span className="val">
-                  {[draft.wheel.length > 0 && `滚轮 ${draft.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}`, draft.left_click && '左键收尾']
+                  {[draft.wheel.length > 0 && t('gpWheelDir', { dir: draft.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('') }), draft.left_click && t('gpLeftClickEnd')]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -660,22 +660,22 @@ export function GesturePane(props: Props) {
         <>
           <div className="p-fields">
             <div className="p-field">
-              <span>触发区域</span>
-              <span className="val">{draft.region ? `${REGION_ARROW[draft.region]} ${t(`region${draft.region}`)}` : '未选择'}</span>
+              <span>{t('gpTriggerZone')}</span>
+              <span className="val">{draft.region ? `${REGION_ARROW[draft.region]} ${t(`region${draft.region}`)}` : t('gpNotSelected')}</span>
             </div>
             <div className="p-field">
-              <span>触发方式</span>
-              {seg(edgeKind, [['wheel', t('wheel')], ['click', '单击'], ['dwell', t('dwell')]], setEdgeKind)}
+              <span>{t('gpTriggerMode')}</span>
+              {seg(edgeKind, [['wheel', t('wheel')], ['click', t('click')], ['dwell', t('dwell')]], setEdgeKind)}
             </div>
             {edgeKind === 'wheel' && (
               <div className="p-field">
-                <span>滚轮方向</span>
-                {seg(draft.wheel[0] ?? 'Down', [['Up', '滚轮 ↑'], ['Down', '滚轮 ↓']] as [WheelDir, string][], (w) => setDraft({ ...draft, wheel: [w] }))}
+                <span>{t('gpWheelDirection')}</span>
+                {seg(draft.wheel[0] ?? 'Down', [['Up', t('gpWheelDir', { dir: '↑' })], ['Down', t('gpWheelDir', { dir: '↓' })]] as [WheelDir, string][], (w) => setDraft({ ...draft, wheel: [w] }))}
               </div>
             )}
             {edgeKind === 'click' && (
               <div className="p-field">
-                <span>单击</span>
+                <span>{t('click')}</span>
                 {seg(draft.trigger ?? 'Right', TRIGGERS.map((b) => [b, TRIGGER_SHORT[b]]), (b) => setDraft({ ...draft, trigger: b }))}
               </div>
             )}
@@ -689,7 +689,7 @@ export function GesturePane(props: Props) {
           </div>
           <div className="help">
             <Info size={13} strokeWidth={2} />
-            <span>鼠标停在所选角落或边缘时{edgeKind === 'wheel' ? '滚动滚轮' : edgeKind === 'click' ? '单击所选按键' : '停留片刻'}即触发，不需要录制。灰色区域表示同样的触发已被占用。</span>
+            <span>{t('gpEdgeHelp', { action: edgeKind === 'wheel' ? t('gpActWheel') : edgeKind === 'click' ? t('gpActClick') : t('gpActDwell') })}</span>
           </div>
         </>
       )
@@ -698,7 +698,7 @@ export function GesturePane(props: Props) {
       <div className="help">
         <Info size={13} strokeWidth={2} />
         <span>
-          这个手势只能用快捷键触发。{t(isMac ? 'hotkeyTriggerHintMac' : 'hotkeyTriggerHint')}
+          {t('gpHotkeyOnlyNote')}{t(isMac ? 'hotkeyTriggerHintMac' : 'hotkeyTriggerHint')}
         </span>
         {docLink('hotkeyGuide', DOCS_URL)}
       </div>
@@ -719,7 +719,7 @@ export function GesturePane(props: Props) {
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             onKeyDown={(e) => e.key === 'Enter' && void submit()} />
           <div className="dh-sub">
-            {isNew ? '新建手势' : CAT_LABEL[cat]} · {props.profileName}
+            {isNew ? t('gpNewGesture') : CAT_LABEL[cat]} · {props.profileName}
           </div>
         </div>
         <button type="button" role="switch" aria-checked={enabled}
@@ -728,10 +728,10 @@ export function GesturePane(props: Props) {
           disabled={draft.action.kind === 'unsupported'}
           onClick={() => (isNew ? setDraft({ ...draft, enabled: !draft.enabled }) : props.onToggle(initial))} />
         <div className="dh-nav">
-          <button type="button" className="icon-btn" title="上一个 (↑)" disabled={!props.onPrev} onClick={() => props.onPrev?.()}>
+          <button type="button" className="icon-btn" title={t('gpPrev')} disabled={!props.onPrev} onClick={() => props.onPrev?.()}>
             <ChevronLeft size={16} strokeWidth={2} />
           </button>
-          <button type="button" className="icon-btn" title="下一个 (↓)" disabled={!props.onNext} onClick={() => props.onNext?.()}>
+          <button type="button" className="icon-btn" title={t('gpNext')} disabled={!props.onNext} onClick={() => props.onNext?.()}>
             <ChevronRight size={16} strokeWidth={2} />
           </button>
         </div>
@@ -753,7 +753,7 @@ export function GesturePane(props: Props) {
                 </button>
                 <button type="button" onClick={() => { setMenu(false); props.onClose() }}>
                   <X size={13} strokeWidth={2} />
-                  关闭面板
+                  {t('gpClosePanel')}
                 </button>
                 {!isNew && (
                   <>
@@ -774,10 +774,10 @@ export function GesturePane(props: Props) {
       <div className="d-body">
         {props.conflicts.map((c) => (
           <div key={c.other.id} className="p-banner bad" role="alert">
-            <b>触发冲突</b> · 与「{c.other.name}」都使用 <code>{c.what}</code>，执行时只会触发其中一个。
+            <b>{t('gpConflict')}</b> · {t('gpConflictBefore', { name: c.other.name })}<code>{c.what}</code>{t('gpConflictAfter', { name: c.other.name })}
             <div className="b-ops">
               <button type="button" className="mini" onClick={() => props.onGoto(c.other)}>
-                查看「{c.other.name}」
+                {t('gpViewOther', { name: c.other.name })}
               </button>
             </div>
           </div>
@@ -792,15 +792,15 @@ export function GesturePane(props: Props) {
         <section className="sec">
           <div className="sec-h">
             <span className="step">1</span>
-            <b>触发方式</b>
-            {seg(mode, [['draw', '鼠标轨迹'], ['edge', '屏幕边角'], ['hot', '仅快捷键']], switchMode, (m) => busy && m !== mode)}
+            <b>{t('gpTriggerMode')}</b>
+            {seg(mode, [['draw', t('gpModeDraw')], ['edge', t('screenEdge')], ['hot', t('hotkeyOnly')]], switchMode, (m) => busy && m !== mode)}
           </div>
           <div className={`hero mode-${mode}${recording ? ' rec' : ''}`}>{hero()}</div>
           {heroBelow()}
           <div className="hotbox">
             <div className="hl">
               <b>{t('tabHotkey')}</b>
-              <span className="muted">{mode === 'hot' ? '必填' : '可选 · 另一种触发'}</span>
+              <span className="muted">{mode === 'hot' ? t('gpRequired') : t('gpOptionalAlt')}</span>
             </div>
             <HotkeyRecorder keys={hotkey}
               onChange={(keys) => {
@@ -814,7 +814,7 @@ export function GesturePane(props: Props) {
         <section className="sec">
           <div className="sec-h">
             <span className="step">2</span>
-            <b>执行动作</b>
+            <b>{t('gpExecAction')}</b>
             <span className="muted">{kLabel}</span>
           </div>
           <ActionEditor aiActions={aiActions} action={draft.action}
@@ -828,11 +828,11 @@ export function GesturePane(props: Props) {
       <footer className="d-foot">
         <span className={dirty ? 'dirty on' : 'dirty'}>
           <span className="d" />
-          {dirty ? (isNew ? '新手势，尚未保存' : '有未保存的更改') : '已保存'}
+          {dirty ? (isNew ? t('gpUnsavedNew') : t('gpUnsaved')) : t('saved')}
         </span>
         {isNew ? (
           <button type="button" className="btn-ghost" onClick={props.onClose}>
-            放弃
+            {t('gpDiscard')}
           </button>
         ) : (
           <button type="button" className="icon-btn danger" disabled={!initial.deletable}

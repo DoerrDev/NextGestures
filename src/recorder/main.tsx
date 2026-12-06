@@ -3,6 +3,8 @@ import { listen } from '@tauri-apps/api/event'
 import { CircleDot, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { initLang } from '../langInit'
+import { t } from '../i18n'
 import './styles.css'
 
 type Quality = 'hd' | 'full_hd' | 'original'
@@ -16,10 +18,10 @@ const params = new URLSearchParams(window.location.search)
 const id = Number(params.get('id'))
 const isBorder = params.get('role') === 'border'
 const fpsOptions = [15, 24, 30, 60, 120]
-const qualityOptions: { value: Quality; label: string }[] = [
+const qualityOptions = (): { value: Quality; label: string }[] => [
   { value: 'hd', label: '720p' },
   { value: 'full_hd', label: '1080p' },
-  { value: 'original', label: '原始分辨率' },
+  { value: 'original', label: t('recOriginal') },
 ]
 
 function RecorderWindow() {
@@ -79,30 +81,30 @@ function RecorderWindow() {
 
   const recording = state.phase === 'recording'
   const saving = state.phase === 'saving'
-  const label = saving ? '正在保存…' : recording ? '停止录制' : '开始录制'
+  const label = saving ? t('recSaving') : recording ? t('recStop') : t('recStart')
   const optionsDisabled = !ready || busy || state.phase !== 'idle'
   return (
-    <main className="record-toolbar" aria-label="录屏" title={error || undefined}>
+    <main className="record-toolbar" aria-label={t('recAria')} title={error || undefined}>
       <div className="record-actions">
         <button className="primary" type="button" disabled={!ready || busy || saving}
           onClick={() => command(recording ? 'rec_stop' : 'rec_start')}>
           {recording || saving ? <Square aria-hidden size={15} /> : <CircleDot aria-hidden size={15} />}
           {label}
         </button>
-        <button className="cancel" type="button" title="取消录屏" aria-label="取消录屏"
+        <button className="cancel" type="button" title={t('recCancel')} aria-label={t('recCancel')}
           disabled={!ready || busy || saving} onClick={() => command('rec_cancel')}>
           <X aria-hidden size={17} />
         </button>
       </div>
-      <div className="record-options" role="group" aria-label="分辨率">
-        <span className="option-label" aria-hidden="true">分辨率</span>
-        {qualityOptions.map(({ value, label }) => (
+      <div className="record-options" role="group" aria-label={t('recResolution')}>
+        <span className="option-label" aria-hidden="true">{t('recResolution')}</span>
+        {qualityOptions().map(({ value, label }) => (
           <button key={value} type="button" disabled={optionsDisabled} aria-pressed={state.quality === value}
             onClick={() => command('rec_set_options', { quality: value })}>{label}</button>
         ))}
       </div>
-      <div className="record-options" role="group" aria-label="帧率">
-        <span className="option-label" aria-hidden="true">帧率</span>
+      <div className="record-options" role="group" aria-label={t('recFps')}>
+        <span className="option-label" aria-hidden="true">{t('recFps')}</span>
         {fpsOptions.map(fps => (
           <button key={fps} type="button" disabled={optionsDisabled} aria-pressed={state.fps === fps}
             aria-label={`${fps} FPS`} onClick={() => command('rec_set_options', { fps })}>{fps}</button>
@@ -114,4 +116,4 @@ function RecorderWindow() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<RecorderWindow />)
+void initLang().finally(() => createRoot(document.getElementById('root')!).render(<RecorderWindow />))

@@ -10,6 +10,7 @@ import { toHex, toHSV } from './colors'
 import type { HSV } from './colors'
 import { toolbarRows, toolbarSize } from './layout'
 import type { ToolbarItem, ToolbarMode } from './layout'
+import { t, type Key } from '../i18n'
 import './toolbar.css'
 
 export { toolbarSize } from './layout'
@@ -33,17 +34,16 @@ const shortcuts: Record<string, string> = {
   rect: '1', line: '2', pen: '3', marker: '4', mosaic: '5', text: '6', undo: 'Z',
   copy: 'C', save: 'S', pin: 'T',
 }
-const labels: Record<string, string> = {
-  rect: '矩形 / 椭圆', line: '箭头 / 直线', pen: '画笔', marker: '记号笔', mosaic: '马赛克',
-  text: '文字', eraser: '橡皮擦', undo: '撤销', copy: '复制图片', save: '保存图片',
-  close: '退出截图', pin: '贴到屏幕', done: '完成', palette: '调色板',
-  less: '降低不透明度', more: '提高不透明度',
+const labelKeys: Record<string, Key> = {
+  rect: 'tbRect', line: 'tbLine', pen: 'tbPen', marker: 'tbMarker', mosaic: 'tbMosaic',
+  text: 'tbText', eraser: 'tbEraser', undo: 'tbUndo', copy: 'tbCopy', save: 'tbSave',
+  close: 'tbClose', pin: 'tbPin', done: 'tbDone', palette: 'tbPalette',
+  less: 'tbLess', more: 'tbMore',
 }
-const details: Record<string, string> = {
-  rect: '（再按切换，Shift 画正形）', line: '（再按切换，Shift 锁定 45°）',
-  text: '（Enter 确定，Shift+Enter 换行）', pin: '（或贴图快捷键）',
+const detailKeys: Record<string, Key> = {
+  rect: 'tbRectDetail', line: 'tbLineDetail', text: 'tbTextDetail', pin: 'tbPinDetail',
 }
-const names = ['红色', '橙色', '黄色', '绿色', '蓝色', '紫色', '黑色', '白色']
+const nameKeys: Key[] = ['tbRed', 'tbOrange', 'tbYellow', 'tbGreen', 'tbBlue', 'tbPurple', 'tbBlack', 'tbWhite']
 const customColorKey = 'nextgestures-ink-custom-color'
 let customColor: string | undefined
 
@@ -67,13 +67,13 @@ function saveColor(color: string) {
 }
 
 function tooltip(id: ToolbarItem['id'], mode: ToolbarMode) {
-  if (id.startsWith('color:')) return names[SWATCHES.indexOf(id.slice(6))]
+  if (id.startsWith('color:')) return t(nameKeys[SWATCHES.indexOf(id.slice(6))])
   const primary = navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+'
   const shortcut = shortcuts[id] ? primary + shortcuts[id]
     : id === 'eraser' ? 'E' : id === 'close' || id === 'done' ? 'Esc' : ''
-  const label = mode === 'stage' && id === 'copy' ? '复制并退出'
-    : mode === 'stage' && id === 'save' ? '保存并退出' : labels[id]
-  return [label, shortcut + (details[id] ?? '')].filter(Boolean).join('  ')
+  const label = mode === 'stage' && id === 'copy' ? t('tbCopyExit')
+    : mode === 'stage' && id === 'save' ? t('tbSaveExit') : labelKeys[id] ? t(labelKeys[id]) : undefined
+  return [label, shortcut + (detailKeys[id] ? t(detailKeys[id]) : '')].filter(Boolean).join('  ')
 }
 
 function pickColor(event: PointerEvent<HTMLElement>, hsv: HSV) {
@@ -105,7 +105,7 @@ function PaletteEditor({ color, onColor, onClose }: {
         className="ng-ink-palette-plane"
         style={{ backgroundColor: `hsl(${hsv.h}deg 100% 50%)` }}
         role="group"
-        aria-label="饱和度与明度"
+        aria-label={t('tbSatVal')}
         onPointerDown={event => {
           event.preventDefault()
           event.currentTarget.setPointerCapture(event.pointerId)
@@ -124,13 +124,13 @@ function PaletteEditor({ color, onColor, onClose }: {
           min="0"
           max="359"
           value={hsv.h}
-          aria-label="色相"
+          aria-label={t('tbHue')}
           onChange={event => update({ ...hsv, h: Number(event.currentTarget.value) })}
         />
         <div className="ng-ink-palette-value">
           <span style={{ backgroundColor: hex }} />
           <input
-            aria-label="十六进制颜色"
+            aria-label={t('tbHex')}
             spellCheck={false}
             maxLength={7}
             value={value}
@@ -142,7 +142,7 @@ function PaletteEditor({ color, onColor, onClose }: {
           />
         </div>
       </div>
-      <button className="ng-ink-button ng-ink-palette-done" data-id="done" aria-label="完成选色"
+      <button className="ng-ink-button ng-ink-palette-done" data-id="done" aria-label={t('tbPaletteDone')}
         onPointerDown={event => event.preventDefault()} onClick={onClose}>
         <Check size={18} />
       </button>
@@ -185,7 +185,7 @@ function ToolbarView({ mode, onCommand, state }: Options & { state: ToolbarState
     <div
       ref={root}
       role="toolbar"
-      aria-label="标注工具"
+      aria-label={t('tbToolbar')}
       hidden={state.visible === false}
       className="ng-ink-toolbar"
       style={{ width: size.width, height: size.height }}
@@ -206,7 +206,7 @@ function ToolbarView({ mode, onCommand, state }: Options & { state: ToolbarState
             const location = { left, top, width }
             if (id === 'space') return null
             if (id === 'alpha') {
-              return <output className="ng-ink-alpha" style={location} key={id} aria-label="不透明度">{alpha}%</output>
+              return <output className="ng-ink-alpha" style={location} key={id} aria-label={t('tbOpacity')}>{alpha}%</output>
             }
             const swatch = id.startsWith('color:') ? id.slice(6) : undefined
             const current = swatch ? state.color === swatch : state.tool === id

@@ -1,4 +1,6 @@
 import { listen } from '@tauri-apps/api/event'
+import { initLang } from './langInit'
+import { t } from './i18n'
 import { invoke } from '@tauri-apps/api/core'
 import type { Rect } from './common/image'
 
@@ -243,7 +245,7 @@ onOverlayEvent<GestureHint>('gesture:toast', (hint) => {
 
 onOverlayEvent<GestureHintPreview>('gesture:hint-preview', (hint) => {
   setLabelStyle(hint.font_size, hint.color, hint.offset_x, hint.offset_y)
-  if (labelMode !== 'settings') showLabel('打开 Jenkins', 'settings')
+  if (labelMode !== 'settings') showLabel(t('hintSample'), 'settings')
 })
 
 onOverlayEvent('gesture:hint-preview:hide', () => {
@@ -251,6 +253,8 @@ onOverlayEvent('gesture:hint-preview:hide', () => {
 })
 
 type PendingEvent = { event: string; payload: unknown }
+void initLang()
+
 registrations.push(listen<PendingEvent[]>('overlay:replay', ({ payload }) => {
   let lastTrailEvent = -1
   for (let i = payload.length - 1; i >= 0; i--) {

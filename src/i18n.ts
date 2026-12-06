@@ -1,337 +1,75 @@
-const zhCN = {
-  actionScreenshot: '区域截图',
-  screenshotActionHint:
-    '触发后拖出截图区域，选区可拖动边角调整。工具栏：退出 Esc、贴图 Ctrl+T（或贴图快捷键）、保存 Ctrl+S、复制 Ctrl+C，其余为标注工具。',
-  actionPin: '贴图',
-  pinActionHint:
-    '截图时贴出选区；否则贴出剪贴板里的图片，文字会排版成图片。剪贴板没变时再按，依次恢复关闭过的贴图。贴图上按空格打开编辑工具栏，Esc 完成或关闭，单按 Ctrl 折叠。',
-  actionRecordRegion: '区域录屏',
-  recordActionHint: '触发后拖出录制区域。录屏仅采集画面，停止后可选择导出格式。',
-  aiBaseUrl: 'OpenAI 兼容接口地址',
-  aiApiKey: 'API 密钥',
-  aiModel: '模型',
-  aiShowPolishNotes: '显示英语优化提示',
-  aiActionHint: '触发时，选中文字会按该动作的 Prompt 发送到已配置的 AI 服务。可在「AI 动作」页修改。',
-  appName: 'NextGestures',
-  profiles: '配置组',
-  global: 'Global',
-  globalHint: '所有程序生效',
-  addProfile: '新增程序',
-  removeProfile: '删除程序',
-  confirmRemoveProfile: '确定要删除这个程序配置组吗？',
-  confirm: '确定',
-  gestureList: '手势清单',
-  addGesture: '新增手势',
-  drawNew: '绘制新手势',
-  editGesture: '编辑手势',
-  duplicate: '复制为新手势',
-  copySuffix: '副本',
-  noGesture: '这个配置组还没有手势，点右上角「新增手势」开始',
-  noMatch: '没有符合条件的手势',
-  search: '搜索名称 / 动作 / 按键',
-  filterAll: '全部',
-  filterOn: '启用',
-  filterOff: '停用',
-  more: '更多',
-  viewList: '列表视图',
-  viewCard: '卡片视图',
-  colStroke: '轨迹',
-  colName: '名称',
-  colTrigger: '触发',
-  colAction: '动作',
-  colOps: '操作',
-  notRecorded: '未录制',
-  untitled: '未命名手势',
-  draftFlag: '新建 · 未保存',
-  paneEmpty: '在左侧选择一个手势即可在此编辑',
-  conflict: '轨迹冲突',
-  conflictHint: '组手势轨迹过于相似，容易误触发',
-  enabled: '已启用',
-  disabled: '已停用',
-  enable: '启用',
-  disable: '停用',
-  edit: '编辑',
-  remove: '删除',
-  notDeletable: '不可删除',
-  name: '手势名称',
-  namePlaceholder: '例如：画 e 打开记事本',
-  trigger: '按住',
-  fireMode: '执行时机',
-  onRelease: '松开触发键后执行',
-  immediate: '画到匹配立即执行',
-  record: '录制',
-  recording: '录制中…按住触发键画轨迹 / 滚滚轮，右键轨迹可在终点点击左键，松开结束；边角滚轮停顿 0.4 秒结束',
-  reRecord: '重新录制',
-  actionKind: '动作类型',
-  actionNone: '无',
-  actionUnsupported: '当前版本不支持此动作',
-  actionUnsupportedHint: '此动作已暂停，原始配置仍会保留。可升级到支持该动作的版本，或选择其他动作。',
-  actionLaunchApp: '快速启动程序',
-  legacyCommandHint: '此手势使用旧版命令。选择一个程序即可替换。',
-  actionHotkey: '快捷键',
-  actionKeySequence: '快捷键序列',
-  actionOpenUrl: '打开网址',
-  url: '网址',
-  actionHttpRequest: 'HTTP 请求',
-  tileHttpRequest: 'HTTP 请求',
-  httpMethod: '请求方法',
-  httpHeaders: '请求头',
-  httpAddHeader: '添加请求头',
-  httpRemoveHeader: '删除请求头',
-  httpBody: '请求体',
-  httpResponse: '响应',
-  httpHeaderName: '请求头名称',
-  httpHeaderValue: '请求头的值',
-  httpRespNotice: '只提示',
-  httpRespNoticeHint: '弹出「请求已发送」，不显示响应内容',
-  httpRespPopup: '弹出卡片显示',
-  httpRespPopupHint: '在光标旁的卡片里显示响应，可滚动、可复制，点外面或按 Esc 关闭',
-  httpRespCopy: '复制到剪贴板',
-  httpRespCopyHint: '把响应内容复制到剪贴板，方便直接粘贴',
-  curlImport: '从 curl 命令导入',
-  curlImportBtn: '解析并填入',
-  curlParseFailed: '无法解析该 curl 命令，需包含 http(s) 网址',
-  httpHint: '{selection} 替换为选中文字（网址中会做 URL 编码）；{selection_json} 替换为 JSON 转义后的选中文字，适合放进 JSON 字符串。',
-  urlHint: '{selection} 会替换成当前选中的文字（自动模拟 Ctrl+C 取词并还原剪贴板）',
-  program: '已选程序',
-  chooseInstalledApp: '选择程序',
-  changeInstalledApp: '更换程序',
-  searchInstalledApps: '搜索程序名称或路径',
-  localPrograms: '本地程序',
-  searchProfilePrograms: '搜索名称、进程名或路径',
-  programCount: '个程序',
-  manualProfileProgram: '手动输入进程名',
-  profileProgramSettings: '程序设置',
-  profileProgramSettingsHint: '选择程序后可设置显示名称和手势。',
-  profilePickFailed: '窗口拾取失败，请重试。',
-  needInstalledApp: '请先选择要启动的程序',
-  loadingInstalledApps: '正在读取程序列表…',
-  noInstalledApps: '没有找到匹配的程序',
-  installedAppsFailed: '读取程序列表失败',
-  retryInstalledApps: '重新加载',
-  keys: '组合键',
-  recordKeys: '录制快捷键',
-  pressKeys: '请按下组合键…',
-  noKeys: '尚未录制',
-  clearKeys: '清除',
-  recordSequence: '开始录制',
-  stopSequence: '停止录制',
-  startingSequence: '正在启动录制…',
-  stoppingSequence: '正在停止录制…',
-  sequenceHint: '正在录制，请按下所需按键，再点击停止。',
-  sequenceInterrupted: '设置窗口已失焦，本次录制已取消。',
-  sequenceEmpty: '本次没有录到按键。',
-  sequenceDown: '按下',
-  sequenceUp: '松开',
-  sequenceDelay: '间隔',
-  sequenceTestHint: '请切换到目标窗口',
-  test: '测试',
-  save: '保存',
-  cancel: '取消',
-  needName: '请输入手势名称',
-  needTrigger: '请选择触发方式',
-  regionWheelOnly: '边角手势只支持滚轮，请重新录制',
-  wheel: '滚轮',
-  leftClick: '终点左键点击',
-  leftClickFireNote: '录制的轨迹含终点左键点击，松开右键后执行',
-  regionTopLeft: '左上角',
-  regionTop: '上边',
-  regionTopRight: '右上角',
-  regionRight: '右边',
-  regionBottomRight: '右下角',
-  regionBottom: '下边',
-  regionBottomLeft: '左下角',
-  regionLeft: '左边',
-  edgeMode: '边角动作',
-  edgeWheel: '滚轮（录制）',
-  edgeClickRight: '右键单击',
-  edgeClickMiddle: '中键单击',
-  edgeClickX1: '侧键 1 单击',
-  edgeClickX2: '侧键 2 单击',
-  edgeDwell: '停留',
-  dwellMs: '停留时长（毫秒）',
-  dwellRange: '停留时长需在 100 ~ 10000 毫秒之间',
-  edgeNoRecordHint: '鼠标移到该边角后单击或停留即可触发；也可点「重新录制」后在边角原地单击按键',
-  click: '单击',
-  dwell: '停留',
-  displayName: '显示名称',
-  exeName: '进程名',
-  exePlaceholder: 'photoshop.exe',
-  pick: '拾取窗口',
-  picking: '拾取中…点击目标程序窗口',
-  needExe: '请填写进程名',
-  masterOn: '已启用',
-  masterOff: '已暂停',
-  moveThreshold: '进入手势的最小距离 (px)',
-  matchThreshold: '相似度阈值',
-  showTrail: '显示手势轨迹',
-  quietMode: '安静模式（隐藏轨迹和命中提示）',
-  trailColor: '轨迹颜色',
-  trailWidth: '轨迹粗细',
-  pickColor: '屏幕取色',
-  trailPreview: '效果预览',
-  glowColor: '辉光颜色',
-  glowBlur: '辉光强度',
-  missColor: '未识别颜色',
-  tabTrigger: '触发与识别',
-  tabTrail: '轨迹外观',
-  tabHint: '触发提示',
-  tabAbout: '关于',
-  tabFeedback: '反馈',
-  fbNickname: '昵称',
-  fbNicknamePlaceholder: '例如：张哥',
-  fbHistory: '对话记录',
-  fbRefresh: '刷新',
-  fbEmpty: '还没有对话记录，直接把你的想法发出来就行。',
-  fbLoadFailed: '加载失败：',
-  fbCompose: '新消息',
-  fbComposePlaceholder: '输入新的需求或问题，Ctrl+Enter 发送。',
-  fbComposeHint: '尽量写清场景、问题现象和你期待的结果。',
-  fbSend: '发送反馈',
-  fbSending: '发送中…',
-  fbSendFailed: '发送失败：',
-  fbNeedName: '请输入昵称',
-  fbNeedMessage: '请输入反馈内容',
-  fbDev: '开发者',
-  fbMe: '我',
-  fbSyncing: '同步中',
-  fbSynced: '已同步',
-  fbSyncFailed: '同步失败',
-  fbUnread: '条来自开发者的新消息',
-  triggerButtons: '可用触发键',
-  toggleHotkey: '开关手势快捷键',
-  hintFontSize: '字体大小 (px)',
-  hintColor: '字体颜色',
-  hintOffsetX: '水平位置 X (px)',
-  hintOffsetY: '垂直位置 Y (px)',
-  hintScreenSize: '当前虚拟桌面：',
-  hintOffsetHelp: '以屏幕中心为原点；X 正数向右，Y 正数向下。',
-  hintTopmost: '置顶显示（显示在所有窗口最上层，不被其他窗口遮挡）',
-  settings: '设置',
-  close: '关闭',
-  docs: '文档',
-  navGestures: '手势',
-  navAi: 'AI 动作',
-  masterPauseHint: '点击暂停鼠标手势（快捷键请在托盘菜单「暂停快捷键」中暂停）',
-  masterResumeHint: '点击恢复鼠标手势',
-  docsHint: '在浏览器打开说明文档',
-  modeNative: '使用 NextGestures',
-  modePassthrough: '交给程序自带手势',
-  passthroughBanner: '已交给程序自带手势，这里的手势和快捷键暂不生效。',
-  passthroughOn: '已交给程序自带手势',
-  passthroughOff: '已恢复使用 NextGestures',
-  profileMode: '在这个程序里',
-  profileModeNative: '使用 NextGestures 手势',
-  profileModeNativeSub: '可以为它单独配置手势和快捷键，没配置的回落到 Global',
-  profileModePassthrough: '交给程序自带手势',
-  profileModePassthroughSub: 'NextGestures 在这个程序里完全不拦截鼠标（原黑名单）',
-  tabMouse: '鼠标手势',
-  tabHotkey: '快捷键',
-  stRecorded: '已录制',
-  stSet: '已设置',
-  stUnset: '未设置',
-  btnRight: '右键',
-  btnMiddle: '中键',
-  btnX1: '侧键 1',
-  btnX2: '侧键 2',
-  screenEdge: '屏幕边角',
-  onReleaseShort: '松开后',
-  immediateShort: '画到即执行',
-  recordHintShort: '右键画完后在终点点一下左键，可录成左键收尾。',
-  gestureGuide: '手势设置指南 ↗',
-  hotkeyGuide: '快捷键说明 ↗',
-  hotkeyTriggerHint: '可直接使用 F1 等单键，也可组合 Ctrl / Alt / Shift / Win。只在当前配置组生效，程序配置优先于全局。',
-  hotkeyTriggerHintMac: '可直接使用 F1 等单键，也可组合 Control / Option / Shift / Command。只在当前配置组生效，程序配置优先于全局。',
-  hotkeyBusy: '这个组合键已被其他程序占用，NextGestures 收不到。换一个组合键试试。',
-  hotkeyOnly: '仅快捷键',
-  noStrokeYet: '还没有手势',
-  noStrokeYetHint: '点「录制」后按住右键画一笔',
-  noHotkeyYet: '还没有快捷键',
-  noHotkeyYetHint: '点「录制」后按下组合键',
-  actionShared: '动作 · 两种触发共用',
-  tileHotkey: '发送按键',
-  tileOpenUrl: '打开网址',
-  tileLaunchApp: '启动程序',
-  tileScreenshot: '截图',
-  tilePin: '贴图',
-  tileRecordRegion: '录屏',
-  tileMore: '更多',
-  tileNone: '无',
-  tileKeySequence: '按键序列',
-  needAnyTrigger: '请设置至少一种触发方式',
-  configPath: '配置文件',
-  autostart: '开机自启动',
-  saved: '已保存',
-  updateAvailable: '发现新版本',
-  updateCurrent: '当前版本',
-  updateNow: '立即更新',
-  updateDownloading: '下载安装中…',
-  updateFailed: '更新失败：',
-  updateHint: '发现新版本，点击查看',
-  versionHint: '查看发布说明并检查更新',
-  versionNotes: '发布说明',
-  versionNotesMissing: '此版本暂无发布说明。',
-  updateSection: '检查更新',
-  updateChecking: '正在检查更新…',
-  updateCheckFailed: '检查更新失败，请稍后重试。',
-  updateUpToDate: '已是最新版本。',
-  updateRetry: '重新检查',
-  manage: '管理',
-  importConfig: '导入配置',
-  exportConfig: '导出配置',
-  ioTitle: '导入 / 导出配置',
-  openConfigFolder: '打开配置文件夹',
-  exportPick: '选择要导出的配置组',
-  exportExtras: '附带内容',
-  exportAi: 'AI 动作',
-  exportAiSub: '不勾选时只带上手势用到的 AI 动作',
-  exportSettings: '应用设置',
-  exportSettingsSub: '触发键、轨迹外观、总开关快捷键、AI 服务地址等',
-  exportSecretNote: 'API 密钥不会被导出。',
-  exportButton: '导出为 .toml…',
-  exportNone: '请至少选择一个配置组',
-  exportDone: '已导出到 ',
-  importPickFile: '选择配置文件…',
-  importPickHint: '支持本应用导出的 .toml 文件，也可以直接选另一台电脑上的 config.toml',
-  importRepick: '重新选择…',
-  importFrom: '来自',
-  importExportedAt: '导出于',
-  importPlainConfig: '完整配置文件',
-  importStatProfiles: '配置组',
-  importStatGestures: '手势',
-  importStatAi: 'AI 动作',
-  importIncludesSettings: '文件包含应用设置，导入后会替换当前设置（API 密钥保留本机的）。',
-  importMode: '与现有配置同名时（同一程序的配置组 / 同名手势）',
-  importOverwrite: '合并，覆盖同名项',
-  importOverwriteSub: '新增的直接加入，同名的用文件里的版本',
-  importKeep: '合并，保留现有',
-  importKeepSub: '只加入本地没有的配置组和手势',
-  importReplace: '完全替换',
-  importReplaceSub: '清空当前所有配置组和手势后再导入',
-  importResult: '预计',
-  importConflicts: '个同名手势',
-  importClearedHotkeys: '以下手势的快捷键与现有快捷键重复，导入时会清除：',
-  importUnsupported: '个手势使用了当前版本不支持的动作，将跳过',
-  importBackupNote: '导入前会自动备份当前配置（配置文件夹 / backups）。',
-  importButton: '导入',
-  importDone: '导入完成',
-  permAccessibilityMissing: '需要「辅助功能」权限才能识别鼠标手势并模拟按键。',
-  permInputMissing: '需要「输入监控」权限才能监听全局键鼠事件。',
-  permScreenMissing: '需要「屏幕与系统音频录制」权限才能截图或录屏。',
-  permOpenSettings: '打开系统设置',
-}
+import zhCN from './locales/zh-CN.json'
+import zhTW from './locales/zh-TW.json'
+import en from './locales/en.json'
 
-const dicts = { 'zh-CN': zhCN }
-
-export type Lang = keyof typeof dicts
+/**
+ * 多语言：每种语言一份 src/locales/<code>.json。
+ * zh-CN 是基准（全量），其它语言缺少的 key 回退到 zh-CN，所以可以逐步补翻译。
+ * 新增语言：加一份 json，再在 LANGS 里登记一行。
+ */
 export type Key = keyof typeof zhCN
+type Dict = Partial<Record<Key, string>>
 
-let current: Lang = 'zh-CN'
+export const LANGS = [
+  { code: 'zh-CN', label: '简体中文' },
+  { code: 'zh-TW', label: '繁體中文（台灣）' },
+  { code: 'en', label: 'English' },
+] as const
 
-export function setLang(lang: string) {
-  if (lang in dicts) current = lang as Lang
+export type Lang = (typeof LANGS)[number]['code']
+
+/** settings.language 的取值：具体语言，或 auto（跟随系统） */
+export const AUTO = 'auto'
+
+const dicts: Record<Lang, Dict> = { 'zh-CN': zhCN, 'zh-TW': zhTW, en }
+const FALLBACK: Lang = 'zh-CN'
+
+/** 把系统语言（navigator.language）映射到支持的语言，没有匹配项时用 zh-CN */
+export function detectLang(tag: string = navigator.language): Lang {
+  const s = tag.toLowerCase()
+  if (s.startsWith('zh')) return /-(tw|hk|mo)|hant/.test(s) ? 'zh-TW' : 'zh-CN'
+  if (s.startsWith('en')) return 'en'
+  return FALLBACK
 }
 
-export function t(key: Key): string {
-  return dicts[current][key]
+export function resolveLang(setting: string): Lang {
+  if (setting === AUTO || !setting) return detectLang()
+  return setting in dicts ? (setting as Lang) : FALLBACK
+}
+
+/** 各窗口同源，localStorage 让独立窗口启动时同步拿到上次的语言，不必等 get_config */
+const STORE = 'ng-lang'
+
+function stored(): string {
+  try {
+    return localStorage.getItem(STORE) ?? FALLBACK
+  } catch {
+    return FALLBACK
+  }
+}
+
+let current: Lang = resolveLang(stored())
+
+export function setLang(setting: string) {
+  current = resolveLang(setting)
+  try {
+    localStorage.setItem(STORE, setting)
+  } catch {
+    // 个别 WebView 禁用存储，忽略
+  }
+  document.documentElement.lang = current
+}
+
+export function getLang(): Lang {
+  return current
+}
+
+/** 取文案；带 {name} 占位符的文案用 params 填充，如 t('toastDeleted', { name })；英文单复数写成 {n?item:items} */
+export function t(key: Key, params?: Record<string, string | number>): string {
+  const text = dicts[current][key] ?? zhCN[key]
+  if (!params) return text
+  // 英文单复数：{n?gesture:gestures} 在 n 为 1 时取前者
+  return text
+    .replace(/\{(\w+)\?([^:}]*):([^}]*)\}/g, (m, k: string, one: string, many: string) => (k in params ? (Number(params[k]) === 1 ? one : many) : m))
+    .replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m))
 }

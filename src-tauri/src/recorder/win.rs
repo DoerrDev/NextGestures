@@ -1,4 +1,5 @@
 use super::common::{CaptureSpec, Command, FrameClock, GIF_PERIOD, GifExport, gif_dimensions};
+use crate::i18n;
 use anyhow::{Context, Result, bail, ensure};
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
@@ -165,7 +166,7 @@ impl MediaFoundation {
             if let Err(error) = MFStartup(MF_VERSION, MFSTARTUP_FULL) {
                 CoUninitialize();
                 return Err(error)
-                    .context("启动 Windows Media Foundation 失败，请检查是否安装媒体功能包");
+                    .context(i18n::t("b.rec.winMf"));
             }
         }
         Ok(Self)
@@ -250,7 +251,7 @@ impl DesktopFrame {
                     r.y,
                     SRCCOPY | CAPTUREBLT,
                 )
-                .context("桌面捕获失败")?;
+                .context(i18n::t("b.rec.winCapture"))?;
             } else {
                 StretchBlt(
                     self.dc,
@@ -266,7 +267,7 @@ impl DesktopFrame {
                     SRCCOPY | CAPTUREBLT,
                 )
                 .ok()
-                .context("桌面缩放捕获失败")?;
+                .context(i18n::t("b.rec.winScaledCapture"))?;
             }
             let _ = GdiFlush();
             Ok(std::slice::from_raw_parts(
@@ -336,18 +337,18 @@ fn create_writer(
         }
         let writer =
             MFCreateSinkWriterFromURL(PCWSTR(url.as_ptr()), None::<&IMFByteStream>, &attributes)
-                .context("创建 MP4 编码器失败")?;
+                .context(i18n::t("b.rec.winMp4Failed"))?;
         let output = media_type(&MFVideoFormat_H264, width, height, fps)?;
         output.SetUINT32(&MF_MT_AVG_BITRATE, bitrate)?;
         let stream = writer
             .AddStream(&output)
-            .context("Windows H.264 编码器拒绝此画面大小")?;
+            .context(i18n::t("b.rec.winH264Size"))?;
         let input = media_type(&MFVideoFormat_NV12, width, height, fps)?;
         input.SetUINT32(&MF_MT_DEFAULT_STRIDE, width)?;
         writer
             .SetInputMediaType(stream, &input, None::<&IMFAttributes>)
-            .context("初始化 H.264 编码器失败，请检查 Windows 媒体功能")?;
-        writer.BeginWriting().context("启动 MP4 编码失败")?;
+            .context(i18n::t("b.rec.winH264Init"))?;
+        writer.BeginWriting().context(i18n::t("b.rec.winBeginFailed"))?;
         Ok((writer, stream))
     }
 }
@@ -422,7 +423,7 @@ fn submit_frame(
         frame.SetSampleDuration(duration)?;
         writer
             .WriteSample(stream, frame)
-            .context("写入视频帧失败")?;
+            .context(i18n::t("b.rec.winFrameFailed"))?;
     }
     Ok(())
 }
@@ -458,10 +459,10 @@ pub(super) fn record(spec: CaptureSpec, command: Receiver<Command>, path: &Path)
         Err(error) => {
             log::debug!("录屏硬件编码初始化回退：{error:#}");
             if path.exists() {
-                std::fs::remove_file(path).context("清理上一次录屏编码初始化失败")?;
+                std::fs::remove_file(path).context(i18n::t("b.rec.cleanupFailed"))?;
             }
             create_writer(path, width, height, fps, bitrate, false).with_context(|| {
-                format!("编码器启动失败（{width}×{height}，{fps} FPS），请降低清晰度或帧率")
+                crate::i18n::t_with("b.rec.encoderFailed", &[("w", &width.to_string()), ("h", &height.to_string()), ("fps", &fps.to_string())])
             })?
         }
     };
@@ -479,7 +480,7 @@ pub(super) fn record(spec: CaptureSpec, command: Receiver<Command>, path: &Path)
         sample = new_sample;
     }
     clock.log(width, height);
-    unsafe { writer.Finalize().context("完成 MP4 文件失败")? };
+    unsafe { writer.Finalize().context(i18n::t("b.rec.winFinalize"))? };
     Ok(())
 }
 

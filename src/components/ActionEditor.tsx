@@ -49,9 +49,9 @@ const KIND_LABEL: Record<EditorKind, Key> = {
 type Tile = { kind: EditorKind; label: Key; icon: LucideIcon }
 
 /** 动作按用途分组，颜色与列表里的类别一致 */
-const TILE_GROUPS: { title: string; tiles: Tile[] }[] = [
+const TILE_GROUPS: { title: Key; tiles: Tile[] }[] = [
   {
-    title: '常用',
+    title: 'miscGrpCommon',
     tiles: [
       { kind: 'hotkey', label: 'tileHotkey', icon: Keyboard },
       { kind: 'open_url', label: 'tileOpenUrl', icon: ExternalLink },
@@ -59,7 +59,7 @@ const TILE_GROUPS: { title: string; tiles: Tile[] }[] = [
     ],
   },
   {
-    title: '工具',
+    title: 'catTool',
     tiles: [
       { kind: 'screenshot', label: 'tileScreenshot', icon: Scissors },
       { kind: 'pin', label: 'tilePin', icon: Pin },
@@ -97,7 +97,7 @@ function KindTiles({ action, aiActions, onPick, onPickCustom }: {
       <button key={a.id} type="button" role="radio" aria-checked={on} className={on ? 'atile on' : 'atile'}
         style={tileStyle({ kind: 'ai_custom', id: a.id })} title={a.name} onClick={() => !on && onPickCustom(a.id)}>
         <span className="ai"><Icon size={15} strokeWidth={2} /></span>
-        <span>{a.name || '新动作'}</span>
+        <span>{a.name || t('miscNewAction')}</span>
       </button>
     )
   }
@@ -105,20 +105,20 @@ function KindTiles({ action, aiActions, onPick, onPickCustom }: {
     <div role="radiogroup" aria-label={t('actionKind')}>
       {TILE_GROUPS.map((g) => (
         <div key={g.title} className="agrp">
-          <div className="agrp-l">{g.title}</div>
+          <div className="agrp-l">{t(g.title)}</div>
           <div className="agrp-t">{g.tiles.map(tile)}</div>
         </div>
       ))}
       <div className="agrp">
-        <div className="agrp-l">AI 动作</div>
+        <div className="agrp-l">{t('grpAi')}</div>
         {aiActions.length ? (
           <div className="agrp-t">{aiActions.map(customTile)}</div>
         ) : (
-          <div className="agrp-empty">还没有 AI 动作，可以在左侧「AI 动作」页创建。</div>
+          <div className="agrp-empty">{t('miscNoAiActions')}</div>
         )}
       </div>
       <div className="agrp">
-        <div className="agrp-l">高级</div>
+        <div className="agrp-l">{t('miscGrpAdvanced')}</div>
         <div className="agrp-t">{ADVANCED.map(tile)}</div>
       </div>
     </div>
@@ -309,7 +309,7 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
         )
       })()}
 
-        {action.kind === 'none' && <p className="field-note">这个手势触发后什么也不做，可用来屏蔽全局手势。</p>}
+        {action.kind === 'none' && <p className="field-note">{t('miscNoneNote')}</p>}
       </div>
     </>
   )
@@ -330,7 +330,7 @@ export function kindLabel(action: Action, aiActions: AiAction[]): string {
 export function describeAction(action: Action, aiActions: AiAction[]): string {
   switch (action.kind) {
     case 'unsupported': return t('actionUnsupported')
-    case 'ai_custom': return aiActions.find(a => a.id === action.id)?.name || '已移除的 AI 动作'
+    case 'ai_custom': return aiActions.find(a => a.id === action.id)?.name || t('miscRemovedAi')
     case 'command':
       return `${action.program} ${action.args.join(' ')}`.trim()
     case 'launch_app':

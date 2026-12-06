@@ -1,4 +1,5 @@
 use std::process::Command;
+use crate::i18n;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -54,7 +55,7 @@ fn spawn_internal(app: AppHandle, action: Action, chord: Option<hotkey::Chord>) 
 pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
     match action {
         Action::None => Ok(()),
-        Action::Unsupported => anyhow::bail!("当前版本不支持此动作"),
+        Action::Unsupported => anyhow::bail!(i18n::t("a.action.unsupported")),
         Action::Screenshot => {
             crate::capture::screenshot(app.clone());
             Ok(())
@@ -73,7 +74,7 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
         }
         Action::Command { program, args, shell } => run_command(program, args, *shell),
         Action::LaunchApp { app_id, name } => {
-            shell::open_installed_app(app_id).with_context(|| format!("启动失败: {name}"))
+            shell::open_installed_app(app_id).with_context(|| i18n::t_with("a.action.launchFailed", &[("name", name)]))
         }
         Action::Hotkey { keys } => input::send_hotkey(keys),
         Action::KeySequence { steps, events } => {
@@ -92,20 +93,20 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
         Action::HttpRequest { method, url, headers, body, response } => {
             let reply = send_http_request(method, url, headers, body)?;
             let status = reply.status;
-            let shown = if reply.body.trim().is_empty() { "（响应内容为空）".to_string() } else { reply.body.clone() };
+            let shown = if reply.body.trim().is_empty() { i18n::t("a.http.emptyBody").to_string() } else { reply.body.clone() };
             if !reply.ok {
-                crate::quickformater::show_card(app, format!("请求失败 · HTTP {status}"), shown, true);
+                crate::quickformater::show_card(app, i18n::t_with("a.http.failedTitle", &[("status", &status.to_string())]), shown, true);
                 return Ok(());
             }
             match response {
-                HttpResponse::Notice => crate::engine::toast(app, &format!("请求已发送 ({status})")),
+                HttpResponse::Notice => crate::engine::toast(app, &i18n::t_with("a.http.sent", &[("status", &status.to_string())])),
                 HttpResponse::Popup => crate::quickformater::show_card(app, format!("HTTP {status}"), shown, false),
                 HttpResponse::Copy if reply.body.is_empty() => {
-                    crate::engine::toast(app, &format!("请求已发送 ({status})，响应为空"));
+                    crate::engine::toast(app, &i18n::t_with("a.http.sentEmpty", &[("status", &status.to_string())]));
                 }
                 HttpResponse::Copy => {
                     clipboard::set_text(&reply.body)?;
-                    crate::engine::toast(app, &format!("已复制响应内容 ({status})"));
+                    crate::engine::toast(app, &i18n::t_with("a.http.copied", &[("status", &status.to_string())]));
                 }
             }
             Ok(())
@@ -133,7 +134,7 @@ fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str
     } else {
         String::new()
     };
-    anyhow::ensure!(!needs_text || !text.is_empty(), "没有取到选中的文字，请先选中内容");
+    anyhow::ensure!(!needs_text || !text.is_empty(), i18n::t("a.http.noSelection"));
     let json_text = {
         let quoted = serde_json::to_string(&text)?;
         quoted[1..quoted.len() - 1].to_string()
@@ -144,10 +145,10 @@ fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str
     let url = url.trim();
     anyhow::ensure!(
         url.starts_with("https://") || url.starts_with("http://"),
-        "请求地址需以 http:// 或 https:// 开头"
+        i18n::t("a.http.badUrl")
     );
     let method = reqwest::Method::from_bytes(method.trim().to_ascii_uppercase().as_bytes())
-        .with_context(|| format!("不支持的请求方法: {method}"))?;
+        .with_context(|| i18n::t_with("a.http.badMethod", &[("method", method)]))?;
     let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(15)).build()?;
     let mut request = client.request(method, url);
     for header in headers.iter().filter(|h| !h.name.trim().is_empty()) {
@@ -156,7 +157,7 @@ fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str
     if !body.is_empty() {
         request = request.body(raw(body));
     }
-    let response = request.send().context("请求失败")?;
+    let response = request.send().context(i18n::t("a.http.requestFailed"))?;
     let status = response.status();
     let mut bytes = Vec::new();
     let _ = std::io::Read::read_to_end(&mut std::io::Read::take(response, 256 * 1024), &mut bytes);
@@ -213,6 +214,6 @@ fn run_command(program: &str, args: &[String], shell: bool) -> Result<()> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    cmd.spawn().with_context(|| format!("启动失败: {program}"))?;
+    cmd.spawn().with_context(|| i18n::t_with("a.action.launchFailed", &[("name", program)]))?;
     Ok(())
 }

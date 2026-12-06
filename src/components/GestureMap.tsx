@@ -79,7 +79,12 @@ const BRACKET: Record<Region, string> = {
   Right: 'M988 360 V420',
 }
 
-const DIR_NAME: Record<Dir, string> = { U: '上', D: '下', L: '左', R: '右' }
+const dirName = (d: Dir) => t(`gmDir${d}`)
+
+/** 把 **粗体** 标记渲染成 <b> */
+function rich(text: string, boldCls?: string): React.ReactNode {
+  return text.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? <b key={i} className={boldCls}>{part}</b> : part))
+}
 
 export function GestureMap(props: Props) {
   const { gestures, conflictIds, selectedId, matches, aiActions } = props
@@ -164,7 +169,7 @@ export function GestureMap(props: Props) {
       const ys = pts.map((p) => p[1])
       if (pts.length < 5 || Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < 40) {
         setStroke(null)
-        props.onToast('笔画太短，再画长一点')
+        props.onToast(t('gmStrokeTooShort'))
         return
       }
       setResult(matchStroke(pts, gestures, button))
@@ -186,7 +191,7 @@ export function GestureMap(props: Props) {
     const sel = arr.some((g) => g.id === selectedId)
     const hit = !!hitId && arr.some((g) => g.id === hitId)
     const names = trunc(arr.map((g) => g.name).join(' · '), ring === 1 ? 10 : 12)
-    const sub = conf ? '⚠ 触发冲突' : ring === 1 || n > 1 ? '' : trunc(actShort(arr[0]), 16)
+    const sub = conf ? t('gmConflictSub') : ring === 1 || n > 1 ? '' : trunc(actShort(arr[0]), 16)
     const a = (ang * Math.PI) / 180
     const ca = Math.cos(a)
     const sa = Math.sin(a)
@@ -219,7 +224,7 @@ export function GestureMap(props: Props) {
           return (
             <g key={g.id} className={cls} transform={`translate(${fx(x + tx * off)} ${fx(y + ty * off)})`}
               onClick={() => props.onSelect(g)}>
-              <title>{`${g.name} · ${TRIGGER_SHORT[button]} ${arrows(seqOf(g.points))}${g.left_click ? ' + 左键收尾' : ''} → ${actShort(g)}`}</title>
+              <title>{t('gmNodeTitle', { name: g.name, trig: TRIGGER_SHORT[button], seq: arrows(seqOf(g.points)), lc: g.left_click ? ` + ${t('gmLeftClickTag')}` : '', act: actShort(g) })}</title>
               <circle className="pulse" r={r} />
               <circle className="halo" r={r + 5} />
               <circle className="nb" r={r} />
@@ -255,7 +260,7 @@ export function GestureMap(props: Props) {
   const slot = (seq: string, x: number, y: number, r: number) => (
     <g key={`slot-${seq}`} className="slot" transform={`translate(${fx(x)} ${fx(y)})`}
       onClick={() => props.onCreatePath(button, seq)}>
-      <title>{`空位：按住${TRIGGER_SHORT[button]}画 ${arrows(seq)}，点击新建`}</title>
+      <title>{t('gmSlotTitle', { btn: TRIGGER_SHORT[button], seq: arrows(seq) })}</title>
       <circle className="sb" r={r} />
       <text className="sa" y={4} textAnchor="middle">
         {arrows(seq)}
@@ -264,7 +269,7 @@ export function GestureMap(props: Props) {
         +
       </text>
       <text className="sl" y={r + 14} textAnchor="middle">
-        点击新建
+        {t('gmClickNew')}
       </text>
     </g>
   )
@@ -281,10 +286,10 @@ export function GestureMap(props: Props) {
       if (!its.length) {
         rows.push(
           <g key={w} className="zrow empty" onClick={() => props.onCreateZone(region, w)}>
-            <title>{`空位：${t(`region${region}`)} ${wl}，点击新建`}</title>
+            <title>{t('gmZoneEmptyTitle', { region: t(`region${region}`), wheel: wl })}</title>
             <rect className="zr" x={4} y={yy - 14} width={CW - 8} height={19} rx={4} />
             <text className="zw" x={10} y={yy}>{wl}</text>
-            <text className="zn" x={62} y={yy}>空位 ＋</text>
+            <text className="zn" x={62} y={yy}>{t('gmEmptyPlus')}</text>
           </g>,
         )
       } else {
@@ -365,27 +370,27 @@ export function GestureMap(props: Props) {
       <div className="tp">
         <div className="tp-h">
           <span className="live" />
-          试一试
-          <button type="button" className="icon-btn" title="退出 (Esc)" onClick={() => setMode('browse')}>
+          {t('gmTry')}
+          <button type="button" className="icon-btn" title={t('gmExitTitle')} onClick={() => setMode('browse')}>
             <X size={14} strokeWidth={2} />
           </button>
         </div>
         {!result ? (
           liveSeq ? (
             <div className="seqchips">
-              <span className="lab">正在识别</span>
+              <span className="lab">{t('gmRecognizing')}</span>
               {[...liveSeq].map((c, i) => <span key={i} className="sq">{ARROW[c as Dir]}</span>)}
             </div>
           ) : (
             <p>
-              在地图任意位置按住鼠标左键画一笔，模拟按住<b>{TRIGGER_SHORT[button]}</b>画手势。松开后显示它会触发哪个手势。
+              {rich(t('gmTryHelp', { btn: TRIGGER_SHORT[button] }))}
             </p>
           )
         ) : (
           <>
             <div className="seqchips">
-              <span className="lab">识别为</span>
-              {result.seq ? [...result.seq].map((c, i) => <span key={i} className="sq">{ARROW[c as Dir]}</span>) : <span className="lab">（无法识别方向）</span>}
+              <span className="lab">{t('gmRecognizedAs')}</span>
+              {result.seq ? [...result.seq].map((c, i) => <span key={i} className="sq">{ARROW[c as Dir]}</span>) : <span className="lab">{t('gmNoDirection')}</span>}
             </div>
             {best && (ok || maybe) ? (
               <>
@@ -394,19 +399,19 @@ export function GestureMap(props: Props) {
                     <svg width="26" height="26" viewBox="-13 -13 26 26"><MapGlyph points={best.g.points} size={18} /></svg>
                   </span>
                   <span style={{ minWidth: 0 }}>
-                    <b>{maybe ? '可能是 · ' : ''}{best.g.name}</b>
+                    <b>{maybe ? t('gmMaybe') : ''}{best.g.name}</b>
                     <small>{actShort(best.g)}</small>
                   </span>
                 </div>
                 <div className="conf-row">
-                  置信度
+                  {t('gmConfidence')}
                   <div className={maybe ? 'bar lo' : 'bar'}><i style={{ width: `${Math.round(best.s * 100)}%` }} /></div>
                   {Math.round(best.s * 100)}%
                 </div>
-                {best.g.left_click && <div className="help">需要在终点单击左键才会触发。</div>}
+                {best.g.left_click && <div className="help">{t('gmNeedLeftClick')}</div>}
                 {twin && (
                   <div className="warnline">
-                    <TriangleAlert size={14} strokeWidth={2} />「{twin.name}」的轨迹几乎相同，实际只会执行其中一个。
+                    <TriangleAlert size={14} strokeWidth={2} />{t('gmTwinWarn', { name: twin.name })}
                   </div>
                 )}
               </>
@@ -414,14 +419,14 @@ export function GestureMap(props: Props) {
               <div className="best miss">
                 <span className="bg">?</span>
                 <span style={{ minWidth: 0 }}>
-                  <b>未匹配</b>
-                  <small>{best ? `最接近：${best.g.name} · ${Math.round(best.s * 100)}%` : '这个按键下还没有轨迹手势'}</small>
+                  <b>{t('gmNoMatch')}</b>
+                  <small>{best ? t('gmClosest', { name: best.g.name, pct: Math.round(best.s * 100) }) : t('gmNoPathGestures')}</small>
                 </span>
               </div>
             )}
             {result.ranked.slice(1, 3).length > 0 && (
               <>
-                <div className="muted" style={{ marginTop: 10 }}>其他候选</div>
+                <div className="muted" style={{ marginTop: 10 }}>{t('gmOthers')}</div>
                 {result.ranked.slice(1, 3).map((x) => (
                   <div key={x.g.id} className="runner">
                     <span>{x.g.name} <span className="mono muted">{arrows(seqOf(x.g.points))}</span></span>
@@ -433,19 +438,19 @@ export function GestureMap(props: Props) {
             )}
             <div className="tp-ops">
               {best && (ok || maybe) && (
-                <button type="button" className="mini pri" onClick={() => props.onSelect(best.g)}>选中并编辑</button>
+                <button type="button" className="mini pri" onClick={() => props.onSelect(best.g)}>{t('gmSelectEdit')}</button>
               )}
               {!ok && stroke && (
                 <button type="button" className="mini pri" onClick={() => props.onCreateFromStroke(button, stroke)}>
                   <Plus size={12} strokeWidth={2.2} />
-                  用这条轨迹新建
+                  {t('gmCreateFromStroke')}
                 </button>
               )}
-              <button type="button" className="mini" onClick={() => { setResult(null); setStroke(null) }}>再画一次</button>
+              <button type="button" className="mini" onClick={() => { setResult(null); setStroke(null) }}>{t('gmDrawAgain')}</button>
             </div>
           </>
         )}
-        <div className="tip">按后端同样的规则打分 · 上方切换按住的按键 · Esc 退出</div>
+        <div className="tip">{t('gmTip')}</div>
       </div>
     )
   }
@@ -453,7 +458,7 @@ export function GestureMap(props: Props) {
   return (
     <div className="mapview">
       <div className="filters">
-        <span className="fl-lab">按住</span>
+        <span className="fl-lab">{t('trigger')}</span>
         <div className="seg">
           {TRIGGERS.map((b) => (
             <button key={b} type="button" className={button === b ? 'on' : ''} onClick={() => setButton(b)}>
@@ -466,11 +471,11 @@ export function GestureMap(props: Props) {
         <div className="seg">
           <button type="button" className={mode === 'browse' ? 'on' : ''} onClick={() => setMode('browse')}>
             <MapIcon size={13} strokeWidth={2} />
-            浏览
+            {t('gmBrowse')}
           </button>
-          <button type="button" className={mode === 'try' ? 'on try' : ''} onClick={() => setMode('try')} title="在地图上画一笔，看会触发哪个手势 (T)">
+          <button type="button" className={mode === 'try' ? 'on try' : ''} onClick={() => setMode('try')} title={t('gmTryTitle')}>
             <Spline size={13} strokeWidth={2} />
-            试一试
+            {t('gmTry')}
           </button>
         </div>
         <span className="grow" />
@@ -482,7 +487,7 @@ export function GestureMap(props: Props) {
           {(Object.keys(BRACKET) as Region[]).map((z) => (
             <path key={z} className={gestures.some((g) => g.region === z) ? 'bracket on' : 'bracket'} d={BRACKET[z]} />
           ))}
-          {([[R1, '单笔'], [R2, '两笔'], [R3, '三笔及以上']] as const).map(([r, l], i) => {
+          {([[R1, t('gmRing1')], [R2, t('gmRing2')], [R3, t('gmRing3')]] as const).map(([r, l], i) => {
             const [lx, ly] = pol(-45, r)
             return (
               <Fragment key={l}>
@@ -498,13 +503,13 @@ export function GestureMap(props: Props) {
           {([['U', CX, CY - R3 - 32, 'middle'], ['D', CX, CY + R3 + 42, 'middle'], ['L', CX - R3 - 26, CY - 30, 'end'], ['R', CX + R3 + 26, CY - 30, 'start']] as const).map(
             ([d, x, y, an]) => (
               <text key={d} className="axl" x={x} y={y} textAnchor={an}>
-                {DIR_NAME[d]} <tspan>{ARROW[d]}</tspan>
+                {dirName(d)} <tspan>{ARROW[d]}</tspan>
               </text>
             ),
           )}
           {branches}
           <circle className="origin" cx={CX} cy={CY} r={5} />
-          <text className="originl" x={CX + 9} y={CY - 9}>起笔</text>
+          <text className="originl" x={CX + 9} y={CY - 9}>{t('gmOrigin')}</text>
           {nodes}
           {(Object.keys(ZPOS) as Region[]).map(zone)}
           {mode === 'try' && (
@@ -525,15 +530,15 @@ export function GestureMap(props: Props) {
       </div>
       <div className="st-f">
         <span>
-          <b>{pathItems.length}</b> 条轨迹 · <b>{freeSlots}</b> 个轨迹空位 · <b>{16 - zoneWheel.size}</b> 个边角空位 ·{' '}
-          <b className={conflicts ? 'bad' : ''}>{conflicts}</b> 个冲突手势
-          {elsewhere > 0 && ` · 另有 ${elsewhere} 个手势不在此按键的地图上`}
+          {rich(t('gmStatPaths', { n: pathItems.length }))} · {rich(t('gmStatFreeSlots', { n: freeSlots }))} · {rich(t('gmStatFreeCorners', { n: 16 - zoneWheel.size }))} ·{' '}
+          {rich(t('gmStatConflicts', { n: conflicts }), conflicts ? 'bad' : undefined)}
+          {elsewhere > 0 && ` · ${t('gmStatElsewhere', { n: elsewhere })}`}
         </span>
         <span className="grow" />
-        <span className="lg"><i />已设置</span>
-        <span className="lg"><i className="s" />当前选中</span>
-        <span className="lg"><i className="e" />空位</span>
-        <span className="lg"><i className="c" />冲突</span>
+        <span className="lg"><i />{t('stSet')}</span>
+        <span className="lg"><i className="s" />{t('gmLgSelected')}</span>
+        <span className="lg"><i className="e" />{t('gmLgEmpty')}</span>
+        <span className="lg"><i className="c" />{t('gmLgConflict')}</span>
       </div>
     </div>
   )

@@ -87,7 +87,7 @@ const config: Config = {
     gesture_hint_offset_y: 24,
     gesture_hint_topmost: true,
     toggle_hotkey: ['Ctrl', 'Alt', 'P'],
-    language: 'zh-CN',
+    language: 'auto',
     api_base: '',
     feedback_nickname: '',
     ai: {

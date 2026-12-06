@@ -10,6 +10,7 @@ use gesture_platform::{input, input_guard};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
+use crate::i18n;
 use crate::native_window::{self, Level};
 
 #[derive(Clone, Copy)]
@@ -57,7 +58,7 @@ pub fn screenshot(app: AppHandle) {
 
 pub fn record(app: AppHandle) {
     if let Err(error) = crate::recorder::begin_selection(&app) {
-        crate::engine::toast(&app, &format!("录屏失败：{error}"));
+        crate::engine::toast(&app, &i18n::t_with("b.cap.recFailed", &[("error", &error.to_string())]));
         return;
     }
     spawn(app, Mode::Record);
@@ -73,7 +74,7 @@ fn spawn(app: AppHandle, mode: Mode) {
                 crate::recorder::cancel_selection();
             }
             if active.mode != mode {
-                crate::engine::toast(&app, "已有框选窗口打开");
+                crate::engine::toast(&app, i18n::t("b.cap.openAlready"));
             }
             return;
         }
@@ -97,13 +98,9 @@ fn spawn(app: AppHandle, mode: Mode) {
 }
 
 fn report(app: &AppHandle, mode: Mode, error: anyhow::Error) {
-    let label = if mode == Mode::Screenshot {
-        "截图"
-    } else {
-        "录屏"
-    };
-    log::warn!("{label}失败：{error:#}");
-    crate::engine::toast(app, &format!("{label}失败：{error}"));
+    let key = if mode == Mode::Screenshot { "b.cap.shotFailed" } else { "b.cap.recFailed" };
+    log::warn!("{key}: {error:#}");
+    crate::engine::toast(app, &i18n::t_with(key, &[("error", &error.to_string())]));
 }
 
 struct RestoreOverlay(Option<WebviewWindow>);
@@ -125,7 +122,7 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
         let _ = gesture_platform::permissions::request_screen_capture();
         ensure!(
             gesture_platform::permissions::screen_capture_allowed(),
-            "请在系统设置中授予屏幕录制权限"
+            i18n::t("b.cap.needPerm")
         );
     }
     let handle = app.clone();
@@ -139,7 +136,7 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
         }
         Ok((monitors, RestoreOverlay(overlay)))
     })?;
-    ensure!(!monitors.is_empty(), "没有可用的显示器");
+    ensure!(!monitors.is_empty(), i18n::t("b.pin.noMonitor"));
     if restore.0.is_some() {
         std::thread::sleep(Duration::from_millis(80));
     }
@@ -163,7 +160,7 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
             .into_iter()
             .map(|task| {
                 task.join()
-                    .map_err(|_| anyhow::anyhow!("截图线程异常退出"))?
+                    .map_err(|_| anyhow::anyhow!(i18n::t("b.cap.threadDied")))?
             })
             .collect::<Result<Vec<_>>>()
     })?;
@@ -175,7 +172,7 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
         let active = current
             .as_mut()
             .filter(|active| active.id == id)
-            .context("选区已经关闭")?;
+            .context(i18n::t("b.cap.selClosed"))?;
         active.displays = displays;
         active.windows = windows;
     }
@@ -187,7 +184,7 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
                 label(id, monitor.id),
                 WebviewUrl::App("capture.html".into()),
             )
-            .title("框选区域 · Esc 取消")
+            .title(i18n::t("b.cap.selTitle"))
             .visible(false)
             .focused(false)
             .transparent(true)
@@ -225,9 +222,9 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
                     )
                 };
                 let error = if !ready && started.elapsed() >= Duration::from_secs(10) {
-                    Some(anyhow::anyhow!("框选窗口加载超时"))
+                    Some(anyhow::anyhow!(i18n::t("b.cap.selTimeout")))
                 } else if capture::monitors().ok().as_ref() != Some(&expected) {
-                    Some(anyhow::anyhow!("显示器布局已变化"))
+                    Some(anyhow::anyhow!(i18n::t("b.cap.layoutChanged")))
                 } else {
                     None
                 };
@@ -325,12 +322,12 @@ pub fn capture_init(window: WebviewWindow) -> Result<Init, String> {
         let active = current
             .as_ref()
             .filter(|active| active.id == id)
-            .context("选区已经关闭")?;
+            .context(i18n::t("b.cap.selClosed"))?;
         let display = active
             .displays
             .iter()
             .find(|d| d.monitor.id == index)
-            .context("显示器已断开")?;
+            .context(i18n::t("b.cap.monitorGone"))?;
         Ok(Init {
             mode: active.mode,
             monitor: display.monitor,
@@ -385,12 +382,12 @@ pub async fn capture_ready(window: WebviewWindow) -> Result<(), String> {
             let active = current
                 .as_mut()
                 .filter(|active| active.id == id)
-                .context("选区已经关闭")?;
+                .context(i18n::t("b.cap.selClosed"))?;
             let display = active
                 .displays
                 .iter_mut()
                 .find(|d| d.monitor.id == index)
-                .context("显示器已断开")?;
+                .context(i18n::t("b.cap.monitorGone"))?;
             display.ready = true;
             if active.started || active.displays.iter().any(|d| !d.ready) {
                 return Ok(());
@@ -404,13 +401,13 @@ pub async fn capture_ready(window: WebviewWindow) -> Result<(), String> {
         };
         if capture::monitors()? != monitors {
             abort(&owner, id);
-            anyhow::bail!("显示器布局已变化");
+            anyhow::bail!(i18n::t("b.cap.layoutChanged"));
         }
         let focused = native_window::near_monitor(&monitors, input::cursor_pos());
         for monitor in monitors {
             let window = owner
                 .get_webview_window(&label(id, monitor.id))
-                .context("框选窗口已关闭")?;
+                .context(i18n::t("b.cap.selWinClosed"))?;
             window.show()?;
             native_window::configure(&window, Level::Capture)?;
             if focused == Some(monitor) {
@@ -474,16 +471,16 @@ fn active_area(window: &WebviewWindow, rect: Rect, mode: Mode) -> Result<(u32, A
     let active = current
         .as_ref()
         .filter(|active| active.id == id && active.mode == mode)
-        .context("选区已经关闭")?;
+        .context(i18n::t("b.cap.selClosed"))?;
     let monitor = active
         .displays
         .iter()
         .find(|d| d.monitor.id == index)
-        .context("显示器已断开")?
+        .context(i18n::t("b.cap.monitorGone"))?
         .monitor;
     ensure!(
         rect.intersection(monitor.bounds) == Some(rect) && rect.w >= 16 && rect.h >= 16,
-        "截图区域至少为 16 × 16 像素，且必须位于同一显示器"
+        i18n::t("b.cap.tooSmall")
     );
     Ok((id, Area { monitor, rect }))
 }
@@ -500,7 +497,7 @@ pub fn capture_stage(
         let active = current
             .as_mut()
             .filter(|s| s.id == id && s.editing.is_none())
-            .context("已经进入截图编辑")?;
+            .context(i18n::t("b.cap.editStarted"))?;
         active.editing = Some(area.monitor.id);
         for display in &active.displays {
             if display.monitor.id != area.monitor.id {
@@ -525,7 +522,7 @@ pub async fn capture_done(
     let app = window.app_handle().clone();
     let owner = app.clone();
     native_window::on_main(&app, move || {
-        ensure!(finish(&owner, id) == Some(Mode::Record), "录屏选区已关闭");
+        ensure!(finish(&owner, id) == Some(Mode::Record), i18n::t("b.cap.recSelClosed"));
         Ok(())
     })
     .map_err(|e| e.to_string())?;
@@ -561,7 +558,7 @@ pub async fn capture_export(
             .as_ref()
             .is_some_and(|s| s.id == current_id && s.editing == Some(display))
         {
-            return Err("截图编辑已关闭".into());
+            return Err(i18n::t("b.cap.editClosed").into());
         }
     }
     let app = window.app_handle().clone();

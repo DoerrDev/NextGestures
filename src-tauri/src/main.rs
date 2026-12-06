@@ -7,6 +7,7 @@ mod commands;
 mod config_io;
 mod engine;
 mod feedback;
+mod i18n;
 mod image_io;
 mod native_window;
 mod overlay;
@@ -26,6 +27,8 @@ use gesture_platform::{hook, hotkey};
 use state::AppState;
 
 struct TrayToggles {
+    open: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
     gestures: CheckMenuItem<Wry>,
     shortcuts_paused: CheckMenuItem<Wry>,
 }
@@ -37,24 +40,24 @@ pub fn set_enabled(app: &AppHandle, on: bool) {
         let _ = toggles.gestures.set_checked(on);
     }
     let _ = app.emit("enabled:changed", on);
-    engine::toast(app, if on { "手势已启用" } else { "手势已停用" });
+    engine::toast(app, if on { i18n::t("toast.gesturesOn") } else { i18n::t("toast.gesturesOff") });
 }
 
 fn toggle_shortcuts(app: &AppHandle) {
     let state = app.state::<AppState>();
     let message = match state.toggle_shortcuts_paused() {
-        Ok(true) => "快捷键已暂停".into(),
+        Ok(true) => i18n::t("toast.hotkeysPaused").to_string(),
         Ok(false) => {
             let failed = hotkey::failures();
             if failed.is_empty() {
-                "快捷键已恢复".into()
+                i18n::t("toast.hotkeysResumed").to_string()
             } else {
-                format!("快捷键已恢复，以下组合键被占用：{}", failed.join("、"))
+                i18n::t("toast.hotkeysResumedBusy").replace("{}", &failed.join(i18n::t("listSep")))
             }
         }
         Err(error) => {
             log::warn!("切换快捷键暂停状态失败: {error:#}");
-            "切换快捷键暂停状态失败".into()
+            i18n::t("toast.hotkeysToggleFailed").to_string()
         }
     };
     let _ = app
@@ -93,6 +96,7 @@ fn main() {
     // 必须在 Builder 构建窗口之前注入，否则前端首帧 invoke 会拿不到 State
     let dir = data_dir().join("com.nextgestures.app");
     let state = AppState::load(dir.join("config.toml")).expect("加载配置失败");
+    i18n::set(&state.config.read().unwrap().settings.language);
 
     let builder = tauri::Builder::default()
         // 默认情况下窗口聚焦时会注册 Raw Input，此时系统不再回调本进程的低级键盘钩子，
@@ -282,19 +286,29 @@ pub fn notify_main_visibility(app: &AppHandle, visible: bool) {
     let _ = app.emit_to(settings_window::LABEL, "main:visibility", visible);
 }
 
+/// 语言切换后刷新托盘菜单文字
+pub fn refresh_tray_texts(app: &AppHandle) {
+    if let Some(items) = app.try_state::<TrayToggles>() {
+        let _ = items.open.set_text(i18n::t("tray.settings"));
+        let _ = items.gestures.set_text(i18n::t("tray.enabled"));
+        let _ = items.shortcuts_paused.set_text(i18n::t("tray.shortcutsPaused"));
+        let _ = items.quit.set_text(i18n::t("tray.quit"));
+    }
+}
+
 fn build_tray(app: &mut App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "settings", i18n::t("tray.settings"), true, None::<&str>)?;
     let gestures =
-        CheckMenuItem::with_id(app, "enabled", "启用手势", true, hook::is_enabled(), None::<&str>)?;
+        CheckMenuItem::with_id(app, "enabled", i18n::t("tray.enabled"), true, hook::is_enabled(), None::<&str>)?;
     let shortcuts_paused = CheckMenuItem::with_id(
         app,
         "shortcuts-paused",
-        "暂停快捷键",
+        i18n::t("tray.shortcutsPaused"),
         true,
         app.state::<AppState>().shortcuts_paused(),
         None::<&str>,
     )?;
-    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", i18n::t("tray.quit"), true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -307,6 +321,8 @@ fn build_tray(app: &mut App) -> tauri::Result<()> {
     )?;
 
     app.manage(TrayToggles {
+        open,
+        quit,
         gestures,
         shortcuts_paused,
     });

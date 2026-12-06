@@ -302,6 +302,7 @@ pub struct Settings {
     pub gesture_hint_topmost: bool,
     /// 开关手势的全局快捷键，如 ["ctrl", "alt", "g"]；空表示未设置
     pub toggle_hotkey: Vec<String>,
+    /// 界面语言：具体语言码（zh-CN / zh-TW / en）或 "auto"（跟随系统）
     pub language: String,
     /// 统计 / 用户反馈后端地址
     pub api_base: String,
@@ -329,7 +330,7 @@ impl Default for Settings {
             gesture_hint_offset_y: 0,
             gesture_hint_topmost: true,
             toggle_hotkey: vec![],
-            language: "zh-CN".into(),
+            language: "auto".into(),
             api_base: "https://software.sayhey.top".into(),
             feedback_nickname: String::new(),
             ai: AiSettings::default(),

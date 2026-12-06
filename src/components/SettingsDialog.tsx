@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Info, MessageCircle, MessageSquareText, MousePointer2, Pipette, Spline, X } from 'lucide-react'
 import { api, TRIGGERS, type Point, type Settings, type TriggerButton, type VirtualScreenSize } from '../api'
 import { t, type Key } from '../i18n'
+import { TRIGGER_SHORT } from '../gestureMeta'
 import { HotkeyRecorder } from './HotkeyRecorder'
 import { StrokeCanvas } from './StrokeCanvas'
 import { FeedbackPane } from './FeedbackPane'
@@ -14,13 +15,6 @@ interface Props {
   unread: number
   onSave: (settings: Settings) => void
   onClose: () => void
-}
-
-const TRIGGER_LABEL: Record<TriggerButton, string> = {
-  Right: '右键',
-  Middle: '中键',
-  X1: '侧键 1',
-  X2: '侧键 2',
 }
 
 const PALETTE = [
@@ -231,7 +225,7 @@ export function SettingsDialog({ initial, configPath, unread, onSave, onClose }:
                         checked={s.trigger_buttons.includes(b)}
                         onChange={(e) => toggleTrigger(b, e.target.checked)}
                       />
-                      {TRIGGER_LABEL[b]}
+                      {TRIGGER_SHORT[b]}
                     </label>
                   ))}
                 </div>

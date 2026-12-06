@@ -4414,3 +4414,23 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
   flex: none;
   margin-left: auto;
 }
+
+/* 侧栏底部语言切换 */
+.nv-lang {
+  cursor: default;
+}
+
+.nv-lang select {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+.compact .nv-lang select {
+  display: none;
+}

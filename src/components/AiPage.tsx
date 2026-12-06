@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Check, Plug, Plus, Search, TextCursorInput, Trash2, X } from 'lucide-react'
 import type { AiAction, AiSettings, Profile } from '../api'
 import { ALL_AI_ICON_NAMES, COMMON_AI_ICONS, DEFAULT_AI_ICON, aiIcon } from './aiIcons'
+import { t } from '../i18n'
 
 const SELECTION = '{{selection}}'
 
@@ -39,13 +40,13 @@ function IconPicker({ value, onChange }: { value: string; onChange: (icon: strin
     <div>
       <div className="ai-icons">
         {shown.map(cell)}
-        <button type="button" className={more ? 'ai-ico on' : 'ai-ico'} title="更多图标" aria-expanded={more}
+        <button type="button" className={more ? 'ai-ico on' : 'ai-ico'} title={t('aiMoreIcons')} aria-expanded={more}
           onClick={() => setMore(!more)}>…</button>
       </div>
       {more && (
         <div className="ai-icon-more">
           <label className="ai-search"><Search size={14} />
-            <input type="text" value={q} placeholder="搜索图标，如 Mail" onChange={(e) => setQ(e.target.value)} />
+            <input type="text" value={q} placeholder={t('aiSearchIconPh')} onChange={(e) => setQ(e.target.value)} />
           </label>
           <div className="ai-icons">{results.map(cell)}</div>
         </div>
@@ -77,25 +78,25 @@ function ServiceDialog({ saved, onSave, onClose }: {
     <div className="mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog narrow">
         <div className="dialog-head">
-          <h2>AI 服务</h2>
-          <button type="button" className="btn-icon" onClick={onClose} title="关闭"><X size={16} /></button>
+          <h2>{t('aiService')}</h2>
+          <button type="button" className="btn-icon" onClick={onClose} title={t('close')}><X size={16} /></button>
         </div>
         <div className="dialog-body">
-          <div className="field"><label htmlFor="ai-base-url">OpenAI 兼容接口地址</label>
+          <div className="field"><label htmlFor="ai-base-url">{t('aiBaseUrl')}</label>
             <input id="ai-base-url" type="url" value={s.base_url} placeholder="https://api.openai.com/v1" spellCheck={false}
               onChange={(e) => setS({ ...s, base_url: e.target.value })} /></div>
-          <div className="field"><label htmlFor="ai-api-key">API 密钥</label>
+          <div className="field"><label htmlFor="ai-api-key">{t('aiApiKey')}</label>
             <input id="ai-api-key" type="password" value={s.api_key} autoComplete="off"
               onChange={(e) => setS({ ...s, api_key: e.target.value })} /></div>
-          <div className="field"><label htmlFor="ai-model">模型</label>
+          <div className="field"><label htmlFor="ai-model">{t('aiModel')}</label>
             <input id="ai-model" type="text" value={s.model} spellCheck={false}
               onChange={(e) => setS({ ...s, model: e.target.value })} /></div>
-          <p className="field-note">触发 AI 动作时，选中文字将发送到这里配置的服务。</p>
+          <p className="field-note">{t('aiServiceNote')}</p>
           {error && <p className="error">{error}</p>}
         </div>
         <div className="dialog-foot">
-          <button type="button" className="btn-outline subtle" onClick={onClose}>取消</button>
-          <button type="button" className="btn-primary" onClick={() => void submit()}><Check size={16} />保存</button>
+          <button type="button" className="btn-outline subtle" onClick={onClose}>{t('cancel')}</button>
+          <button type="button" className="btn-primary" onClick={() => void submit()}><Check size={16} />{t('save')}</button>
         </div>
       </div>
     </div>
@@ -150,7 +151,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
       select('')
       setError('')
     } catch (e) {
-      setDeleteError(`删除失败：${e}`)
+      setDeleteError(t('aiDeleteFailed', { err: String(e) }))
     } finally {
       setDeleting(false)
     }
@@ -177,7 +178,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
     const bad = list.find((a) => !a.name.trim() || !a.prompt.includes(SELECTION))
     if (bad) {
       select(bad.id)
-      setError(`请为「${bad.name || '新动作'}」填写名称，并在 Prompt 中插入选中文字`)
+      setError(t('aiNeedNameOrSel', { name: bad.name || t('aiNewAction') }))
       return
     }
     setBusy(true)
@@ -197,23 +198,23 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
   return (
     <div className="ai-page">
       <header className="ai-top">
-        <h2>AI 动作</h2>
+        <h2>{t('navAi')}</h2>
         <span className={configured ? 'ai-chip ok' : 'ai-chip'}>
-          <span className="ai-dot" />{configured ? saved.model || '已配置' : '服务未配置'}
+          <span className="ai-dot" />{configured ? saved.model || t('aiConfigured') : t('aiNotConfigured')}
         </span>
         <span className="grow" />
         <button type="button" className="btn-outline btn-sm" onClick={() => setServiceOpen(true)}>
-          <Plug size={14} strokeWidth={2} />AI 服务
+          <Plug size={14} strokeWidth={2} />{t('aiService')}
         </button>
         <button type="button" className="btn-primary btn-sm" onClick={add}>
-          <Plus size={14} strokeWidth={2} />新增动作
+          <Plus size={14} strokeWidth={2} />{t('aiAddAction')}
         </button>
       </header>
 
       <div className="ai-body">
         <aside className="ai-list">
-          <div className="side-label">我的动作</div>
-          {list.length === 0 && <p className="field-note">还没有动作，点右上角「新增动作」。</p>}
+          <div className="side-label">{t('aiMyActions')}</div>
+          {list.length === 0 && <p className="field-note">{t('aiEmptyList')}</p>}
           {list.map((a) => {
             const Icon = aiIcon(a.icon)
             const n = countBindings(a.id).length
@@ -222,8 +223,8 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
                 onClick={() => { select(a.id); setError('') }}>
                 <span className="ai-ico"><Icon size={18} strokeWidth={2} /></span>
                 <span className="ai-item-text">
-                  <b>{a.name || '新动作'}</b>
-                  <small>{a.mode === 'replace' ? '替换选中文字' : '气泡显示'} · {n ? `${n} 个手势` : '未绑定'}</small>
+                  <b>{a.name || t('aiNewAction')}</b>
+                  <small>{t('aiItemMeta', { mode: a.mode === 'replace' ? t('aiModeReplace') : t('aiModeBubble'), binding: n ? t('aiGestureCount', { n }) : t('aiUnbound') })}</small>
                 </span>
               </button>
             )
@@ -233,64 +234,64 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
         {action ? (
           <section className="ai-edit">
             <div className="ai-form">
-              <div className="field"><label htmlFor="ai-name">名称</label>
+              <div className="field"><label htmlFor="ai-name">{t('colName')}</label>
                 <input id="ai-name" type="text" value={action.name} maxLength={80} autoFocus={!action.name}
                   onChange={(e) => update({ name: e.target.value })} /></div>
-              <div className="field"><label>图标</label>
+              <div className="field"><label>{t('aiIcon')}</label>
                 <IconPicker value={action.icon ?? ''} onChange={(icon) => update({ icon })} /></div>
               <div className="field">
                 <div className="ai-row"><label htmlFor="custom-prompt">Prompt</label>
                   <button type="button" className="btn-outline btn-sm" onMouseDown={(e) => e.preventDefault()} onClick={insert}>
-                    <TextCursorInput size={14} />插入选中文字
+                    <TextCursorInput size={14} />{t('aiInsertSelection')}
                   </button></div>
                 <textarea ref={input} id="custom-prompt" rows={7} value={action.prompt}
                   onChange={(e) => update({ prompt: e.target.value })} />
               </div>
-              <div className="field"><label>结果处理</label>
+              <div className="field"><label>{t('aiResultHandling')}</label>
                 <div className="ai-seg" role="radiogroup">
                   {(['bubble', 'replace'] as const).map((m) => (
                     <button key={m} type="button" role="radio" aria-checked={action.mode === m}
                       className={action.mode === m ? 'on' : ''} onClick={() => update({ mode: m })}>
-                      {m === 'bubble' ? '气泡显示' : '替换选中文字'}
+                      {m === 'bubble' ? t('aiModeBubble') : t('aiModeReplace')}
                     </button>
                   ))}
                 </div></div>
               <div className="field">
                 <label className="check ai-check">
                   <input type="checkbox" checked={!!action.notes} onChange={(e) => update({ notes: e.target.checked })} />
-                  单独显示说明
+                  {t('aiShowNotes')}
                 </label>
-                <p className="field-note">回复中单独一行 <code>&lt;notes&gt;</code> 之后的内容作为说明卡片显示；替换选中文字时只粘贴它之前的正文。需要在 Prompt 里要求 AI 按此格式输出。</p>
+                <p className="field-note">{t('aiNotesHint1')}<code>&lt;notes&gt;</code>{t('aiNotesHint2')}</p>
               </div>
-              <p className="field-note">{bindings.length ? '已绑定手势：' + bindings.join('、') : '尚未绑定手势'}</p>
+              <p className="field-note">{bindings.length ? t('aiBoundGestures', { list: bindings.join('、') }) : t('aiUnboundGestures')}</p>
               {error && <p className="error">{error}</p>}
               <div className="ai-foot">
                 <button type="button" className="btn-outline" disabled={busy} onClick={() => {
                   setDeleteError('')
                   deleteDialog.current?.showModal()
-                }}><Trash2 size={16} />删除</button>
+                }}><Trash2 size={16} />{t('remove')}</button>
                 <span className="grow" />
-                <button type="button" className="btn-outline" disabled={busy} onClick={() => void save(true)}>保存并绑定手势</button>
+                <button type="button" className="btn-outline" disabled={busy} onClick={() => void save(true)}>{t('aiSaveAndBind')}</button>
                 <button type="button" className="btn-primary" disabled={busy || !dirty} onClick={() => void save()}>
-                  <Check size={16} />保存</button>
+                  <Check size={16} />{t('save')}</button>
               </div>
             </div>
 
             <div className="ai-preview">
-              <div className="side-label">实时预览</div>
-              <div className="field"><label htmlFor="ai-sample">示例选文</label>
+              <div className="side-label">{t('aiLivePreview')}</div>
+              <div className="field"><label htmlFor="ai-sample">{t('aiSampleText')}</label>
                 <input id="ai-sample" type="text" value={sample} onChange={(e) => setSample(e.target.value)} /></div>
-              <div className="side-label">最终发送的 Prompt</div>
+              <div className="side-label">{t('aiFinalPrompt')}</div>
               <pre className="ai-bubble">{action.prompt.split(SELECTION).join(sample)}</pre>
               <p className="field-note">
-                {action.mode === 'replace' ? '结果将替换选中文字' : '结果将以气泡显示'}
-                {action.notes ? '，说明单独显示' : ''}
+                {action.mode === 'replace' ? t('aiResultReplace') : t('aiResultBubble')}
+                {action.notes ? t('aiNotesSeparate') : ''}
               </p>
             </div>
           </section>
         ) : (
-          <section className="ai-edit empty"><p>选择左侧动作，或新增一个 AI 动作。</p>
-            {dirty && <button type="button" className="btn-primary" disabled={busy} onClick={() => void save()}><Check size={16} />保存</button>}
+          <section className="ai-edit empty"><p>{t('aiPickHint')}</p>
+            {dirty && <button type="button" className="btn-primary" disabled={busy} onClick={() => void save()}><Check size={16} />{t('save')}</button>}
             {error && <p className="error">{error}</p>}
           </section>
         )}
@@ -298,16 +299,16 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
 
       {action && <dialog ref={deleteDialog} className="dialog ai-delete-dialog" aria-labelledby="delete-action-title" aria-describedby="delete-action-description"
         onCancel={(e) => { if (deleting) e.preventDefault() }}>
-        <div className="dialog-head"><h2 id="delete-action-title">删除 AI 动作</h2></div>
+        <div className="dialog-head"><h2 id="delete-action-title">{t('aiDeleteTitle')}</h2></div>
         <div className="dialog-body" id="delete-action-description">
-          确认删除「<strong>{action.name || '新动作'}</strong>」？
-          {bindings.length > 0 && <p>绑定此动作的 {bindings.length} 个手势将解除绑定并停用。</p>}
+          {t('aiConfirmDelete1')}<strong>{action.name || t('aiNewAction')}</strong>{t('aiConfirmDelete2')}
+          {bindings.length > 0 && <p>{t('aiBindingsRelease', { n: bindings.length })}</p>}
           {deleteError && <p className="error" role="alert">{deleteError}</p>}
         </div>
         <div className="dialog-foot">
-          <button type="button" className="btn-outline" autoFocus disabled={deleting} onClick={() => deleteDialog.current?.close()}>取消</button>
+          <button type="button" className="btn-outline" autoFocus disabled={deleting} onClick={() => deleteDialog.current?.close()}>{t('cancel')}</button>
           <button type="button" className="btn-primary danger" disabled={deleting} onClick={() => void remove()}>
-            <Trash2 size={16} />{deleting ? '正在删除…' : '确认删除'}
+            <Trash2 size={16} />{deleting ? t('aiDeleting') : t('aiConfirmDeleteBtn')}
           </button>
         </div>
       </dialog>}

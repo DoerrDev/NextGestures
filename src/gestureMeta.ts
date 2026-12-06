@@ -1,6 +1,7 @@
 import type { Action, Gesture, Point, Region, TriggerButton } from './api'
 import { hasHotkey } from './api'
 import { score } from './conflicts'
+import { t } from './i18n'
 
 /* ---------- 轨迹方向 ---------- */
 
@@ -167,11 +168,12 @@ export function triggerKind(g: Gesture): TriggerKind {
   return 'none'
 }
 
+/** 用 getter 惰性取文案：切换语言后无需重建对象 */
 export const TRIGGER_SHORT: Record<TriggerButton, string> = {
-  Right: '右键',
-  Middle: '中键',
-  X1: '侧键 1',
-  X2: '侧键 2',
+  get Right() { return t('trigRight') },
+  get Middle() { return t('trigMiddle') },
+  get X1() { return t('trigX1') },
+  get X2() { return t('trigX2') },
 }
 
 export const REGION_ARROW: Record<Region, string> = {
@@ -221,22 +223,22 @@ export const CAT_COLOR: Record<ActCat, string> = {
 }
 
 export const CAT_LABEL: Record<ActCat, string> = {
-  key: '按键',
-  url: '网址',
-  app: '程序',
-  tool: '工具',
-  ai: 'AI',
-  other: '其他',
+  get key() { return t('catKey') },
+  get url() { return t('catUrl') },
+  get app() { return t('catApp') },
+  get tool() { return t('catTool') },
+  get ai() { return t('catAi') },
+  get other() { return t('catOther') },
 }
 
 /** 列表分组标题，顺序即分组顺序 */
-export const CAT_GROUP: [ActCat, string][] = [
-  ['key', '按键与快捷键'],
-  ['url', '网址与请求'],
-  ['app', '启动程序'],
-  ['tool', '截图与录屏'],
-  ['ai', 'AI 动作'],
-  ['other', '其他'],
+export const catGroups = (): [ActCat, string][] => [
+  ['key', t('grpKey')],
+  ['url', t('grpUrl')],
+  ['app', t('grpApp')],
+  ['tool', t('grpTool')],
+  ['ai', t('grpAi')],
+  ['other', t('catOther')],
 ]
 
 /* ---------- 试一试：用与后端相同的打分规则匹配一笔 ---------- */

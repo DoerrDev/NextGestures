@@ -28,7 +28,7 @@ pub fn set_enabled(enabled: bool) -> Result<(), String> {
     unsafe {
         let mut hkey = Default::default();
         if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_KEY, None, KEY_WRITE, &mut hkey) != ERROR_SUCCESS {
-            return Err("打开注册表项失败".into());
+            return Err(crate::i18n::t("a.autostart.regOpen").into());
         }
         let result = if enabled {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -40,7 +40,7 @@ pub fn set_enabled(enabled: bool) -> Result<(), String> {
         };
         let _ = RegCloseKey(hkey);
         if result != ERROR_SUCCESS {
-            return Err("写入注册表失败".into());
+            return Err(crate::i18n::t("a.autostart.regWrite").into());
         }
     }
     Ok(())

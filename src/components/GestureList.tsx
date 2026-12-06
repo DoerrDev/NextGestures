@@ -1,6 +1,6 @@
 import { Copy, Power, PowerOff, Trash2 } from 'lucide-react'
 import { hotkeyLabel, type AiAction, type Gesture } from '../api'
-import { actionCat, arrows, CAT_GROUP, REGION_ARROW, seqOf, TRIGGER_SHORT } from '../gestureMeta'
+import { actionCat, arrows, catGroups, REGION_ARROW, seqOf, TRIGGER_SHORT } from '../gestureMeta'
 import { t } from '../i18n'
 import { keyLabel } from '../keyLabels'
 import { describeAction } from './ActionEditor'
@@ -43,7 +43,7 @@ export function TriggerTags({ g, hotkeyFailures }: { g: Gesture; hotkeyFailures:
   if (g.wheel.length > 0) {
     tags.push({ key: 'w', node: `${t('wheel')} ${g.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}` })
   }
-  if (g.left_click) tags.push({ key: 'l', node: '左键收尾' })
+  if (g.left_click) tags.push({ key: 'l', node: t('gmLeftClickTag') })
   const hotkey = g.hotkey ?? []
   return (
     <>
@@ -54,7 +54,7 @@ export function TriggerTags({ g, hotkeyFailures }: { g: Gesture; hotkeyFailures:
       ))}
       {hotkey.length > 0 && (
         <>
-          {tags.length > 0 && <span className="or">或</span>}
+          {tags.length > 0 && <span className="or">{t('gmOr')}</span>}
           <Keys keys={hotkey} busy={hotkeyFailures.includes(hotkeyLabel(hotkey))} />
         </>
       )}
@@ -98,7 +98,7 @@ export function GestureList(props: Props) {
 
   return (
     <div className="list" role="listbox" aria-label={t('gestureList')}>
-      {CAT_GROUP.map(([cat, title]) => {
+      {catGroups().map(([cat, title]) => {
         const rows = all.filter((g) => actionCat(g.action) === cat)
         if (!rows.length) return null
         return (

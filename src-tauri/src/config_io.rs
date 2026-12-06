@@ -17,8 +17,9 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 #[cfg(windows)]
 use windows::Win32::UI::Controls::Dialogs::*;
 #[cfg(windows)]
-use windows::core::{PWSTR, w};
+use windows::core::{PCWSTR, PWSTR, w};
 
+use crate::i18n;
 use crate::state::AppState;
 
 type R<T> = Result<T, String>;
@@ -73,14 +74,21 @@ fn file_dialog(owner: usize, save: bool, default_name: &str) -> Result<Option<Pa
     for (slot, unit) in file.iter_mut().zip(default_name.encode_utf16()) {
         *slot = unit;
     }
+    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let filter = wide(&format!(
+        "{} (*.toml)\0*.toml\0{} (*.*)\0*.*\0",
+        i18n::t("a.io.filterName"),
+        i18n::t("a.io.allFiles")
+    ));
+    let title = wide(i18n::t(if save { "a.io.exportTitle" } else { "a.io.importTitle" }));
     let mut dialog = OPENFILENAMEW {
         lStructSize: size_of::<OPENFILENAMEW>() as u32,
         hwndOwner: HWND(owner as *mut std::ffi::c_void),
-        lpstrFilter: w!("NextGestures 配置 (*.toml)\0*.toml\0所有文件 (*.*)\0*.*\0"),
+        lpstrFilter: PCWSTR(filter.as_ptr()),
         nFilterIndex: 1,
         lpstrFile: PWSTR(file.as_mut_ptr()),
         nMaxFile: file.len() as u32,
-        lpstrTitle: if save { w!("导出配置") } else { w!("导入配置") },
+        lpstrTitle: PCWSTR(title.as_ptr()),
         lpstrDefExt: w!("toml"),
         Flags: OFN_EXPLORER
             | OFN_NOCHANGEDIR
@@ -93,7 +101,7 @@ fn file_dialog(owner: usize, save: bool, default_name: &str) -> Result<Option<Pa
     };
     if !ok.as_bool() {
         let code = unsafe { CommDlgExtendedError() }.0;
-        ensure!(code == 0, "打开文件窗口失败（0x{code:04x}）");
+        ensure!(code == 0, i18n::t_with("a.io.dialogFailed", &[("code", &format!("{code:04x}"))]));
         return Ok(None);
     }
     let end = file.iter().position(|&c| c == 0).unwrap_or(file.len());
@@ -106,14 +114,14 @@ fn file_dialog(owner: AppHandle, save: bool, default_name: &str) -> Result<Optio
     let builder = owner
         .dialog()
         .file()
-        .add_filter("NextGestures 配置", &["toml"])
-        .set_title(if save { "导出配置" } else { "导入配置" });
+        .add_filter(i18n::t("a.io.filterName"), &["toml"])
+        .set_title(i18n::t(if save { "a.io.exportTitle" } else { "a.io.importTitle" }));
     let picked = if save {
         builder.set_file_name(default_name).blocking_save_file()
     } else {
         builder.blocking_pick_file()
     };
-    picked.map(|p| p.into_path().context("无效的文件路径")).transpose()
+    picked.map(|p| p.into_path().context(i18n::t("a.io.badPath"))).transpose()
 }
 
 async fn dialog(owner: Owner, save: bool, default_name: String) -> R<Option<PathBuf>> {
@@ -147,7 +155,7 @@ pub async fn export_config(
     let Some(path) = dialog(owner(&window)?, true, name).await? else {
         return Ok(None);
     };
-    std::fs::write(&path, text).with_context(|| format!("写入失败: {}", path.display())).map_err(err)?;
+    std::fs::write(&path, text).with_context(|| i18n::t_with("a.io.writeFailed", &[("path", &path.display().to_string())])).map_err(err)?;
     Ok(Some(path.display().to_string()))
 }
 
@@ -169,7 +177,7 @@ pub struct ImportPreview {
 }
 
 fn read_bundle(path: &str) -> Result<transfer::Bundle> {
-    let text = std::fs::read_to_string(path).with_context(|| format!("读取失败: {path}"))?;
+    let text = std::fs::read_to_string(path).with_context(|| i18n::t_with("a.io.readFailed", &[("path", path)]))?;
     transfer::parse(&text)
 }
 
@@ -202,6 +210,8 @@ pub fn import_config(app: AppHandle, state: State<AppState>, path: String, mode:
         })
         .map_err(err)?;
     let _ = crate::overlay::apply_z_order(&app);
+    crate::i18n::set(&state.config.read().unwrap().settings.language);
+    crate::refresh_tray_texts(&app);
     let _ = app.emit("config:changed", ());
     Ok(report.unwrap_or_default())
 }
@@ -218,7 +228,7 @@ fn backup(config: &Path) -> Result<()> {
     let dir = backup_dir(config);
     std::fs::create_dir_all(&dir)?;
     let target = dir.join(format!("config-{}.toml", now("", "-", "")));
-    std::fs::copy(config, &target).with_context(|| format!("备份当前配置失败: {}", target.display()))?;
+    std::fs::copy(config, &target).with_context(|| i18n::t_with("a.io.backupFailed", &[("path", &target.display().to_string())]))?;
     let mut old: Vec<PathBuf> = std::fs::read_dir(&dir)?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("config-") && n.ends_with(".toml")))

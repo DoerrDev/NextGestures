@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
+use crate::i18n;
 use gesture_core::{Action, AiSettings};
 use serde_json::{Value, json};
 use tauri::AppHandle;
@@ -25,8 +26,8 @@ struct Mode {
 
 impl Mode {
     fn for_action(action: &Action, ai: &AiSettings) -> Result<Self> {
-        let Action::AiCustom { id } = action else { bail!("动作类型错误") };
-        let (index, action) = ai.actions.iter().enumerate().find(|(_, a)| a.id == *id).context("AI 动作已删除")?;
+        let Action::AiCustom { id } = action else { bail!(i18n::t("c.ai.wrongAction")) };
+        let (index, action) = ai.actions.iter().enumerate().find(|(_, a)| a.id == *id).context(i18n::t("c.ai.actionDeleted"))?;
         Ok(Self {
             index,
             replace: action.mode == gesture_core::ResultMode::Replace,
@@ -37,22 +38,22 @@ impl Mode {
 
 fn endpoint(base_url: &str) -> Result<reqwest::Url> {
     let base = base_url.trim().trim_end_matches('/');
-    let mut url = reqwest::Url::parse(base).context("AI 接口地址格式错误")?;
+    let mut url = reqwest::Url::parse(base).context(i18n::t("c.ai.urlInvalid"))?;
     ensure!(
         matches!(url.scheme(), "http" | "https"),
-        "AI 接口地址须使用 HTTP 或 HTTPS"
+        i18n::t("c.ai.urlScheme")
     );
-    ensure!(url.host().is_some(), "AI 接口地址缺少主机名");
+    ensure!(url.host().is_some(), i18n::t("c.ai.urlNoHost"));
     ensure!(
         url.query().is_none()
             && url.fragment().is_none()
             && url.username().is_empty()
             && url.password().is_none(),
-        "AI 接口请填写基本地址"
+        i18n::t("c.ai.urlNotBase")
     );
     if !url.path().ends_with("/chat/completions") {
         url.path_segments_mut()
-            .map_err(|_| anyhow::anyhow!("AI 接口地址格式错误"))?
+            .map_err(|_| anyhow::anyhow!(i18n::t("c.ai.urlInvalid")))?
             .push("chat")
             .push("completions");
     }
@@ -66,7 +67,7 @@ async fn request(
     source: &str,
     on_delta: impl FnMut(&str) -> Result<()>,
 ) -> Result<String> {
-    ensure!(source.len() <= 256 * 1024, "选中的文字过长，请缩短选区");
+    ensure!(source.len() <= 256 * 1024, i18n::t("c.ai.selectionTooLong"));
     let mut client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(60))
@@ -80,7 +81,7 @@ async fn request(
     let client = client.build()?;
     let template = &config.actions[mode.index].prompt;
     let count = template.matches("{{selection}}").count();
-    ensure!(count > 0 && template.len().saturating_add(source.len().saturating_mul(count)) <= 2 * 1024 * 1024, "请检查 Prompt 占位符或缩短选文");
+    ensure!(count > 0 && template.len().saturating_add(source.len().saturating_mul(count)) <= 2 * 1024 * 1024, i18n::t("c.ai.promptTooLarge"));
     let messages = json!([{"role":"user", "content":template.replace("{{selection}}", source)}]);
     let body = json!({
         "model": config.model.trim(),
@@ -100,23 +101,23 @@ async fn request(
     }
     let mut response = req.send().await.map_err(|error| {
         if error.is_timeout() {
-            anyhow::anyhow!("AI 请求超时")
+            anyhow::anyhow!(i18n::t("c.ai.timeout"))
         } else {
-            anyhow::anyhow!("连接 AI 接口失败，请检查地址及网络")
+            anyhow::anyhow!(i18n::t("c.ai.connectFailed"))
         }
     })?;
     if !response.status().is_success() {
         let status = response.status().as_u16();
         match status {
-            401 | 403 => bail!("AI 接口鉴权失败（HTTP {status}），请检查 API Key"),
-            404 => bail!("AI 接口地址或模型不存在（HTTP 404）"),
-            429 => bail!("AI 接口请求受限（HTTP 429），请稍后重试"),
-            _ => bail!("AI 接口请求失败（HTTP {status}）"),
+            401 | 403 => bail!(i18n::t_with("c.ai.authFailed", &[("status", &status.to_string())])),
+            404 => bail!(i18n::t("c.ai.notFound")),
+            429 => bail!(i18n::t("c.ai.rateLimited")),
+            _ => bail!(i18n::t_with("c.ai.requestFailed", &[("status", &status.to_string())])),
         }
     }
     let mut parser = ResponseParser::new(on_delta);
     while !parser.done {
-        let Some(bytes) = response.chunk().await.context("读取 AI 响应失败")? else {
+        let Some(bytes) = response.chunk().await.context(i18n::t("c.ai.readFailed"))? else {
             break;
         };
         parser.push(&bytes)?;
@@ -155,7 +156,7 @@ impl<F: FnMut(&str) -> Result<()>> ResponseParser<F> {
                 break;
             }
             self.received += part.len();
-            ensure!(self.received <= RESPONSE_LIMIT, "AI 响应超过大小限制");
+            ensure!(self.received <= RESPONSE_LIMIT, i18n::t("c.ai.responseTooLarge"));
             self.line.extend_from_slice(part);
             if part.ends_with(b"\n") {
                 self.read_line()?;
@@ -166,7 +167,7 @@ impl<F: FnMut(&str) -> Result<()>> ResponseParser<F> {
 
     fn read_line(&mut self) -> Result<()> {
         let mut bytes = std::mem::take(&mut self.line);
-        let line = std::str::from_utf8(&bytes).context("读取 AI 响应失败")?;
+        let line = std::str::from_utf8(&bytes).context(i18n::t("c.ai.readFailed"))?;
         let line = line.strip_suffix('\n').unwrap_or(line);
         let line = line.strip_suffix('\r').unwrap_or(line);
         if let Some(data) = line.strip_prefix("data:") {
@@ -191,10 +192,10 @@ impl<F: FnMut(&str) -> Result<()>> ResponseParser<F> {
             return Ok(());
         }
         let chunk: Value =
-            serde_json::from_str(data).map_err(|_| anyhow::anyhow!("AI 流式响应格式错误"))?;
-        ensure!(chunk.get("error").is_none(), "AI 服务返回错误");
+            serde_json::from_str(data).map_err(|_| anyhow::anyhow!(i18n::t("c.ai.streamBadFormat")))?;
+        ensure!(chunk.get("error").is_none(), i18n::t("c.ai.serviceError"));
         if let Some(reason) = chunk.pointer("/choices/0/finish_reason").and_then(Value::as_str) {
-            ensure!(reason == "stop", "AI 回复未完整生成");
+            ensure!(reason == "stop", i18n::t("c.ai.incomplete"));
             self.finished = true;
         }
         if let Some(delta) = chunk.pointer("/choices/0/delta/content").and_then(Value::as_str)
@@ -210,22 +211,22 @@ impl<F: FnMut(&str) -> Result<()>> ResponseParser<F> {
         if !self.done && !self.line.is_empty() {
             self.read_line()?;
         }
-        ensure!(!self.sse || self.finished, "AI 流式响应提前中断");
+        ensure!(!self.sse || self.finished, i18n::t("c.ai.streamInterrupted"));
         let text = if self.sse {
             self.text
         } else {
             let response: Value =
-                serde_json::from_str(&self.raw).map_err(|_| anyhow::anyhow!("AI 响应格式错误"))?;
-            ensure!(response.get("error").is_none(), "AI 服务返回错误");
+                serde_json::from_str(&self.raw).map_err(|_| anyhow::anyhow!(i18n::t("c.ai.badFormat")))?;
+            ensure!(response.get("error").is_none(), i18n::t("c.ai.serviceError"));
             ensure!(
                 response.pointer("/choices/0/finish_reason")
                     .and_then(Value::as_str).is_none_or(|reason| reason == "stop"),
-                "AI 回复未完整生成"
+                i18n::t("c.ai.incomplete")
             );
             response.pointer("/choices/0/message/content")
-                .and_then(Value::as_str).context("AI 响应缺少文本内容")?.to_owned()
+                .and_then(Value::as_str).context(i18n::t("c.ai.noText"))?.to_owned()
         };
-        ensure!(!text.trim().is_empty(), "AI 返回了空内容");
+        ensure!(!text.trim().is_empty(), i18n::t("c.ai.empty"));
         Ok(text)
     }
 }
@@ -291,10 +292,10 @@ impl Drop for InProgress {
 
 pub fn spawn(app: &AppHandle, action: &Action, ai: &AiSettings) -> Result<()> {
     let mode = Mode::for_action(action, ai)?;
-    let target = selection::Target::current().context("没有可获取选中文本的前台窗口")?;
+    let target = selection::Target::current().context(i18n::t("c.ai.noWindow"))?;
     ensure!(
         !IN_PROGRESS.swap(true, Ordering::AcqRel),
-        "已有 AI 动作正在处理，请稍候"
+        i18n::t("c.ai.busy")
     );
     let progress = Arc::new(InProgress);
     let app = app.clone();

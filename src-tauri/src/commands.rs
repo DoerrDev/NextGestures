@@ -1,5 +1,6 @@
 use std::sync::atomic::Ordering::Relaxed;
 
+use crate::i18n;
 use anyhow::Context;
 use gesture_core::{Action, Config, Gesture, KeySequenceEvent, Profile, Settings};
 use gesture_platform::keyrec::{self, KeyRecEvent};
@@ -80,11 +81,12 @@ fn update(state: &AppState, f: impl FnOnce(&mut Config) -> anyhow::Result<()>) -
 
 #[tauri::command]
 pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> R<()> {
+    let language = settings.language.clone();
     update(&state, |cfg| {
         let mut ids = std::collections::HashSet::new();
         for a in &settings.ai.actions {
-            anyhow::ensure!(!a.id.is_empty() && ids.insert(a.id.as_str()), "AI 动作 ID 无效或重复");
-            anyhow::ensure!(!a.name.trim().is_empty() && a.prompt.contains("{{selection}}"), "AI 动作需要名称与选文占位符");
+            anyhow::ensure!(!a.id.is_empty() && ids.insert(a.id.as_str()), i18n::t("a.cmd.aiIdInvalid"));
+            anyhow::ensure!(!a.name.trim().is_empty() && a.prompt.contains("{{selection}}"), i18n::t("a.cmd.aiNeedsFields"));
         }
         clear_ai_bindings(cfg, |id| !ids.contains(id));
         cfg.settings = settings;
@@ -92,6 +94,10 @@ pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings)
     })?;
     // 「触发提示置顶」立即生效，不必等下一次手势
     let _ = crate::overlay::apply_z_order(&app);
+    crate::i18n::set(&language);
+    crate::refresh_tray_texts(&app);
+    // 界面语言等设置变化后，让独立窗口（工具栏、卡片…）跟着刷新
+    let _ = app.emit("config:changed", ());
     Ok(())
 }
 
@@ -117,7 +123,7 @@ fn clear_ai_bindings(cfg: &mut Config, removed: impl Fn(&str) -> bool) {
 pub fn upsert_gesture(state: State<AppState>, profile_id: String, gesture: Gesture) -> R<()> {
     update(&state, |cfg| {
         if let Action::AiCustom { id } = &gesture.action {
-            anyhow::ensure!(cfg.settings.ai.actions.iter().any(|a| &a.id == id), "AI 动作已删除");
+            anyhow::ensure!(cfg.settings.ai.actions.iter().any(|a| &a.id == id), i18n::t("a.cmd.aiDeleted"));
         }
         cfg.upsert_gesture(&profile_id, gesture)
     })
@@ -136,8 +142,8 @@ pub fn set_gesture_enabled(
     enabled: bool,
 ) -> R<()> {
     update(&state, |cfg| {
-        let profile = cfg.profile_mut(&profile_id).context("未找到配置组")?;
-        let g = profile.gestures.iter_mut().find(|g| g.id == gesture_id).context("未找到手势")?;
+        let profile = cfg.profile_mut(&profile_id).context(i18n::t("a.cmd.profileNotFound"))?;
+        let g = profile.gestures.iter_mut().find(|g| g.id == gesture_id).context(i18n::t("a.cmd.gestureNotFound"))?;
         g.enabled = enabled;
         Ok(())
     })
@@ -146,12 +152,12 @@ pub fn set_gesture_enabled(
 #[tauri::command]
 pub fn upsert_profile(state: State<AppState>, profile: Profile) -> R<()> {
     update(&state, |cfg| {
-        anyhow::ensure!(!(profile.passthrough && profile.is_global()), "Global 配置组不能交给程序自带手势");
+        anyhow::ensure!(!(profile.passthrough && profile.is_global()), i18n::t("a.cmd.globalNoPassthrough"));
         match cfg.profiles.iter_mut().find(|p| p.id == profile.id) {
             Some(slot) => {
                 anyhow::ensure!(
                     !slot.is_global() || profile.is_global(),
-                    "Global 配置组不能指定程序"
+                    i18n::t("a.cmd.globalNoProgram")
                 );
                 slot.name = profile.name;
                 slot.exe = profile.exe;
@@ -168,7 +174,7 @@ pub fn remove_profile(state: State<AppState>, profile_id: String) -> R<()> {
     update(&state, |cfg| {
         anyhow::ensure!(
             !cfg.profiles.iter().any(|p| p.id == profile_id && p.is_global()),
-            "Global 配置组不能删除"
+            i18n::t("a.cmd.globalNoDelete")
         );
         cfg.profiles.retain(|p| p.id != profile_id);
         Ok(())
@@ -184,8 +190,8 @@ pub fn set_profile_passthrough(
     passthrough: bool,
 ) -> R<()> {
     update(&state, |cfg| {
-        let profile = cfg.profile_mut(&profile_id).context("未找到配置组")?;
-        anyhow::ensure!(!(passthrough && profile.is_global()), "Global 配置组不能交给程序自带手势");
+        let profile = cfg.profile_mut(&profile_id).context(i18n::t("a.cmd.profileNotFound"))?;
+        anyhow::ensure!(!(passthrough && profile.is_global()), i18n::t("a.cmd.globalNoPassthrough"));
         profile.passthrough = passthrough;
         Ok(())
     })?;
@@ -298,7 +304,7 @@ pub fn virtual_screen_size(app: AppHandle) -> VirtualScreenSize {
 #[tauri::command]
 pub async fn test_action(app: AppHandle, window: tauri::WebviewWindow, action: Action) -> R<()> {
     if matches!(action, Action::KeySequence { .. }) && window.is_focused().map_err(err)? {
-        return Err("请在倒计时结束前切换到要测试的窗口".into());
+        return Err(i18n::t("a.cmd.switchWindow").into());
     }
     tauri::async_runtime::spawn_blocking(move || crate::action::run(&app, &action))
         .await

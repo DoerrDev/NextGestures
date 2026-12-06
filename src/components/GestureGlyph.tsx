@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { isHotkeyOnly, type Gesture, type Point, type Region } from '../api'
 import { fitPoints } from '../gestureMeta'
+import { t } from '../i18n'
 import { keyLabel } from '../keyLabels'
 
 const fx = (n: number) => Math.round(n * 10) / 10
@@ -103,5 +104,5 @@ export function GestureGlyph({ g, size = 32 }: { g: Gesture; size?: number }) {
   if (g.region) return <ZoneGlyph g={g} size={size} />
   if (g.points.length >= 2) return <PathGlyph points={g.points} size={size} />
   if (g.wheel.length > 0) return <WheelGlyph g={g} size={size} />
-  return <span className="pending">未录制</span>
+  return <span className="pending">{t('notRecorded')}</span>
 }

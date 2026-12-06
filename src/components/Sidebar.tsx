@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Globe,
   Info,
+  Languages,
   Menu,
   Moon,
   MoreHorizontal,
@@ -18,7 +19,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { api, type Profile } from '../api'
-import { t } from '../i18n'
+import { AUTO, LANGS, t } from '../i18n'
 import appIcon from '../../src-tauri/icons/icon.svg'
 
 export type Page = 'gestures' | 'ai'
@@ -47,6 +48,9 @@ interface Props {
   version: string
   update: Update | null
   onVersion: () => void
+  /** settings.language 的当前值（具体语言或 auto） */
+  language: string
+  onLanguage: (language: string) => void
 }
 
 const AVATAR_COLORS = ['#ea4335', '#0d9488', '#00a86b', '#7c3aed', '#db2777', '#ea580c', '#2563eb', '#0891b2']
@@ -136,14 +140,14 @@ export function Sidebar(props: Props) {
   return (
     <nav className="nav" aria-label={t('appName')}>
       <div className="nav-top">
-        <button type="button" className="nav-ham" title={compact ? '展开导航' : '折叠导航'} onClick={props.onToggleCompact}>
+        <button type="button" className="nav-ham" title={compact ? t('navExpand') : t('navCollapse')} onClick={props.onToggleCompact}>
           <Menu size={16} strokeWidth={1.8} />
         </button>
         <img className="nav-logo" src={appIcon} alt="" />
         <span className="nav-title">{t('appName')}</span>
         <span className={props.enabled ? 'nav-state' : 'nav-state off'} role="status">
           <i />
-          {props.enabled ? '运行中' : '已暂停'}
+          {props.enabled ? t('stateRunning') : t('statePaused')}
         </span>
       </div>
 
@@ -171,7 +175,7 @@ export function Sidebar(props: Props) {
           <div className="nv-kids">
             {profiles.map((p, i) => (
               <div key={p.id}>
-                {i === 1 && <div className="nv-cap">程序专属配置</div>}
+                {i === 1 && <div className="nv-cap">{t('navProfileCap')}</div>}
                 <div
                   role="button"
                   tabIndex={0}
@@ -181,9 +185,9 @@ export function Sidebar(props: Props) {
                   onKeyDown={(e) => e.key === 'Enter' && props.onSelectProfile(p.id)}
                 >
                   <ProfileAvatar profile={p} icon={icons.get(p.exe.toLowerCase())} />
-                  <span className="lbl">{p.exe ? p.name : '全局'}</span>
+                  <span className="lbl">{p.exe ? p.name : t('globalShort')}</span>
                   {p.exe && p.passthrough && <Ban size={13} className="muted" aria-label={t('passthroughOn')} />}
-                  {conflicted.has(p.id) && <span className="cdot" title="有触发冲突" />}
+                  {conflicted.has(p.id) && <span className="cdot" title={t('conflictTip')} />}
                   <span className="badge">{p.gestures.length}</span>
                   {p.exe && (
                     <button
@@ -205,7 +209,7 @@ export function Sidebar(props: Props) {
             ))}
             <button type="button" className="nv kid add" title={tip(t('addProfile'))} onClick={props.onAddProfile}>
               <Plus size={16} strokeWidth={1.8} />
-              <span className="lbl">添加程序配置</span>
+              <span className="lbl">{t('addProfileLong')}</span>
             </button>
           </div>
         )}
@@ -247,13 +251,29 @@ export function Sidebar(props: Props) {
           <span className={props.enabled ? 'pw' : 'pw off'}>
             <Power size={17} strokeWidth={1.8} />
           </span>
-          <span className="lbl">手势识别</span>
+          <span className="lbl">{t('gestureRecognition')}</span>
           <span className={props.enabled ? 'tg on' : 'tg'} />
         </button>
-        <button type="button" role="switch" aria-checked={props.dark} className="nv" title={tip('深色模式')}
+        <label className="nv nv-lang" title={t('language')}>
+          <Languages size={17} strokeWidth={1.8} />
+          <select
+            className="lbl"
+            aria-label={t('language')}
+            value={props.language || AUTO}
+            onChange={(e) => props.onLanguage(e.target.value)}
+          >
+            <option value={AUTO}>{t('langAuto')}</option>
+            {LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" role="switch" aria-checked={props.dark} className="nv" title={tip(t('darkMode'))}
           onClick={props.onToggleDark}>
           <Moon size={17} strokeWidth={1.8} />
-          <span className="lbl">深色模式</span>
+          <span className="lbl">{t('darkMode')}</span>
           <span className={props.dark ? 'tg on' : 'tg'} />
         </button>
         {props.version && (
@@ -265,7 +285,7 @@ export function Sidebar(props: Props) {
             onClick={props.onVersion}
           >
             <Info size={17} strokeWidth={1.8} />
-            <span className="lbl">关于 {t('appName')}</span>
+            <span className="lbl">{t('about')} {t('appName')}</span>
             {props.update && <span className="udot" />}
             <span className="ver">{props.version}</span>
           </button>

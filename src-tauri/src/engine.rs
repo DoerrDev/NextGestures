@@ -1,4 +1,5 @@
 use std::sync::atomic::Ordering::Relaxed;
+use crate::i18n;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError};
@@ -354,14 +355,14 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                 }
             }
             HookEvent::StrokeLimit => {
-                const MESSAGE: &str = "你也太无聊了";
+                let message = i18n::t("a.engine.tooBored");
                 session = None;
                 overlay::emit(&app, "trail:end", ());
                 if recording(&app) {
                     stop_recording(&app);
-                    let _ = app.emit("gesture:record-failed", MESSAGE);
+                    let _ = app.emit("gesture:record-failed", message);
                 } else {
-                    toast(&app, MESSAGE);
+                    toast(&app, message);
                 }
             }
         }
@@ -460,7 +461,7 @@ fn finish_recording(
             );
         }
         _ => {
-            let _ = app.emit("gesture:record-failed", "轨迹太短，请重新录制");
+            let _ = app.emit("gesture:record-failed", i18n::t("a.engine.strokeTooShort"));
         }
     }
 }

@@ -8,6 +8,7 @@ use serde::Serialize;
 use tauri::{PhysicalPosition, PhysicalSize};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
+use crate::i18n;
 use crate::state::AppState;
 
 pub const LABEL: &str = "overlay";
@@ -450,8 +451,8 @@ fn union_bounds(monitors: impl Iterator<Item = Rect>) -> Result<Rect> {
     let bounds = monitors
         .map(|b| (b.x, b.y, b.right(), b.bottom()))
         .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)));
-    let (left, top, right, bottom) = bounds.context("没有可用显示器")?;
-    Rect::from_edges(left, top, right, bottom).context("无效的显示器范围")
+    let (left, top, right, bottom) = bounds.context(i18n::t("b.ov.noMonitor"))?;
+    Rect::from_edges(left, top, right, bottom).context(i18n::t("b.ov.badBounds"))
 }
 
 #[cfg(windows)]

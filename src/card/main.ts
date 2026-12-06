@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { type Bounds, type Side, height, pinAbove, place, width } from "./placement";
+import { initLang } from "../langInit";
+import { t } from "../i18n";
 import "./style.css";
 
 declare global {
@@ -74,11 +76,12 @@ function updateTitle() {
   heading.classList.toggle("copied", copied);
   hint.hidden = copied || !canCopy();
   pulse.hidden = !state.streaming;
-  title.textContent = copied ? "已复制 ✓" : failed ? "出错了" : {
+  hint.textContent = " · " + t("cardClickCopy");
+  title.textContent = copied ? t("cardCopied") : failed ? t("cardError") : {
     info: "",
-    error: state.title && !state.estimate ? state.title : "出错了",
-    result: state.title || "AI 结果",
-    tutor: "修改说明",
+    error: state.title && !state.estimate ? state.title : t("cardError"),
+    result: state.title || t("cardResult"),
+    tutor: t("cardTutor"),
   }[state.kind];
   card.classList.toggle("actionable", !state.streaming);
 }
@@ -229,4 +232,4 @@ async function start() {
   await invoke("card_ready", { session });
 }
 
-void start().catch(console.error);
+void initLang().then(start).catch(console.error);

@@ -22,13 +22,13 @@ const MODES: [ImportMode, Key, Key][] = [
 /** 一句话概括导入结果，如「新增 2 个配置组、12 个手势，覆盖 3 个」 */
 export function summarizeImport(r: ImportReport): string {
   const parts: string[] = []
-  if (r.added_profiles) parts.push(`新增 ${r.added_profiles} 个配置组`)
-  if (r.added_gestures) parts.push(`新增 ${r.added_gestures} 个手势`)
-  if (r.replaced_gestures) parts.push(`覆盖 ${r.replaced_gestures} 个手势`)
-  if (r.skipped_gestures) parts.push(`跳过 ${r.skipped_gestures} 个同名手势`)
-  if (r.added_ai || r.replaced_ai) parts.push(`AI 动作 +${r.added_ai} / 更新 ${r.replaced_ai}`)
-  if (r.settings) parts.push('替换应用设置')
-  return parts.join('，') || '没有需要导入的内容'
+  if (r.added_profiles) parts.push(t('miscImpAddedProfiles', { n: r.added_profiles }))
+  if (r.added_gestures) parts.push(t('miscImpAddedGestures', { n: r.added_gestures }))
+  if (r.replaced_gestures) parts.push(t('miscImpReplacedGestures', { n: r.replaced_gestures }))
+  if (r.skipped_gestures) parts.push(t('miscImpSkippedGestures', { n: r.skipped_gestures }))
+  if (r.added_ai || r.replaced_ai) parts.push(t('miscImpAi', { added: r.added_ai, replaced: r.replaced_ai }))
+  if (r.settings) parts.push(t('miscImpSettings'))
+  return parts.join(t('miscListSep')) || t('miscImpNothing')
 }
 
 export function ConfigIoDialog({ config, initialTab, onExported, onImported, onClose }: Props) {
@@ -141,7 +141,7 @@ export function ConfigIoDialog({ config, initialTab, onExported, onImported, onC
                 className="io-link"
                 onClick={() => setPicked(allOn ? new Set() : new Set(config.profiles.map((p) => p.id)))}
               >
-                {allOn ? '全不选' : '全选'}
+                {allOn ? t('miscSelectNone') : t('miscSelectAll')}
               </button>
             </div>
             <div className="io-list">
@@ -150,7 +150,7 @@ export function ConfigIoDialog({ config, initialTab, onExported, onImported, onC
                   <input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} />
                   {p.exe ? <AppWindow size={14} strokeWidth={2} /> : <Globe size={14} strokeWidth={2} />}
                   <span className="io-name">{p.exe ? p.name : t('global')}</span>
-                  <small>{p.gestures.length} 个手势</small>
+                  <small>{t('miscNGestures', { n: p.gestures.length })}</small>
                 </label>
               ))}
             </div>
@@ -162,7 +162,7 @@ export function ConfigIoDialog({ config, initialTab, onExported, onImported, onC
                   {t('exportAi')}
                   <em>{t('exportAiSub')}</em>
                 </span>
-                <small>{config.settings.ai.actions?.length ?? 0} 个</small>
+                <small>{t('miscNItems', { n: config.settings.ai.actions?.length ?? 0 })}</small>
               </label>
               <label className="check">
                 <input

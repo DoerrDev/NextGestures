@@ -1,5 +1,7 @@
 use anyhow::{Result, ensure};
 
+use crate::i18n;
+
 use super::{Kind, Mode};
 use crate::quickformater::{clean_output, split_notes};
 
@@ -21,11 +23,11 @@ pub(super) fn complete(
         (output, "")
     };
     let text = clean_output(source, body);
-    ensure!(!text.trim().is_empty(), "AI 返回了空内容");
+    ensure!(!text.trim().is_empty(), i18n::t("c.ai.empty"));
     if mode.replace {
         if text == source {
             return Ok(if mode.notes {
-                Completion::Card(Kind::Info, "原文已经很自然，无需修改 👍".into(), 2500)
+                Completion::Card(Kind::Info, i18n::t("c.card.alreadyNatural").into(), 2500)
             } else {
                 Completion::Silent
             });

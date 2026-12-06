@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { Toolbar, type ToolbarState } from '../toolbar/Toolbar'
+import { initLang } from '../langInit'
 import './style.css'
 
 const host = document.querySelector<HTMLElement>('#toolbar')!
@@ -21,4 +22,4 @@ async function run() {
   await invoke('toolbar_ready')
 }
 
-void run().catch(console.error)
+void initLang().then(run).catch(console.error)

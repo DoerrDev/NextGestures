@@ -10,6 +10,7 @@ interface View { zoom: number; alpha: number; folded: boolean; shapes: Shape[] }
 interface Init { url?: string; text?: string; rtf?: number[]; view: View; rect: Rect; monitor: Monitor }
 interface Update { view: View; rect?: Rect; toolbar?: Record<string, unknown> }
 
+const maxImagePixels = 32 * 1024 * 1024
 const win = getCurrentWebviewWindow()
 const editor = document.querySelector<HTMLElement>('#editor')!
 const clip = document.querySelector<HTMLElement>('#clip')!
@@ -130,7 +131,7 @@ async function run() {
     if (!steps) return
     const longest = Math.max(source.width, source.height)
     const min = clamp(32 / longest, .125, 1)
-    const max = Math.max(1, Math.min(16384 / longest, Math.sqrt(32 * 1024 * 1024 / (source.width * source.height)), 4))
+    const max = Math.max(1, Math.min(16384 / longest, Math.sqrt(maxImagePixels / (source.width * source.height)), 4))
     const next = clamp(view.zoom * 1.1 ** steps, min, max)
     if (view.zoom === next) return
     const factor = next / view.zoom
@@ -160,7 +161,9 @@ async function run() {
     busy = true
     update()
     try {
-      const { rgba, w, h } = ink.export()
+      const width = Math.max(1, Math.round(source.width * view.zoom))
+      const height = Math.min(Math.max(1, Math.round(source.height * view.zoom)), Math.floor(maxImagePixels / width))
+      const { rgba, w, h } = ink.export(action === 'copy' ? { w: width, h: height } : undefined)
       await uploadImage('pin_export', { action, w, h }, rgba)
       if (action === 'copy') {
         copied = true

@@ -11,13 +11,16 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 
 use crate::{
     capture::Area,
+    i18n,
     image_io::{self, Upload},
     native_window::{self, Level},
 };
 
 const LIMIT: usize = 20;
 const TOOLBAR: &str = "pin-toolbar";
-const TITLE: &str = "贴图 · 拖动移动 / 滚轮缩放 / 空格编辑 / 单按 Ctrl 折叠 / Esc 关闭";
+fn title() -> &'static str {
+    i18n::t("b.pin.title")
+}
 static NEXT: AtomicU32 = AtomicU32::new(1);
 
 enum Picture {
@@ -135,7 +138,7 @@ fn paste(app: &AppHandle) -> Result<()> {
     let closed = change(app, |pins| {
         ensure!(
             pins.history.is_empty() || pins.open.len() < LIMIT,
-            "已有 20 张贴图，请先关闭部分贴图"
+            i18n::t("b.pin.limit")
         );
         Ok(pins.history.pop_last())
     })?;
@@ -158,7 +161,7 @@ fn paste(app: &AppHandle) -> Result<()> {
     })?;
     ensure!(
         !ids.is_empty(),
-        "剪贴板里没有图片或文字，也没有可恢复的贴图"
+        i18n::t("b.pin.nothing")
     );
     for id in ids {
         let _ = app.emit_to(label(id), "pin:flash", ());
@@ -180,7 +183,7 @@ fn from_clipboard(app: &AppHandle, content: PinContent) -> Result<()> {
             };
             ensure!(
                 frame.rgba.len() == validate_image(frame.w, frame.h)?,
-                "图片像素长度错误"
+                i18n::t("b.pin.badPixels")
             );
             Picture::Image(frame)
         }
@@ -190,7 +193,7 @@ fn from_clipboard(app: &AppHandle, content: PinContent) -> Result<()> {
     native_window::on_main(app, move || {
         let cursor = input::cursor_pos();
         let monitor = native_window::near_monitor(&capture::monitors()?, cursor)
-            .context("没有可用的显示器")?;
+            .context(i18n::t("b.pin.noMonitor"))?;
         let rect = match &picture {
             Picture::Image(frame) => near_cursor(monitor, frame.w, frame.h, cursor),
             Picture::Text { .. } => Rect {
@@ -226,7 +229,7 @@ fn restore(app: &AppHandle, closed: &Closed) -> Result<()> {
     let rgba = std::fs::read(closed.original.path())?;
     ensure!(
         rgba.len() == validate_image(closed.w, closed.h)?,
-        "贴图历史损坏"
+        i18n::t("b.pin.historyBroken")
     );
     let picture = Picture::Image(Frame {
         rgba,
@@ -248,7 +251,7 @@ fn restore(app: &AppHandle, closed: &Closed) -> Result<()> {
             &screens,
             (rect.x + rect.w as i32 / 2, rect.y + rect.h as i32 / 2),
         )
-        .context("没有可用的显示器")?;
+        .context(i18n::t("b.pin.noMonitor"))?;
         let rect = if screens
             .iter()
             .any(|m| m.bounds.intersection(rect).is_some())
@@ -269,7 +272,7 @@ fn restore(app: &AppHandle, closed: &Closed) -> Result<()> {
 fn open(app: &AppHandle, picture: Picture, view: View, rect: Rect, monitor: Monitor) -> Result<()> {
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     change(app, |pins| {
-        ensure!(pins.open.len() < LIMIT, "已有 20 张贴图，请先关闭部分贴图");
+        ensure!(pins.open.len() < LIMIT, i18n::t("b.pin.limit"));
         pins.open.insert(
             id,
             Pin {
@@ -286,7 +289,7 @@ fn open(app: &AppHandle, picture: Picture, view: View, rect: Rect, monitor: Moni
     })?;
     let result = (|| -> Result<()> {
         let window = WebviewWindowBuilder::new(app, label(id), WebviewUrl::App("pin.html".into()))
-            .title(TITLE)
+            .title(title())
             .visible(false)
             .transparent(true)
             .decorations(false)
@@ -324,7 +327,7 @@ fn open(app: &AppHandle, picture: Picture, view: View, rect: Rect, monitor: Moni
                 if let Some(window) = owner.get_webview_window(&label(id)) {
                     let _ = window.destroy();
                 }
-                crate::engine::toast(&owner, "贴图窗口加载超时");
+                crate::engine::toast(&owner, i18n::t("b.pin.loadTimeout"));
             }
         });
     }
@@ -346,7 +349,7 @@ pub fn pin_init(window: WebviewWindow) -> Result<Init, String> {
     (|| -> Result<_> {
         let id = id(&window)?;
         change(window.app_handle(), |pins| {
-            let pin = pins.open.get(&id).context("贴图已关闭")?;
+            let pin = pins.open.get(&id).context(i18n::t("b.pin.closed"))?;
             let (url, text, rtf) = match &pin.picture {
                 Picture::Image(_) => (Some(image_io::url(&format!("pin/{id}"))), None, None),
                 Picture::Text { text, rtf } => (None, Some(text.clone()), rtf.clone()),
@@ -374,7 +377,7 @@ pub fn protocol_frame(
         return None;
     }
     change(app, |pins| {
-        let frame = match &pins.open.get(&id).context("贴图已关闭")?.picture {
+        let frame = match &pins.open.get(&id).context(i18n::t("b.pin.closed"))?.picture {
             Picture::Image(frame) => frame,
             Picture::Text { .. } => anyhow::bail!("贴图尚未光栅化"),
         };
@@ -390,7 +393,7 @@ pub async fn pin_ready(window: WebviewWindow) -> Result<(), String> {
     let owner = app.clone();
     native_window::on_main(&app, move || {
         change(&owner, |pins| {
-            pins.open.get_mut(&id).context("贴图已关闭")?.ready = true;
+            pins.open.get_mut(&id).context(i18n::t("b.pin.closed"))?.ready = true;
             pins.focused = Some(id);
             Ok(())
         })?;
@@ -414,7 +417,7 @@ pub async fn pin_text_image(
     let owner = app.clone();
     native_window::on_main(&app, move || {
         let rect = change(&owner, |pins| {
-            let pin = pins.open.get_mut(&id).context("贴图已关闭")?;
+            let pin = pins.open.get_mut(&id).context(i18n::t("b.pin.closed"))?;
             ensure!(
                 matches!(pin.picture, Picture::Text { .. }),
                 "贴图已经初始化"
@@ -455,7 +458,7 @@ pub async fn pin_update(
                 .open
                 .get_mut(&id)
                 .filter(|pin| !pin.closing)
-                .context("贴图已关闭")?;
+                .context(i18n::t("b.pin.closed"))?;
             if let Some(rect) = rect {
                 validate_image(rect.w, rect.h)?;
                 pin.rect = rect;
@@ -502,7 +505,7 @@ fn add_history(pins: &mut Pins, order: u64, closed: History) {
 pub fn pin_close(window: WebviewWindow) -> Result<(), String> {
     let id = id(&window).map_err(|e| e.to_string())?;
     change(window.app_handle(), |pins| {
-        pins.open.get_mut(&id).context("贴图已关闭")?.closing = true;
+        pins.open.get_mut(&id).context(i18n::t("b.pin.closed"))?.closing = true;
         Ok(())
     })
     .map_err(|e| e.to_string())?;
@@ -712,13 +715,13 @@ fn refresh(app: &AppHandle) -> Result<()> {
             &capture::monitors()?,
             (pin.x + pin.w as i32 / 2, pin.y + pin.h as i32 / 2),
         )
-        .context("没有可用的显示器")?;
+        .context(i18n::t("b.pin.noMonitor"))?;
         let (rect, scale) = toolbar_position(pin, monitor.work, monitor.css_scale);
         let window = if let Some(window) = toolbar {
             window
         } else {
             WebviewWindowBuilder::new(app, TOOLBAR, WebviewUrl::App("toolbar.html".into()))
-                .title("贴图工具栏")
+                .title(i18n::t("b.pin.toolbarTitle"))
                 .visible(false)
                 .focused(false)
                 .focusable(false)

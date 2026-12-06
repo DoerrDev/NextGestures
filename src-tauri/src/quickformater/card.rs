@@ -8,6 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
+use crate::i18n;
 use gesture_core::AiSettings;
 use gesture_platform::capture::{Monitor, Rect, monitors};
 use gesture_platform::card_input::{
@@ -236,12 +237,12 @@ impl Card {
                 card.events.recv_timeout(Duration::from_secs(5)),
                 Ok(Event::Ready)
             ),
-            "卡片页面加载失败"
+            i18n::t("c.card.loadFailed")
         );
         card.window.emit_to(LABEL, "card:open", &open)?;
         ensure!(
             matches!(card.events.recv_timeout(Duration::from_secs(5)), Ok(Event::Frame(rect)) if card.frame(rect)?),
-            "卡片页面布局失败"
+            i18n::t("c.card.layoutFailed")
         );
         Ok((card, send))
     }
@@ -418,7 +419,7 @@ fn placement(
             return Ok((anchor, *monitor));
         }
     }
-    let monitor = near_monitor(monitors, cursor).context("找不到 AI 卡片所在显示器")?;
+    let monitor = near_monitor(monitors, cursor).context(i18n::t("c.card.noMonitor"))?;
     let (x, y) = cursor;
     let h = (10.0 * monitor.css_scale).round() as i32;
     Ok((
@@ -489,12 +490,12 @@ pub(super) fn run(
 ) -> Result<()> {
     let _singleton = SINGLE_CARD
         .try_lock()
-        .map_err(|_| anyhow::anyhow!("已有结果卡片打开，请稍候"))?;
+        .map_err(|_| anyhow::anyhow!(i18n::t("c.card.alreadyOpen")))?;
     let owner = selection::clipboard_owner()?;
     let url = endpoint(&config.base_url).and_then(|url| {
         ensure!(
             !config.model.trim().is_empty(),
-            "请先在「AI 动作 → AI 服务」中填写模型"
+            i18n::t("c.card.noModel")
         );
         Ok(url)
     });
@@ -589,7 +590,7 @@ pub(super) fn run(
                     })
                 })
                 .await
-                .context("AI 结果处理失败")
+                .context(i18n::t("c.card.processFailed"))
                 .and_then(|result| result)
             }
             Ok(_) => return,
@@ -625,7 +626,7 @@ fn show_notice(
 pub(super) fn show_result(app: &AppHandle, title: &str, text: String, error: bool) -> Result<()> {
     let _singleton = SINGLE_CARD
         .try_lock()
-        .map_err(|_| anyhow::anyhow!("已有结果卡片打开，请稍候"))?;
+        .map_err(|_| anyhow::anyhow!(i18n::t("c.card.alreadyOpen")))?;
     let position = Placement::new(app, None, gesture_platform::input::cursor_pos())?;
     let kind = if error { Kind::Error } else { Kind::Result };
     show_notice(

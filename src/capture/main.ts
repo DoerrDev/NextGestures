@@ -4,6 +4,7 @@ import { InkEditor, type ToolbarCommandId } from '../ink'
 import { Toolbar, toolbarSize } from '../toolbar/Toolbar'
 import { fetchImage, position, uploadImage, type Monitor, type Rect } from '../common/image'
 import { clamp, contains, dragRectangle, intersection, resize, type Edge, type Point } from './geometry'
+import { initLang } from '../langInit'
 import './style.css'
 
 interface Target { id: number; rect: Rect }
@@ -360,4 +361,5 @@ async function run() {
   loaded = true
 }
 
+void initLang()
 void run().catch(error => { showError(error); window.setTimeout(() => void cancel(), 1000) })

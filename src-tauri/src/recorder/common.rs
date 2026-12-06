@@ -6,6 +6,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use super::{Area, backend};
+use crate::i18n;
 
 pub(super) const DEFAULT_FPS: u32 = 30;
 pub(super) const FRAME_RATES: [u32; 5] = [15, 24, 30, 60, 120];
@@ -74,7 +75,7 @@ impl CaptureSpec {
         let (out_w, out_h) = quality.dimensions(even_pixels(area.rect.w), even_pixels(area.rect.h));
         ensure!(
             out_w >= 16 && out_h >= 16,
-            "输出画面的宽高至少需要 16 像素，请扩大选区"
+            i18n::t("b.rec.tooSmallOutput")
         );
         Ok(Self {
             rect: area.rect,
@@ -129,7 +130,7 @@ impl FrameClock {
         let start = (self.at(self.index).as_nanos() / 100) as i64;
         let last = match command.recv_timeout(until.saturating_duration_since(Instant::now())) {
             Ok(Command::Stop) => true,
-            Ok(Command::Cancel) | Err(RecvTimeoutError::Disconnected) => bail!("录屏已取消"),
+            Ok(Command::Cancel) | Err(RecvTimeoutError::Disconnected) => bail!(i18n::t("b.rec.cancelled")),
             Err(RecvTimeoutError::Timeout) => false,
         };
         // Hold the previous frame when capture or encoding falls behind the original time grid.
@@ -191,18 +192,18 @@ pub(super) fn toolbar_position(
 }
 
 pub(super) fn save_recording(source: &Path, destination: &Path) -> Result<()> {
-    let folder = destination.parent().context("找不到录屏的保存目录")?;
-    let mut staged = tempfile::NamedTempFile::new_in(folder).context("创建临时输出文件失败")?;
+    let folder = destination.parent().context(i18n::t("b.rec.noFolder"))?;
+    let mut staged = tempfile::NamedTempFile::new_in(folder).context(i18n::t("b.rec.tempFailed"))?;
     if destination
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("gif"))
     {
-        backend::export_gif(source, staged.as_file_mut()).context("导出 GIF 失败")?;
+        backend::export_gif(source, staged.as_file_mut()).context(i18n::t("b.rec.gifFailed"))?;
     } else {
-        std::io::copy(&mut std::fs::File::open(source)?, &mut staged).context("写入 MP4 失败")?;
+        std::io::copy(&mut std::fs::File::open(source)?, &mut staged).context(i18n::t("b.rec.mp4WriteFailed"))?;
     }
     staged.as_file().sync_all()?;
-    staged.persist(destination).context("保存录屏失败")?;
+    staged.persist(destination).context(i18n::t("b.rec.saveFailed"))?;
     Ok(())
 }
 
@@ -262,7 +263,7 @@ impl<'a> GifExport<'a> {
     }
 
     pub fn finish(mut self, end: i64) -> Result<()> {
-        ensure!(self.pending.is_some(), "录屏没有可导出的 GIF 画面");
+        ensure!(self.pending.is_some(), i18n::t("b.rec.noGifFrames"));
         self.write_pending(end)?;
         self.encoder.into_inner()?;
         Ok(())

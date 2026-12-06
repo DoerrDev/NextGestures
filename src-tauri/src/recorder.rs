@@ -24,6 +24,7 @@ use tauri::{
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use crate::capture::Area;
+use crate::i18n;
 use crate::native_window::{self, Level};
 use common::{
     CaptureSpec, Command, DEFAULT_FPS, FRAME_RATES, Quality, save_recording, toolbar_position,
@@ -76,14 +77,14 @@ pub struct State {
 
 pub fn begin_selection(_app: &AppHandle) -> Result<()> {
     let mut session = SESSION.lock().unwrap();
-    ensure!(matches!(*session, Session::None), "已有一个录屏任务");
+    ensure!(matches!(*session, Session::None), i18n::t("b.rec.already"));
     #[cfg(target_os = "macos")]
     {
         use gesture_platform::permissions;
-        ensure!(backend::available(), "录屏需要 macOS 12.3 或更新版本");
+        ensure!(backend::available(), i18n::t("b.rec.needMac"));
         ensure!(
             permissions::screen_capture_allowed() || permissions::request_screen_capture(),
-            "请在系统设置中授予 NextGestures 屏幕录制权限"
+            i18n::t("b.rec.needPerm")
         );
     }
     *session = Session::Selecting;
@@ -101,7 +102,7 @@ pub fn spawn(app: AppHandle, area: Area) -> Result<()> {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     {
         let mut session = SESSION.lock().unwrap();
-        ensure!(matches!(*session, Session::Selecting), "没有打开的录屏选区");
+        ensure!(matches!(*session, Session::Selecting), i18n::t("b.rec.noSelection"));
         *session = Session::Controls(Controls {
             id,
             area,
@@ -162,7 +163,7 @@ fn make_windows(app: &AppHandle, id: u32) -> Result<()> {
                 with_controls(id, |controls| Ok(controls.ready != ALL_READY)).unwrap_or(false);
             if pending {
                 close(&app, id);
-                report(&app, anyhow::anyhow!("录屏工具栏加载超时"));
+                report(&app, anyhow::anyhow!(i18n::t("b.rec.toolbarTimeout")));
             }
         });
     });
@@ -215,7 +216,7 @@ fn make_window(
     let path = format!("recorder.html?role={role}&id={id}");
     let builder =
         WebviewWindowBuilder::new(app, self::label(label, id), WebviewUrl::App(path.into()))
-            .title("录屏")
+            .title(i18n::t("b.rec.title"))
             .inner_size(f64::from(rect.w) / scale, f64::from(rect.h) / scale)
             .decorations(false)
             .transparent(true)
@@ -249,7 +250,7 @@ fn make_window(
 fn with_controls<T>(id: u32, f: impl FnOnce(&mut Controls) -> Result<T>) -> Result<T> {
     match &mut *SESSION.lock().unwrap() {
         Session::Controls(controls) if controls.id == id => f(controls),
-        _ => anyhow::bail!("录屏任务已结束"),
+        _ => anyhow::bail!(i18n::t("b.rec.ended")),
     }
 }
 
@@ -290,7 +291,7 @@ fn publish(app: &AppHandle, id: u32, state: State) {
 
 fn report(app: &AppHandle, error: anyhow::Error) {
     log::warn!("录屏失败：{error:#}");
-    crate::engine::toast(app, &format!("录屏失败：{error:#}"));
+    crate::engine::toast(app, &i18n::t_with("b.cap.recFailed", &[("error", &format!("{error:#}"))]));
 }
 
 fn checked_toolbar(window: &WebviewWindow, id: u32) -> Result<()> {
@@ -362,7 +363,7 @@ fn start(app: &AppHandle, id: u32) -> Result<()> {
     let (spec, state) = with_controls(id, |controls| {
         ensure!(
             controls.state.phase == Phase::Idle && controls.ready == ALL_READY,
-            "录屏已启动"
+            i18n::t("b.rec.started")
         );
         let spec = CaptureSpec::new(
             &controls.area,
@@ -386,7 +387,7 @@ fn start(app: &AppHandle, id: u32) -> Result<()> {
                 backend::record(spec, receiver, &path)?;
                 Ok(directory)
             })
-            .unwrap_or_else(|_| Err(anyhow::anyhow!("录屏线程异常退出")));
+            .unwrap_or_else(|_| Err(anyhow::anyhow!(i18n::t("b.rec.threadDied"))));
             let app = ui.clone();
             let _ = ui.run_on_main_thread(move || finish(&app, id, result));
         })
@@ -406,10 +407,10 @@ fn stop(app: &AppHandle, id: u32) -> Result<()> {
     let state = with_controls(id, |controls| {
         ensure!(
             controls.state.phase == Phase::Recording,
-            "没有正在进行的录屏"
+            i18n::t("b.rec.notRecording")
         );
-        let sender = controls.command.take().context("录屏线程异常退出")?;
-        sender.send(Command::Stop).context("录屏线程异常退出")?;
+        let sender = controls.command.take().context(i18n::t("b.rec.threadDied"))?;
+        sender.send(Command::Stop).context(i18n::t("b.rec.threadDied"))?;
         controls.state.phase = Phase::Saving;
         Ok(controls.state)
     })?;
@@ -428,7 +429,7 @@ fn cancel(app: &AppHandle, id: u32) -> Result<()> {
             }
             Ok(true)
         }
-        Phase::Saving => anyhow::bail!("录屏正在保存"),
+        Phase::Saving => anyhow::bail!(i18n::t("b.rec.saving")),
     })?;
     if keep_session {
         hide(app, BORDER, id);
@@ -477,9 +478,9 @@ pub fn rec_set_options(
     checked_toolbar(&window, id)
         .and_then(|_| {
             let state = with_controls(id, |controls| {
-                ensure!(controls.state.phase == Phase::Idle, "录屏正在进行");
+                ensure!(controls.state.phase == Phase::Idle, i18n::t("b.rec.running"));
                 if let Some(fps) = fps {
-                    ensure!(FRAME_RATES.contains(&fps), "无效的录屏帧率");
+                    ensure!(FRAME_RATES.contains(&fps), i18n::t("b.rec.badFps"));
                     controls.state.fps = fps;
                 }
                 if let Some(quality) = quality {
@@ -499,7 +500,7 @@ fn finish(app: &AppHandle, id: u32, result: Result<tempfile::TempDir>) {
     };
     if cancelled {
         close(app, id);
-        crate::engine::toast(app, "录屏已取消");
+        crate::engine::toast(app, i18n::t("b.rec.cancelled"));
         return;
     }
     let video = match result {
@@ -516,8 +517,8 @@ fn finish(app: &AppHandle, id: u32, result: Result<tempfile::TempDir>) {
     let ui = app.clone();
     app.dialog()
         .file()
-        .add_filter("MP4 视频", &["mp4"])
-        .add_filter("GIF 动图", &["gif"])
+        .add_filter(i18n::t("b.rec.mp4Filter"), &["mp4"])
+        .add_filter(i18n::t("b.rec.gifFilter"), &["gif"])
         .set_file_name(format!("{name}.mp4"))
         .save_file(move |destination| {
             if let Some(destination) = destination {
@@ -545,7 +546,7 @@ fn export(
             path.extension().is_some_and(
                 |ext| ext.eq_ignore_ascii_case("mp4") || ext.eq_ignore_ascii_case("gif")
             ),
-            "请使用 .mp4 或 .gif 文件扩展名"
+            i18n::t("b.rec.badExt")
         );
         Ok(path)
     }) {
@@ -559,12 +560,12 @@ fn export(
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let result = std::panic::catch_unwind(|| save_recording(&source, &path))
-            .unwrap_or_else(|_| Err(anyhow::anyhow!("录屏导出线程异常退出")));
+            .unwrap_or_else(|_| Err(anyhow::anyhow!(i18n::t("b.rec.exportThreadDied"))));
         let ui = app.clone();
         let _ = app.run_on_main_thread(move || {
             close(&ui, id);
             match result {
-                Ok(()) => crate::engine::toast(&ui, &format!("录屏已保存：{}", path.display())),
+                Ok(()) => crate::engine::toast(&ui, &i18n::t_with("b.rec.savedTo", &[("path", &path.display().to_string())])),
                 Err(error) => export_failed(&ui, video, &source, error),
             }
         });
@@ -578,10 +579,10 @@ fn export_failed(
     error: anyhow::Error,
 ) {
     let _ = video.keep();
-    let details = format!("{error:#}\n\n原始 MP4 保存在：\n{}", source.display());
+    let details = i18n::t_with("b.rec.sourceKept", &[("error", &format!("{error:#}")), ("path", &source.display().to_string())]);
     app.dialog()
         .message(details)
-        .title("保存录屏失败")
+        .title(i18n::t("b.rec.saveFailedTitle"))
         .kind(MessageDialogKind::Error)
         .show(|_| {});
 }
