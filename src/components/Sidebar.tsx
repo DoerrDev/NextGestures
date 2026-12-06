@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Update } from '@tauri-apps/plugin-updater'
 import {
   Ban,
@@ -17,7 +17,7 @@ import {
   Spline,
   Trash2,
 } from 'lucide-react'
-import type { Profile } from '../api'
+import { api, type Profile } from '../api'
 import { t } from '../i18n'
 
 export type Page = 'gestures' | 'ai'
@@ -50,12 +50,66 @@ interface Props {
 
 const AVATAR_COLORS = ['#ea4335', '#0d9488', '#00a86b', '#7c3aed', '#db2777', '#ea580c', '#2563eb', '#0891b2']
 
-/** 程序配置组的字母头像，颜色由名称稳定地散列出来 */
-export function ProfileAvatar({ profile }: { profile: Profile }) {
+/** exe 文件名（小写）→ 程序图标 data URL。安装程序列表枚举较慢，整个会话只取一次 */
+let iconCache: Promise<Map<string, string>> | null = null
+let loadedAt = 0
+
+function loadIcons(): Promise<Map<string, string>> {
+  iconCache ??= api
+    .listInstalledApps()
+    .then((apps) => {
+      const m = new Map<string, string>()
+      for (const a of apps) if (a.profile_target && a.icon && !m.has(a.profile_target)) m.set(a.profile_target, a.icon)
+      loadedAt = Date.now()
+      return m
+    })
+    .catch((e) => {
+      console.error('读取程序图标失败', e)
+      iconCache = null
+      return new Map<string, string>()
+    })
+  return iconCache
+}
+
+/** 每个 exe 最多因为没命中而重新枚举一次（例如刚安装的程序） */
+const retried = new Set<string>()
+
+function useProgramIcons(exes: string[]): Map<string, string> {
+  const [icons, setIcons] = useState<Map<string, string>>(() => new Map())
+  const key = exes.join('|')
+  useEffect(() => {
+    let alive = true
+    const list = key ? key.split('|') : []
+    void loadIcons()
+      .then((m) => {
+        const missing = list.filter((e) => !m.has(e) && !retried.has(e))
+        missing.forEach((e) => retried.add(e))
+        // 列表刚枚举过就不必再来一次
+        if (!missing.length || Date.now() - loadedAt < 10_000) return m
+        iconCache = null
+        return loadIcons()
+      })
+      .then((m) => alive && setIcons(m))
+    return () => {
+      alive = false
+    }
+  }, [key])
+  return icons
+}
+
+/** 程序配置组头像：优先用程序自己的图标，取不到时用名称首字母，颜色由名称稳定地散列出来 */
+export function ProfileAvatar({ profile, icon }: { profile: Profile; icon?: string }) {
   if (!profile.exe) {
     return (
       <span className="appi glob">
         <Globe size={17} strokeWidth={1.8} />
+      </span>
+    )
+  }
+  if (icon) {
+    return (
+      <span className="appi img">
+        <img src={icon} alt="" draggable={false} />
       </span>
     )
   }
@@ -76,6 +130,7 @@ export function Sidebar(props: Props) {
   const menuProfile = menu ? profiles.find((p) => p.id === menu.id) : undefined
   const totalGestures = profiles.reduce((n, p) => n + p.gestures.length, 0)
   const tip = (label: string) => (compact ? label : undefined)
+  const icons = useProgramIcons(profiles.filter((p) => p.exe).map((p) => p.exe.toLowerCase()))
 
   return (
     <nav className="nav" aria-label={t('appName')}>
@@ -126,7 +181,7 @@ export function Sidebar(props: Props) {
                   onClick={() => props.onSelectProfile(p.id)}
                   onKeyDown={(e) => e.key === 'Enter' && props.onSelectProfile(p.id)}
                 >
-                  <ProfileAvatar profile={p} />
+                  <ProfileAvatar profile={p} icon={icons.get(p.exe.toLowerCase())} />
                   <span className="lbl">{p.exe ? p.name : '全局'}</span>
                   {p.exe && p.passthrough && <Ban size={13} className="muted" aria-label={t('passthroughOn')} />}
                   {conflicted.has(p.id) && <span className="cdot" title="有触发冲突" />}

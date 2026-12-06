@@ -120,18 +120,18 @@ fn reveal(win: &WebviewWindow) {
     super::notify_main_visibility(win.app_handle(), true);
 }
 
-/// 主窗口默认占当前显示器 65% 宽、75% 高。
+/// 主窗口默认最大化；还原后占当前显示器 65% 宽、75% 高并居中。
 fn size_window(win: &WebviewWindow) {
-    let Ok(Some(monitor)) = win.current_monitor() else {
-        return;
-    };
-    let screen = monitor.size().to_logical::<f64>(monitor.scale_factor());
-    let size = tauri::LogicalSize::new(
-        (screen.width * 0.65).max(880.0),
-        (screen.height * 0.75).max(560.0),
-    );
-    let _ = win.set_size(size);
-    let _ = win.center();
+    if let Ok(Some(monitor)) = win.current_monitor() {
+        let screen = monitor.size().to_logical::<f64>(monitor.scale_factor());
+        let size = tauri::LogicalSize::new(
+            (screen.width * 0.65).max(880.0),
+            (screen.height * 0.75).max(560.0),
+        );
+        let _ = win.set_size(size);
+        let _ = win.center();
+    }
+    let _ = win.maximize();
 }
 
 pub fn hide(app: &AppHandle) {

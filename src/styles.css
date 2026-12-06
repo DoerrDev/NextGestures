@@ -1299,6 +1299,16 @@ body.resizing {
   color: var(--accent);
 }
 
+.appi.img {
+  border-radius: 0;
+}
+
+.appi.img img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
 .compact .nav-title,
 .compact .nav-state,
 .compact .nv .lbl,
