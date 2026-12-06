@@ -990,9 +990,6 @@ body.resizing {
   min-height: 0;
   background: var(--bg);
   border-left: 1px solid var(--line);
-  border-top: 1px solid var(--line);
-  border-top-left-radius: 10px;
-  margin-top: 6px;
   overflow: hidden;
 }
 
@@ -1031,15 +1028,11 @@ body.resizing {
   color: var(--text);
 }
 
-.nav-logo {
-  width: 22px;
-  height: 22px;
-  display: block;
-  flex: none;
-}
-
 /* 与文档站 NextGestures 标题同款手写字体 */
 .nav-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: Caveat, 'Ma Shan Zheng', cursive;
   font-size: 22px;
   font-weight: 700;
@@ -1048,6 +1041,7 @@ body.resizing {
 
 .nav-state {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   margin-left: auto;
@@ -1194,9 +1188,12 @@ body.resizing {
   color: var(--text-2);
 }
 
+.nv.kid .badge {
+  min-width: calc(3ch + 12px);
+}
+
 .nv .more {
   opacity: 0;
-  margin-right: -4px;
 }
 
 .nv:hover .more,
@@ -1319,10 +1316,6 @@ body.resizing {
 .compact .nv .cdot,
 .compact .nv .more,
 .compact .nv-cap {
-  display: none;
-}
-
-.compact .nav-logo {
   display: none;
 }
 
@@ -4541,4 +4534,50 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
   position: absolute;
   right: 8px;
   pointer-events: none;
+}
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .nv-lang select,
+  .nv-lang select::picker(select) {
+    appearance: base-select;
+  }
+
+  .nv-lang select::picker-icon {
+    display: none;
+  }
+
+  .nv-lang select:open + .chev {
+    transform: rotate(180deg);
+  }
+
+  .nv-lang select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .nv-lang option {
+    min-height: 32px;
+    padding: 6px 8px;
+    border-radius: 6px;
+  }
+
+  .nv-lang option:checked {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .nv-lang option:hover,
+  .nv-lang option:focus-visible {
+    background: var(--hover);
+  }
+
+  .nv-lang option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+  }
 }

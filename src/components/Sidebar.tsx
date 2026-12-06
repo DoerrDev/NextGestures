@@ -20,7 +20,6 @@ import {
 } from 'lucide-react'
 import { api, type Profile } from '../api'
 import { AUTO, LANGS, t } from '../i18n'
-import appIcon from '../../src-tauri/icons/icon.svg'
 
 export type Page = 'gestures' | 'ai'
 
@@ -143,7 +142,6 @@ export function Sidebar(props: Props) {
         <button type="button" className="nav-ham" title={compact ? t('navExpand') : t('navCollapse')} onClick={props.onToggleCompact}>
           <Menu size={16} strokeWidth={1.8} />
         </button>
-        <img className="nav-logo" src={appIcon} alt="" />
         <span className="nav-title">{t('appName')}</span>
         <span className={props.enabled ? 'nav-state' : 'nav-state off'} role="status">
           <i />
@@ -182,13 +180,14 @@ export function Sidebar(props: Props) {
                   className={page === 'gestures' && p.id === activeId ? 'nv kid on' : 'nv kid'}
                   title={tip(p.exe ? p.name : t('global'))}
                   onClick={() => props.onSelectProfile(p.id)}
-                  onKeyDown={(e) => e.key === 'Enter' && props.onSelectProfile(p.id)}
+                  onKeyDown={(e) => {
+                    if (e.target === e.currentTarget && e.key === 'Enter') props.onSelectProfile(p.id)
+                  }}
                 >
                   <ProfileAvatar profile={p} icon={icons.get(p.exe.toLowerCase())} />
                   <span className="lbl">{p.exe ? p.name : t('globalShort')}</span>
                   {p.exe && p.passthrough && <Ban size={13} className="muted" aria-label={t('passthroughOn')} />}
                   {conflicted.has(p.id) && <span className="cdot" title={t('conflictTip')} />}
-                  <span className="badge">{p.gestures.length}</span>
                   {p.exe && (
                     <button
                       type="button"
@@ -197,13 +196,15 @@ export function Sidebar(props: Props) {
                       title={t('more')}
                       onClick={(e) => {
                         e.stopPropagation()
-                        const r = e.currentTarget.getBoundingClientRect()
-                        setMenu(menu?.id === p.id ? null : { id: p.id, x: r.right + 8, y: Math.min(r.top, window.innerHeight - 130) })
+                        const button = e.currentTarget.getBoundingClientRect()
+                        const row = e.currentTarget.closest('.nv')?.getBoundingClientRect()
+                        setMenu(menu?.id === p.id ? null : { id: p.id, x: (row?.right ?? button.right) + 8, y: Math.min(button.top, window.innerHeight - 130) })
                       }}
                     >
                       <MoreHorizontal size={14} strokeWidth={2} />
                     </button>
                   )}
+                  <span className="badge">{p.gestures.length}</span>
                 </div>
               </div>
             ))}
