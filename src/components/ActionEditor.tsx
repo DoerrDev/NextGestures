@@ -1,23 +1,22 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type CSSProperties } from 'react'
 import {
   AppWindow,
   Circle,
   CircleSlash,
-  Ellipsis,
   ExternalLink,
   Globe,
   Keyboard,
   ListOrdered,
   Pin,
-  Play,
   Scissors,
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
-import { api, type Action, type AiAction } from '../api'
+import { type Action, type AiAction } from '../api'
 import { t, type Key } from '../i18n'
 import { keyLabel } from '../keyLabels'
 import { parseCurl } from '../curl'
+import { actionCat, CAT_COLOR } from '../gestureMeta'
 import { aiIcon } from './aiIcons'
 import { HotkeyRecorder } from './HotkeyRecorder'
 import { KeySequenceRecorder } from './KeySequenceRecorder'
@@ -47,26 +46,35 @@ const KIND_LABEL: Record<EditorKind, Key> = {
   record_region: 'actionRecordRegion',
 }
 
-/** 图标网格里直接露出的常用动作，其余收在「更多」里 */
-const COMMON_TILES: { kind: EditorKind; label: Key; icon: LucideIcon }[] = [
-  { kind: 'hotkey', label: 'tileHotkey', icon: Keyboard },
-  { kind: 'open_url', label: 'tileOpenUrl', icon: ExternalLink },
-  { kind: 'launch_app', label: 'tileLaunchApp', icon: AppWindow },
-  { kind: 'screenshot', label: 'tileScreenshot', icon: Scissors },
-  { kind: 'pin', label: 'tilePin', icon: Pin },
-  { kind: 'record_region', label: 'tileRecordRegion', icon: Circle },
+type Tile = { kind: EditorKind; label: Key; icon: LucideIcon }
+
+/** 动作按用途分组，颜色与列表里的类别一致 */
+const TILE_GROUPS: { title: string; tiles: Tile[] }[] = [
+  {
+    title: '常用',
+    tiles: [
+      { kind: 'hotkey', label: 'tileHotkey', icon: Keyboard },
+      { kind: 'open_url', label: 'tileOpenUrl', icon: ExternalLink },
+      { kind: 'launch_app', label: 'tileLaunchApp', icon: AppWindow },
+    ],
+  },
+  {
+    title: '工具',
+    tiles: [
+      { kind: 'screenshot', label: 'tileScreenshot', icon: Scissors },
+      { kind: 'pin', label: 'tilePin', icon: Pin },
+      { kind: 'record_region', label: 'tileRecordRegion', icon: Circle },
+    ],
+  },
 ]
 
-const MORE_TILES: { kind: EditorKind; label: Key; icon: LucideIcon }[] = [
+const ADVANCED: Tile[] = [
   { kind: 'key_sequence', label: 'tileKeySequence', icon: ListOrdered },
   { kind: 'http_request', label: 'tileHttpRequest', icon: Globe },
   { kind: 'none', label: 'tileNone', icon: CircleSlash },
 ]
 
-const isMoreKind = (kind: Action['kind']) => kind === 'command' || MORE_TILES.some((tile) => tile.kind === kind)
-
-/** 自定义 AI 动作在主网格里最多露出的个数，其余收进「更多」 */
-const INLINE_CUSTOM = 4
+const tileStyle = (action: Action) => ({ '--c': CAT_COLOR[actionCat(action)] }) as CSSProperties
 
 function KindTiles({ action, aiActions, onPick, onPickCustom }: {
   action: Action
@@ -74,49 +82,45 @@ function KindTiles({ action, aiActions, onPick, onPickCustom }: {
   onPick: (kind: EditorKind) => void
   onPickCustom: (id: string) => void
 }) {
-  const kind = action.kind
-  const customIndex = action.kind === 'ai_custom' ? aiActions.findIndex((a) => a.id === action.id) : -1
-  const [moreOpen, setMoreOpen] = useState(() => isMoreKind(kind) || customIndex >= INLINE_CUSTOM)
+  const kind = action.kind === 'command' ? 'launch_app' : action.kind
+  const tile = ({ kind: k, label, icon: Icon }: Tile) => (
+    <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'atile on' : 'atile'}
+      style={tileStyle(blank(k))} title={t(KIND_LABEL[k])} onClick={() => kind !== k && onPick(k)}>
+      <span className="ai"><Icon size={15} strokeWidth={2} /></span>
+      <span>{t(label)}</span>
+    </button>
+  )
   const customTile = (a: AiAction) => {
     const Icon = aiIcon(a.icon)
     const on = action.kind === 'ai_custom' && action.id === a.id
     return (
-      <button key={a.id} type="button" role="radio" aria-checked={on} className={on ? 'tile on' : 'tile'}
-        title={a.name} onClick={() => !on && onPickCustom(a.id)}>
-        <Icon size={16} strokeWidth={2} />
-        <span className="tile-name">{a.name || '新动作'}</span>
+      <button key={a.id} type="button" role="radio" aria-checked={on} className={on ? 'atile on' : 'atile'}
+        style={tileStyle({ kind: 'ai_custom', id: a.id })} title={a.name} onClick={() => !on && onPickCustom(a.id)}>
+        <span className="ai"><Icon size={15} strokeWidth={2} /></span>
+        <span>{a.name || '新动作'}</span>
       </button>
     )
   }
-  const tile = ({ kind: k, label, icon: Icon }: (typeof COMMON_TILES)[number]) => (
-    <button
-      key={k}
-      type="button"
-      role="radio"
-      aria-checked={kind === k}
-      className={kind === k ? 'tile on' : 'tile'}
-      title={t(KIND_LABEL[k])}
-      onClick={() => kind !== k && onPick(k)}
-    >
-      <Icon size={16} strokeWidth={2} />
-      {t(label)}
-    </button>
-  )
   return (
-    <div className="tiles" role="radiogroup" aria-label={t('actionKind')}>
-      {COMMON_TILES.map(tile)}
-      {aiActions.slice(0, INLINE_CUSTOM).map(customTile)}
-      <button
-        type="button"
-        className={moreOpen || isMoreKind(kind) || customIndex >= INLINE_CUSTOM ? 'tile on more' : 'tile more'}
-        aria-expanded={moreOpen}
-        onClick={() => setMoreOpen(!moreOpen)}
-      >
-        <Ellipsis size={16} strokeWidth={2} />
-        {t('tileMore')}
-      </button>
-      {moreOpen && aiActions.slice(INLINE_CUSTOM).map(customTile)}
-      {moreOpen && MORE_TILES.map(tile)}
+    <div role="radiogroup" aria-label={t('actionKind')}>
+      {TILE_GROUPS.map((g) => (
+        <div key={g.title} className="agrp">
+          <div className="agrp-l">{g.title}</div>
+          <div className="agrp-t">{g.tiles.map(tile)}</div>
+        </div>
+      ))}
+      <div className="agrp">
+        <div className="agrp-l">AI 动作</div>
+        {aiActions.length ? (
+          <div className="agrp-t">{aiActions.map(customTile)}</div>
+        ) : (
+          <div className="agrp-empty">还没有 AI 动作，可以在左侧「AI 动作」页创建。</div>
+        )}
+      </div>
+      <div className="agrp">
+        <div className="agrp-l">高级</div>
+        <div className="agrp-t">{ADVANCED.map(tile)}</div>
+      </div>
     </div>
   )
 }
@@ -146,22 +150,12 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
   const [curlText, setCurlText] = useState('')
   const [httpTab, setHttpTab] = useState<'headers' | 'body' | 'response'>('headers')
   const isAiAction = action.kind === 'ai_custom'
-  const canTest = action.kind === 'launch_app' || action.kind === 'hotkey' || action.kind === 'open_url' || action.kind === 'command'
-    || action.kind === 'http_request' || action.kind === 'screenshot' || action.kind === 'pin'
-    || action.kind === 'record_region'
-
-  const test = async () => {
-    try {
-      await api.testAction(action)
-    } catch (e) {
-      onError(String(e))
-    }
-  }
 
   return (
     <>
       <KindTiles action={action} aiActions={aiActions} onPick={(kind) => onChange(blank(kind))}
         onPickCustom={(id) => onChange({ kind: 'ai_custom', id })} />
+      <div className="cfg">
       {action.kind === 'unsupported' && <p className="field-note">{t('actionUnsupportedHint')}</p>}
       {action.kind === 'screenshot' && (
         <p className="field-note">{t('screenshotActionHint')}</p>
@@ -315,15 +309,22 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
         )
       })()}
 
-      {canTest && (
-        <button type="button" className="btn-outline subtle" onClick={test}
-          disabled={action.kind === 'launch_app' && !action.app_id}>
-          <Play size={16} strokeWidth={2} />
-          {t('test')}
-        </button>
-      )}
+        {action.kind === 'none' && <p className="field-note">这个手势触发后什么也不做，可用来屏蔽全局手势。</p>}
+      </div>
     </>
   )
+}
+
+export function canTestAction(action: Action): boolean {
+  return ['launch_app', 'hotkey', 'open_url', 'command', 'http_request', 'screenshot', 'pin', 'record_region'].includes(action.kind)
+}
+
+/** 动作类型名，用在编辑面板「执行动作」标题旁 */
+export function kindLabel(action: Action, aiActions: AiAction[]): string {
+  if (action.kind === 'ai_custom') return describeAction(action, aiActions)
+  if (action.kind === 'unsupported') return t('actionUnsupported')
+  if (action.kind === 'command') return t('actionLaunchApp')
+  return t(KIND_LABEL[action.kind])
 }
 
 export function describeAction(action: Action, aiActions: AiAction[]): string {

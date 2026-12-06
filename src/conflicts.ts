@@ -85,7 +85,7 @@ function scoreDirect(a: Point[], b: Point[]): number {
 }
 
 /** 与 crates/core/src/recognizer.rs 的 score 保持一致 */
-function score(a: Point[], b: Point[]): number {
+export function score(a: Point[], b: Point[]): number {
   if (a.length !== b.length || a.length === 0) return 0
   const base = scoreDirect(a, b)
   const sa = stretchToSquare(a)

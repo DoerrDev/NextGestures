@@ -1,0 +1,254 @@
+/**
+ * 仅用于 `vite dev` 在普通浏览器里预览界面：模拟 Tauri 后端命令和事件。
+ * 打包进 Tauri 时不会加载（见 main.tsx）。
+ */
+import { mockIPC } from '@tauri-apps/api/mocks'
+import { emit } from '@tauri-apps/api/event'
+import type { Action, Config, Gesture, Point, Profile, Region, TriggerButton, WheelDir } from './api'
+import { evenTimes, normalizeStroke } from './gestureMeta'
+
+let seq = 0
+const id = () => `demo-${++seq}`
+
+function stroke(poly: Point[]): { points: Point[]; times: number[] } {
+  const points = normalizeStroke(poly) ?? []
+  return { points, times: evenTimes(points.length) }
+}
+
+function g(name: string, action: Action, opts: Partial<Gesture> & { poly?: Point[] } = {}): Gesture {
+  const { poly, ...rest } = opts
+  return {
+    id: id(),
+    name,
+    enabled: true,
+    deletable: true,
+    trigger: 'Right',
+    region: null,
+    wheel: [],
+    left_click: false,
+    dwell_ms: 0,
+    fire_mode: 'OnRelease',
+    points: [],
+    times: [],
+    hotkey: [],
+    action,
+    ...(poly ? stroke(poly) : {}),
+    ...rest,
+  }
+}
+
+const hk = (...keys: string[]): Action => ({ kind: 'hotkey', keys })
+const edge = (region: Region, wheel: WheelDir): Partial<Gesture> => ({ trigger: null, region, wheel: [wheel] })
+const btn = (trigger: TriggerButton): Partial<Gesture> => ({ trigger })
+
+const global: Profile = {
+  id: 'global',
+  name: 'Global',
+  exe: '',
+  gestures: [
+    g('关闭标签', hk('Ctrl', 'W'), { poly: [[0, 0], [0, 120], [110, 120]] }),
+    g('搜索选中文字', { kind: 'open_url', url: 'https://www.google.com/search?q={selection}' }, { poly: [[0, 120], [30, 0], [60, 120]] }),
+    g('复制', hk('Ctrl', 'C'), { poly: [[0, 120], [0, 0]] }),
+    g('粘贴', hk('Ctrl', 'V'), { poly: [[0, 0], [0, 120]] }),
+    g('最小化窗口', hk('Win', 'Down'), { poly: [[0, 0], [2, 118], [112, 122]] }),
+    g('上一个桌面', hk('Ctrl', 'Win', 'Left'), { ...btn('Middle'), poly: [[120, 0], [0, 0]] }),
+    g('下一个桌面', hk('Ctrl', 'Win', 'Right'), { ...btn('Middle'), poly: [[0, 0], [120, 0]] }),
+    g('打开 NextGestures', { kind: 'launch_app', app_id: 'ng', name: 'NextGestures' }, { poly: [[0, 120], [10, 0], [90, 120], [100, 0]] }),
+    g('打开 Poe', { kind: 'open_url', url: 'https://poe.com/' }, { poly: [[0, 120], [0, 0], [80, 10], [80, 60], [0, 60]] }),
+    g('打开语雀', { kind: 'launch_app', app_id: 'yuque', name: '语雀' }, edge('TopLeft', 'Down')),
+    g('打开 WhatsApp', { kind: 'launch_app', app_id: 'wa', name: 'WhatsApp' }, edge('TopRight', 'Down')),
+    g('打开 Signal', { kind: 'launch_app', app_id: 'signal', name: 'Signal' }, edge('BottomRight', 'Down')),
+    g('电子书', { kind: 'launch_app', app_id: 'calibre', name: 'Calibre' }, { ...edge('TopLeft', 'Up'), enabled: false }),
+    g('翻译', { kind: 'ai_custom', id: 'ai-tr' }, { poly: [[0, 0], [100, 0], [0, 100], [100, 100]], hotkey: ['Ctrl', 'Space'] }),
+    g('润色', { kind: 'ai_custom', id: 'ai-pol' }, { wheel: ['Down'], hotkey: ['Ctrl', 'Shift', 'F'] }),
+    g('粤拼', { kind: 'ai_custom', id: 'ai-jy' }, { poly: [[0, 0], [0, 120]], left_click: true, hotkey: ['F2'] }),
+    g('区域录屏', { kind: 'record_region' }, { ...edge('Right', 'Down'), hotkey: ['F4'] }),
+    g('区域截图', { kind: 'screenshot' }, { ...edge('Right', 'Up'), hotkey: ['F1'] }),
+    g('贴图', { kind: 'pin' }, { trigger: null, hotkey: ['F3'] }),
+  ],
+}
+
+const config: Config = {
+  version: 1,
+  settings: {
+    trigger_buttons: ['Right', 'Middle', 'X1', 'X2'],
+    move_threshold: 8,
+    match_threshold: 0.8,
+    show_trail: true,
+    quiet_mode: false,
+    trail_color: '#2f6fec',
+    trail_width: 4,
+    glow_color: '#6fc2ff',
+    glow_blur: 8,
+    miss_color: '#a1a1a1',
+    gesture_hint_font_size: 16,
+    gesture_hint_color: '#383838',
+    gesture_hint_offset_x: 0,
+    gesture_hint_offset_y: 24,
+    gesture_hint_topmost: true,
+    toggle_hotkey: ['Ctrl', 'Alt', 'P'],
+    language: 'zh-CN',
+    api_base: '',
+    feedback_nickname: '',
+    ai: {
+      actions: [
+        { id: 'ai-tr', name: 'AI 翻译', prompt: '翻译为中文', mode: 'bubble', icon: 'Languages' },
+        { id: 'ai-pol', name: 'AI 润色', prompt: '润色为正式语气', mode: 'replace', icon: 'PenLine' },
+        { id: 'ai-jy', name: '粤拼标注', prompt: '为文字标注粤拼', mode: 'bubble' },
+      ],
+      base_url: 'https://api.openai.com/v1',
+      api_key: '',
+      model: 'gpt-4o-mini',
+      presets_seeded: true,
+    },
+  },
+  profiles: [
+    global,
+    {
+      id: 'chrome',
+      name: 'Chrome',
+      exe: 'chrome.exe',
+      gestures: [
+        g('重新打开标签', hk('Ctrl', 'Shift', 'T'), { poly: [[0, 120], [0, 0], [110, 0]] }),
+        g('刷新', hk('F5'), { poly: [[100, 0], [0, 50], [100, 100]] }),
+      ],
+    },
+    {
+      id: 'goland',
+      name: 'GoLand',
+      exe: 'goland64.exe',
+      gestures: [
+        g('格式化代码', hk('Ctrl', 'Alt', 'L'), { poly: [[0, 0], [0, 120], [90, 120], [90, 0]] }),
+        g('运行', hk('Shift', 'F10'), { poly: [[0, 0], [120, 0], [120, 100]] }),
+        g('查找用法', hk('Alt', 'F7'), { hotkey: ['Alt', 'F7'], trigger: null }),
+      ],
+    },
+    {
+      id: 'yuque',
+      name: '语雀',
+      exe: 'yuque.exe',
+      passthrough: false,
+      gestures: [g('新建文档', hk('Ctrl', 'N'), { poly: [[0, 120], [60, 0], [120, 120]] })],
+    },
+  ],
+}
+
+let enabled = true
+
+function profile(pid: unknown): Profile {
+  const p = config.profiles.find((x) => x.id === pid)
+  if (!p) throw new Error(`未知配置组 ${String(pid)}`)
+  return p
+}
+
+const changed = () => void emit('config:changed')
+
+/** 模拟一次录制：右键画一条「↑→」 */
+function fakeRecording() {
+  const raw: Point[] = []
+  for (let i = 0; i <= 20; i++) raw.push([400, 500 - i * 8])
+  for (let i = 1; i <= 20; i++) raw.push([400 + i * 8, 340])
+  let i = 0
+  void emit('gesture:live', { trigger: 'Right', region: null, wheel: [], left_click: false, points: [raw[0]] })
+  const timer = window.setInterval(() => {
+    i += 1
+    if (i < raw.length) {
+      void emit('gesture:live-point', raw[i])
+      return
+    }
+    window.clearInterval(timer)
+    const points = normalizeStroke(raw) ?? []
+    void emit('gesture:recorded', {
+      trigger: 'Right', region: null, wheel: [], left_click: false,
+      points, times: evenTimes(points.length), raw,
+    })
+  }, 30)
+}
+
+export function installDevMock() {
+  mockIPC(
+    (cmd, args) => {
+      const a = (args ?? {}) as Record<string, unknown>
+      switch (cmd) {
+        case 'get_config':
+          return structuredClone(config)
+        case 'config_path':
+          return 'C:\\Users\\demo\\AppData\\Roaming\\NextGestures\\config.json'
+        case 'is_enabled':
+          return enabled
+        case 'set_enabled':
+          enabled = !!a.enabled
+          void emit('enabled:changed', enabled)
+          return
+        case 'hotkey_failures':
+          return []
+        case 'upsert_gesture': {
+          const p = profile(a.profileId)
+          const gest = a.gesture as Gesture
+          const at = p.gestures.findIndex((x) => x.id === gest.id)
+          if (at >= 0) p.gestures[at] = gest
+          else p.gestures.push(gest)
+          changed()
+          return
+        }
+        case 'remove_gesture': {
+          const p = profile(a.profileId)
+          p.gestures = p.gestures.filter((x) => x.id !== a.gestureId)
+          changed()
+          return
+        }
+        case 'set_gesture_enabled': {
+          const gest = profile(a.profileId).gestures.find((x) => x.id === a.gestureId)
+          if (gest) gest.enabled = !!a.enabled
+          changed()
+          return
+        }
+        case 'upsert_profile': {
+          const pr = a.profile as Profile
+          const at = config.profiles.findIndex((x) => x.id === pr.id)
+          if (at >= 0) config.profiles[at] = pr
+          else config.profiles.push(pr)
+          changed()
+          return
+        }
+        case 'remove_profile':
+          config.profiles = config.profiles.filter((x) => x.id !== a.profileId)
+          changed()
+          return
+        case 'set_profile_passthrough':
+          profile(a.profileId).passthrough = !!a.passthrough
+          changed()
+          return
+        case 'save_settings':
+          config.settings = a.settings as Config['settings']
+          changed()
+          return
+        case 'start_recording':
+          fakeRecording()
+          return
+        case 'virtual_screen_size':
+          return { width: 2560, height: 1440 }
+        case 'begin_key_recording':
+          setTimeout(() => void emit('hotkey:recorded', ['Ctrl', 'Alt', 'K']), 600)
+          return
+        case 'permission_status':
+          return { required: false, accessibility: true, screen_capture: true, input_monitoring: true }
+        case 'list_installed_apps':
+          return [
+            { id: 'ng', name: 'NextGestures', path: 'C:\\Program Files\\NextGestures\\NextGestures.exe', icon: null, profile_target: null },
+            { id: 'yuque', name: '语雀', path: 'C:\\Users\\demo\\AppData\\Local\\Programs\\yuque\\语雀.exe', icon: null, profile_target: 'yuque.exe' },
+          ]
+        case 'feedback_chat':
+          return []
+        case 'plugin:app|version':
+          return '1.4.3'
+        case 'plugin:updater|check':
+          return null
+        default:
+          // 其余命令（取消录制、测试动作等）在预览里什么都不做
+          return null
+      }
+    },
+    { shouldMockEvents: true },
+  )
+}

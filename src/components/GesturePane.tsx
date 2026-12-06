@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import {
-  Check,
-  Circle,
+  ChevronLeft,
+  ChevronRight,
   Copy,
+  Eraser,
+  Info,
   Keyboard,
-  Power,
-  PowerOff,
+  Monitor,
+  MoreHorizontal,
+  PenLine,
+  Play,
   RotateCcw,
-  Spline,
+  Square,
   Trash2,
   TriangleAlert,
   X,
@@ -20,69 +24,279 @@ import {
   hotkeyLabel,
   isHotkeyOnly,
   openExternal,
-  REGIONS,
   TRIGGERS,
+  type AiAction,
   type Gesture,
   type LivePayload,
   type Point,
   type RecordedPayload,
+  type Region,
   type TriggerButton,
+  type WheelDir,
 } from '../api'
+import { actionCat, ARROW, CAT_COLOR, CAT_LABEL, fitPoints, REGION_ARROW, runsOf, TRIGGER_SHORT, type Dir } from '../gestureMeta'
 import { t, type Key } from '../i18n'
-import { isMac } from '../keyLabels'
-import { ActionEditor } from './ActionEditor'
+import { isMac, keyLabel } from '../keyLabels'
+import { ActionEditor, canTestAction, kindLabel } from './ActionEditor'
+import { actionIcon } from './actionIcons'
+import { polyPath } from './GestureGlyph'
 import { HotkeyRecorder } from './HotkeyRecorder'
-import { StrokeCanvas } from './StrokeCanvas'
+
+export interface PaneConflict {
+  other: Gesture
+  /** 冲突的触发描述，例如「右键 ↑→」 */
+  what: string
+}
 
 interface Props {
-  aiActions: import('../api').AiAction[]
   initial: Gesture
   isNew: boolean
-  /** 保存失败时 reject，错误文案显示在面板内 */
+  aiActions: AiAction[]
+  /** 同一配置组内的其他手势，用于标出已占用的边角 */
+  siblings: Gesture[]
+  profileName: string
+  conflicts: PaneConflict[]
+  hotkeyFailures: string[]
   onSave: (gesture: Gesture) => Promise<void>
   onClose: () => void
   onToggle: (gesture: Gesture) => void
   onDelete: (gesture: Gesture) => void
-  /** 以当前面板内容为模板新建手势 */
   onDuplicate: (gesture: Gesture) => void
-  /** 被其他程序占用、注册失败的快捷键标签 */
-  hotkeyFailures: string[]
+  onGoto: (gesture: Gesture) => void
+  onPrev: (() => void) | null
+  onNext: (() => void) | null
+  onDirtyChange: (dirty: boolean) => void
 }
 
-const BUTTON_LABEL: Record<TriggerButton, Key> = {
-  Right: 'btnRight',
-  Middle: 'btnMiddle',
-  X1: 'btnX1',
-  X2: 'btnX2',
-}
-
-/** 选了屏幕边角后的触发方式：滚轮需要录制，单击 / 停留直接配置 */
-type EdgeMode = 'wheel' | 'dwell' | `click:${TriggerButton}`
-type TriggerTab = 'mouse' | 'hotkey'
+type Mode = 'draw' | 'edge' | 'hot'
+type EdgeKind = 'wheel' | 'click' | 'dwell'
+type MouseFields = Pick<Gesture, 'trigger' | 'region' | 'wheel' | 'left_click' | 'dwell_ms' | 'points' | 'times'>
 
 const DEFAULT_DWELL_MS = 600
+const EMPTY_MOUSE: MouseFields = { trigger: null, region: null, wheel: [], left_click: false, dwell_ms: 0, points: [], times: [] }
+const pickMouse = (g: Gesture): MouseFields => ({
+  trigger: g.trigger,
+  region: g.region,
+  wheel: g.wheel,
+  left_click: g.left_click,
+  dwell_ms: g.dwell_ms,
+  points: g.points,
+  times: g.times,
+})
 
-export function GesturePane({
-  initial,
-  aiActions,
-  isNew,
-  onSave,
-  onClose,
-  onToggle,
-  onDelete,
-  onDuplicate,
-  hotkeyFailures,
-}: Props) {
+const modeOf = (g: Gesture): Mode => (g.region ? 'edge' : isHotkeyOnly(g) ? 'hot' : 'draw')
+const edgeKindOf = (g: Gesture): EdgeKind => (g.dwell_ms > 0 ? 'dwell' : g.trigger ? 'click' : 'wheel')
+const norm = (g: Gesture) => JSON.stringify({ ...g, enabled: undefined, hotkey: g.hotkey ?? [] })
+const fx = (n: number) => Math.round(n * 10) / 10
+
+/* ---------------- 屏幕边角示意图 ---------------- */
+const SX = 120
+const SY = 20
+const SW = 320
+const SH = 206
+const SR = 54
+const ST = 18
+const CORNERS: Partial<Record<Region, Point>> = {
+  TopLeft: [SX, SY],
+  TopRight: [SX + SW, SY],
+  BottomLeft: [SX, SY + SH],
+  BottomRight: [SX + SW, SY + SH],
+}
+const EDGES: Partial<Record<Region, [number, number, number, number]>> = {
+  Left: [SX, SY + SR, ST, SH - 2 * SR],
+  Right: [SX + SW - ST, SY + SR, ST, SH - 2 * SR],
+  Top: [SX + SR, SY, SW - 2 * SR, ST],
+  Bottom: [SX + SR, SY + SH - ST, SW - 2 * SR, ST],
+}
+const ZONE_ORDER: Region[] = ['Top', 'Bottom', 'Left', 'Right', 'TopLeft', 'TopRight', 'BottomLeft', 'BottomRight']
+
+/** 鼠标示意：高亮按键 + 可选滚轮箭头 */
+function MouseMark({ button, wheel, x, y, scale }: { button: TriggerButton | null; wheel: WheelDir | null; x: number; y: number; scale: number }) {
+  const down = wheel === 'Down'
+  return (
+    <g className="mouse" transform={`translate(${x} ${y}) scale(${scale})`}>
+      <rect className="mb" x={-11} y={-17} width={22} height={34} rx={11} />
+      {button === 'Right' && <path className="mhl" d="M0 -17 A11 11 0 0 1 11 -6 H0 Z" />}
+      {(button === 'X1' || button === 'X2') && <rect className="mhl" x={-13.5} y={button === 'X1' ? -2 : 4} width={3} height={5} rx={1.5} />}
+      <path className="ml" d="M0 -17V-6M-11 -6H11" />
+      <rect className={button === 'Middle' ? 'mw on' : 'mw'} x={-2.5} y={-13} width={5} height={8} rx={2.5}
+        style={button === 'Middle' ? { fill: 'var(--k)' } : undefined} />
+      {wheel && (
+        <path className="wa" style={{ '--dy': down ? '3px' : '-3px' } as CSSProperties}
+          d={down ? 'M19 -9V7M14 2L19 7L24 2' : 'M19 7V-9M14 -4L19 -9L24 -4'} />
+      )}
+    </g>
+  )
+}
+
+function ScreenPicker({ draft, used, onPick }: { draft: Gesture; used: Set<Region>; onPick: (r: Region) => void }) {
+  const z = draft.region
+  const kind = edgeKindOf(draft)
+  const mx = SX + SW / 2
+  const my = SY + SH / 2 - 8
+  const what =
+    kind === 'dwell' ? `停留 ${draft.dwell_ms}ms` : kind === 'click' ? t(`edgeClick${draft.trigger!}`) : `滚轮 ${draft.wheel[0] === 'Up' ? '↑' : '↓'}`
+  const corner = z ? CORNERS[z] : undefined
+  return (
+    <svg viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <clipPath id="scrclip">
+          <rect x={SX} y={SY} width={SW} height={SH} rx={16} />
+        </clipPath>
+      </defs>
+      <rect className="scr-bg" x={SX} y={SY} width={SW} height={SH} rx={16} />
+      <g clipPath="url(#scrclip)">
+        {ZONE_ORDER.map((k) => {
+          const c = CORNERS[k]
+          const e = EDGES[k]
+          return (
+            <g key={k} className={['szone', k === z ? 'on' : '', used.has(k) && k !== z ? 'used' : ''].join(' ')} onClick={() => onPick(k)}>
+              <title>{t(`region${k}`) + (used.has(k) ? '（同样的触发已被占用）' : '')}</title>
+              {c ? <circle cx={c[0]} cy={c[1]} r={SR} /> : <rect x={e![0]} y={e![1]} width={e![2]} height={e![3]} rx={ST / 2} />}
+            </g>
+          )
+        })}
+        {corner && <circle className="spulse" cx={corner[0]} cy={corner[1]} r={SR * 0.7} />}
+      </g>
+      <rect className="scr-frame" x={SX} y={SY} width={SW} height={SH} rx={16} />
+      <path className="scr-stand" d={`M${mx} ${SY + SH}v20M${mx - 50} ${SY + SH + 20}h100`} />
+      <MouseMark button={kind === 'click' ? draft.trigger : null} wheel={kind === 'wheel' ? draft.wheel[0] ?? 'Down' : null} x={mx} y={my} scale={1.5} />
+      {z && (
+        <text className="scr-t" x={mx} y={SY + SH - 20}>
+          在「{t(`region${z}`)}」{what}
+        </text>
+      )}
+    </svg>
+  )
+}
+
+/* ---------------- 轨迹画布 + 回放 ---------------- */
+const CV = { x: 150, y: 64, w: 260, h: 166 }
+
+function PathReplay({ points, nonce }: { points: Point[]; nonce: number }) {
+  const cp = useMemo(() => fitPoints(points, CV.x, CV.y, CV.w, CV.h), [points])
+  const d = polyPath(cp)
+  const runs = useMemo(() => runsOf(cp), [cp])
+  const gp = useRef<SVGPathElement>(null)
+  const rp = useRef<SVGPathElement>(null)
+  const cur = useRef<SVGGElement>(null)
+  const endM = useRef<SVGGElement>(null)
+  const chips = useRef<HTMLDivElement>(null)
+  const [marks, setMarks] = useState<{ f: number; x: number; y: number; deg: number }[]>([])
+  const [end, setEnd] = useState<Point | null>(null)
+
+  useEffect(() => {
+    const path = gp.current
+    if (!path) return
+    const L = path.getTotalLength()
+    if (!L) return
+    const at = (l: number) => path.getPointAtLength(Math.max(0, Math.min(L, l)))
+    const e = at(L)
+    setEnd([e.x, e.y])
+    const fr = L > 420 ? [0.15, 0.32, 0.5, 0.68, 0.85] : L > 200 ? [0.22, 0.5, 0.78] : [0.5]
+    setMarks(
+      fr.map((f) => {
+        const p = at(f * L)
+        const a = at(f * L - 3)
+        const b = at(f * L + 3)
+        return { f, x: p.x, y: p.y, deg: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI }
+      }),
+    )
+    const tot = runs.reduce((s, r) => s + r.len, 0) || 1
+    let acc = 0
+    const starts = runs.map((r) => {
+      const s = acc / tot
+      acc += r.len
+      return s
+    })
+    const DRAW = Math.min(2200, 800 + L * 2.4)
+    const HOLD = 1500
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2)
+    const t0 = performance.now()
+    let raf = 0
+    const frame = (now: number) => {
+      const tt = (now - t0) % (DRAW + HOLD)
+      const p = reduce ? 1 : ease(Math.min(tt / DRAW, 1))
+      if (rp.current) rp.current.style.strokeDashoffset = String(1 - p)
+      const c = at(p * L)
+      if (cur.current) {
+        cur.current.setAttribute('transform', `translate(${fx(c.x)} ${fx(c.y)})`)
+        cur.current.style.opacity = p >= 1 ? '0' : '1'
+      }
+      endM.current?.classList.toggle('hit', p >= 1)
+      path.parentElement?.querySelectorAll<SVGGElement>('.cv-arrow').forEach((a) => a.classList.toggle('on', p >= Number(a.dataset.f)))
+      chips.current?.querySelectorAll('.dchip').forEach((ch, i) => ch.classList.toggle('on', p > (starts[i] ?? 1) + 0.01 || p >= 1))
+      if (!reduce) raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [d, runs, nonce])
+
+  const seq = runs.map((r) => r.d).join('')
+  return (
+    <>
+      <svg viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet">
+        <path ref={gp} className="cv-ghost" d={d} />
+        <path ref={rp} className="cv-main" d={d} pathLength={1} />
+        <g>
+          {marks.map((m) => (
+            <g key={m.f} className="cv-arrow" data-f={m.f} transform={`translate(${fx(m.x)} ${fx(m.y)}) rotate(${fx(m.deg)})`}>
+              <circle r={10} />
+              <path d="M-2.5 -4.5 L2.5 0 L-2.5 4.5" />
+            </g>
+          ))}
+        </g>
+        <g>
+          <circle className="cv-start" cx={fx(cp[0][0])} cy={fx(cp[0][1])} r={12} />
+          <text className="cv-lbl" x={fx(cp[0][0])} y={fx(cp[0][1] + 4)}>起</text>
+        </g>
+        {end && (
+          <g ref={endM} transform={`translate(${fx(end[0])} ${fx(end[1])})`}>
+            <circle className="cv-halo" r={22} />
+            <circle className="cv-end" r={13} />
+            <text className="cv-lbl w" y={4}>终</text>
+          </g>
+        )}
+        <g ref={cur}>
+          <circle className="cv-cur-halo" r={15} />
+          <circle className="cv-cur" r={6.5} />
+        </g>
+      </svg>
+      <div className="hero-foot">
+        <span className="hlg"><i style={{ background: 'var(--surface)', boxShadow: 'inset 0 0 0 2px var(--k)' }} />起点</span>
+        <span className="hlg"><i style={{ background: 'var(--k)' }} />终点</span>
+        <div className="dirseq" ref={chips}>
+          <span className="muted">方向</span>
+          {[...seq].map((c, i) => <span key={i} className="dchip">{ARROW[c as Dir]}</span>)}
+        </div>
+      </div>
+    </>
+  )
+}
+
+/* ---------------- 面板 ---------------- */
+export function GesturePane(props: Props) {
+  const { initial, isNew, aiActions, hotkeyFailures } = props
   const [draft, setDraft] = useState<Gesture>(() => ({ ...initial, hotkey: initial.hotkey ?? [] }))
-  const [tab, setTab] = useState<TriggerTab>(() => (isHotkeyOnly(initial) ? 'hotkey' : 'mouse'))
+  const [mode, setMode] = useState<Mode>(() => modeOf(initial))
+  const stash = useRef<Partial<Record<Mode, MouseFields>>>({})
   const [recording, setRecording] = useState(false)
   const [sequenceRecording, setSequenceRecording] = useState(false)
   const [keyRecording, setKeyRecording] = useState(false)
   const [saving, setSaving] = useState(false)
   const [live, setLive] = useState<LivePayload | null>(null)
   const [error, setError] = useState('')
+  const [menu, setMenu] = useState(false)
+  const [replay, setReplay] = useState(0)
   const liveRef = useRef<LivePayload | null>(null)
   const rafRef = useRef(0)
+
+  const enabled = isNew ? draft.enabled : initial.enabled
+  const dirty = isNew || norm(draft) !== norm({ ...initial, hotkey: initial.hotkey ?? [] })
+  const onDirtyChange = props.onDirtyChange
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange])
 
   useEffect(() => {
     /** 鼠标事件频率远高于刷新率，合并到每帧刷一次 */
@@ -113,16 +327,18 @@ export function GesturePane({
         setRecording(false)
         stopLive()
         setError('')
+        const p = e.payload
+        setMode(p.region ? 'edge' : 'draw')
         setDraft((d) => ({
           ...d,
-          trigger: e.payload.trigger,
-          region: e.payload.region,
-          wheel: e.payload.wheel,
-          left_click: e.payload.left_click,
+          trigger: p.trigger,
+          region: p.region,
+          wheel: p.wheel,
+          left_click: p.left_click,
           dwell_ms: 0,
-          fire_mode: e.payload.left_click ? 'OnRelease' : d.fire_mode,
-          points: e.payload.points,
-          times: e.payload.times,
+          fire_mode: p.left_click ? 'OnRelease' : d.fire_mode,
+          points: p.points,
+          times: p.times,
         }))
       }),
       listen<string>('gesture:record-failed', (e) => {
@@ -138,6 +354,29 @@ export function GesturePane({
   }, [])
 
   const busy = recording || sequenceRecording || keyRecording
+  const hotkey = draft.hotkey ?? []
+  const hotkeySet = hotkey.length > 0
+  const edgeKind = edgeKindOf(draft)
+  const recorded = draft.points.length > 0 || draft.wheel.length > 0
+  const mouseSet = mode === 'draw' ? recorded && !!draft.trigger : mode === 'edge' ? !!draft.region : false
+  const onReleaseOnly =
+    draft.left_click || mode === 'edge' || ['screenshot', 'pin', 'record_region', 'ai_custom'].includes(draft.action.kind)
+  const hotkeyBusy = hotkeySet && hotkeyFailures.includes(hotkeyLabel(hotkey))
+  const cat = actionCat(draft.action)
+  const Icon = actionIcon(draft.action, aiActions)
+
+  const usedZones = useMemo(() => {
+    const s = new Set<Region>()
+    for (const g of props.siblings) {
+      if (g.id === draft.id || !g.region || !g.enabled) continue
+      const k = edgeKindOf(g)
+      if (k !== edgeKind) continue
+      if (k === 'wheel' && g.wheel[0] !== (draft.wheel[0] ?? 'Down')) continue
+      if (k === 'click' && g.trigger !== draft.trigger) continue
+      s.add(g.region)
+    }
+    return s
+  }, [props.siblings, draft.id, draft.wheel, draft.trigger, edgeKind])
 
   const startRecord = async () => {
     setError('')
@@ -159,89 +398,53 @@ export function GesturePane({
     void api.cancelRecording()
   }
 
-  const clearMouse = () => {
+  const switchMode = (next: Mode) => {
+    if (next === mode || busy) return
+    stash.current[mode] = pickMouse(draft)
+    const saved = stash.current[next]
+    let fields: MouseFields
+    if (saved) fields = saved
+    else if (next === 'draw') fields = { ...EMPTY_MOUSE, trigger: 'Right' }
+    else if (next === 'edge') fields = { ...EMPTY_MOUSE, wheel: ['Down'] }
+    else fields = { ...EMPTY_MOUSE }
     setError('')
-    setDraft({
-      ...draft,
-      trigger: draft.trigger ?? 'Right',
-      region: null,
-      wheel: [],
-      left_click: false,
-      dwell_ms: 0,
-      points: [],
-      times: [],
-    })
+    setMode(next)
+    setDraft({ ...draft, ...fields })
   }
 
-  const hotkey = draft.hotkey ?? []
-  const hotkeySet = hotkey.length > 0
-  const recorded = draft.points.length > 0 || draft.wheel.length > 0
-  const edgeMode: EdgeMode = draft.dwell_ms > 0 ? 'dwell' : draft.trigger ? `click:${draft.trigger}` : 'wheel'
-  /** 边角单击 / 停留不需要录制，也没有「画到就执行」的区别 */
-  const edgeNoRecord = !!draft.region && edgeMode !== 'wheel'
-  const mouseSet = recorded || edgeNoRecord
-  const onReleaseOnly =
-    draft.left_click ||
-    edgeNoRecord ||
-    ['screenshot', 'pin', 'record_region', 'ai_custom'].includes(draft.action.kind)
-  const hotkeyBusy = hotkeySet && hotkeyFailures.includes(hotkeyLabel(hotkey))
+  const clearPath = () => setDraft({ ...draft, ...EMPTY_MOUSE, trigger: draft.trigger ?? 'Right' })
 
-  const setEdgeMode = (mode: EdgeMode) => {
-    const cleared = { ...draft, wheel: [], points: [], times: [], left_click: false }
-    if (mode === 'wheel') setDraft({ ...draft, trigger: null, dwell_ms: 0 })
-    else if (mode === 'dwell') setDraft({ ...cleared, trigger: null, dwell_ms: draft.dwell_ms || DEFAULT_DWELL_MS })
-    else setDraft({ ...cleared, trigger: mode.slice(6) as TriggerButton, dwell_ms: 0 })
-  }
-
-  const pickButton = (b: TriggerButton) =>
-    setDraft({ ...draft, trigger: b, region: null, dwell_ms: 0, left_click: b === 'Right' && draft.left_click })
-
-  const pickRegion = (v: string) => {
-    if (!v) {
-      setDraft({ ...draft, trigger: draft.trigger ?? 'Right', region: null, dwell_ms: 0 })
-      return
-    }
-    const region = v as NonNullable<Gesture['region']>
-    setDraft(
-      draft.region
-        ? { ...draft, region } // 换个边角，保留原来的边角动作
-        : { ...draft, trigger: null, region, left_click: false, dwell_ms: 0 },
-    )
+  const setEdgeKind = (k: EdgeKind) => {
+    const base = { ...draft, points: [], times: [], left_click: false }
+    if (k === 'wheel') setDraft({ ...base, trigger: null, dwell_ms: 0, wheel: [draft.wheel[0] ?? 'Down'] })
+    else if (k === 'dwell') setDraft({ ...base, trigger: null, wheel: [], dwell_ms: draft.dwell_ms || DEFAULT_DWELL_MS })
+    else setDraft({ ...base, trigger: draft.trigger ?? 'Right', wheel: [], dwell_ms: 0 })
   }
 
   const submit = async () => {
+    if (busy || saving) return
     const name = draft.name.trim()
     if (!name) return setError(t('needName'))
     if (draft.action.kind === 'launch_app' && !draft.action.app_id) return setError(t('needInstalledApp'))
-    if (!mouseSet && !hotkeySet) return setError(t('needAnyTrigger'))
+    if (!mouseSet && !hotkeySet) return setError(mode === 'edge' ? '请在示意图上选择一个屏幕边角' : t('needAnyTrigger'))
 
     let out: Gesture
     if (mouseSet) {
       if (!draft.trigger && !draft.region) return setError(t('needTrigger'))
       if (draft.region && draft.points.length > 0) return setError(t('regionWheelOnly'))
-      if (draft.region && edgeMode === 'dwell' && !(draft.dwell_ms >= 100 && draft.dwell_ms <= 10000))
-        return setError(t('dwellRange'))
+      if (draft.region && edgeKind === 'dwell' && !(draft.dwell_ms >= 100 && draft.dwell_ms <= 10000)) return setError(t('dwellRange'))
       out = { ...draft, name, hotkey, dwell_ms: draft.region ? draft.dwell_ms : 0 }
     } else {
       // 只有快捷键：清空鼠标触发，与后端约定一致
-      out = {
-        ...draft,
-        name,
-        hotkey,
-        trigger: null,
-        region: null,
-        wheel: [],
-        left_click: false,
-        dwell_ms: 0,
-        points: [],
-        times: [],
-      }
+      out = { ...draft, name, hotkey, ...EMPTY_MOUSE }
     }
+    if (onReleaseOnly) out.fire_mode = 'OnRelease'
+    out.enabled = enabled
 
     setError('')
     setSaving(true)
     try {
-      await onSave(out)
+      await props.onSave(out)
     } catch (e) {
       setError(String(e))
     } finally {
@@ -249,305 +452,405 @@ export function GesturePane({
     }
   }
 
+  const submitRef = useRef(submit)
+  submitRef.current = submit
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        void submitRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const test = async () => {
+    try {
+      await api.testAction(draft.action)
+    } catch (e) {
+      setError(String(e))
+    }
+  }
+
   const docLink = (label: Key, url: string) => (
-    <button
-      type="button"
-      className="link-inline"
-      onClick={() => void openExternal(url).catch((e) => setError(String(e)))}
-    >
+    <button type="button" className="link-inline" onClick={() => void openExternal(url).catch((e) => setError(String(e)))}>
       {t(label)}
     </button>
   )
 
-  const status = (set: boolean, label: Key) => (
-    <span className={set ? 'tab-status' : 'tab-status none'}>{set ? t(label) : t('stUnset')}</span>
+  const seg = <T extends string>(value: T, opts: [T, string][], onPick: (v: T) => void, disabled?: (v: T) => boolean) => (
+    <div className="seg">
+      {opts.map(([v, l]) => (
+        <button key={v} type="button" className={value === v ? 'on' : ''} disabled={disabled?.(v)} onClick={() => value !== v && onPick(v)}>
+          {l}
+        </button>
+      ))}
+    </div>
   )
 
-  return (
-    <aside className="pane">
-      <div className="pane-head">
-        <input
-          className="pane-name"
-          type="text"
-          value={draft.name}
-          aria-label={t('name')}
-          placeholder={isNew ? t('untitled') : t('namePlaceholder')}
-          autoFocus={isNew}
-          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          onKeyDown={(e) => e.key === 'Enter' && !busy && !saving && void submit()}
-        />
-        <button type="button" className="btn-icon" onClick={onClose} title={t('cancel')}>
-          <X size={16} strokeWidth={2} />
-        </button>
-      </div>
-
-      <div className="pane-body">
-        <div className="trig">
-          <div className="trig-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'mouse'}
-              className={tab === 'mouse' ? 'on' : ''}
-              disabled={busy && tab !== 'mouse'}
-              onClick={() => setTab('mouse')}
-            >
-              <Spline size={15} strokeWidth={2} />
-              {t('tabMouse')}
-              {status(mouseSet, 'stRecorded')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'hotkey'}
-              className={tab === 'hotkey' ? 'on' : ''}
-              disabled={busy && tab !== 'hotkey'}
-              onClick={() => setTab('hotkey')}
-            >
-              <Keyboard size={15} strokeWidth={2} />
-              {t('tabHotkey')}
-              {status(hotkeySet, 'stSet')}
-            </button>
+  /* ---------- 画布 ---------- */
+  const hero = () => {
+    if (mode === 'edge') {
+      return (
+        <>
+          <ScreenPicker draft={draft} used={usedZones}
+            onPick={(region) => setDraft({ ...draft, region, wheel: edgeKind === 'wheel' && !draft.wheel.length ? ['Down'] : draft.wheel })} />
+          <div className="hint">
+            <Monitor size={12} strokeWidth={2} />
+            点击屏幕示意图上的角或边
           </div>
-
-          {tab === 'mouse' ? (
-            <div className="trig-body" role="tabpanel">
-              <div className={recording ? 'trig-stage live' : 'trig-stage'}>
-                {live ? (
-                  <StrokeCanvas
-                    className="trig-canvas"
-                    points={live.points}
-                    trigger={live.trigger}
-                    leftClick={live.left_click}
-                    live
-                    region={live.region}
-                    wheel={live.wheel}
-                    color="#6fc2ff"
-                  />
-                ) : mouseSet || draft.region ? (
-                  <StrokeCanvas
-                    className="trig-canvas"
-                    points={draft.points}
-                    trigger={draft.trigger}
-                    leftClick={draft.left_click}
-                    times={draft.times}
-                    region={draft.region}
-                    wheel={draft.wheel}
-                    color="#6fc2ff"
-                  />
-                ) : recording ? null : (
-                  <span className="trig-stage-empty">
-                    {t('noStrokeYet')}
-                    <br />
-                    {t('noStrokeYetHint')}
+        </>
+      )
+    }
+    if (mode === 'hot') {
+      return (
+        <>
+          <div className="hero-caps">
+            {hotkeySet ? (
+              <div className="caps">
+                {hotkey.map((k, i) => (
+                  <span key={`${k}${i}`} style={{ display: 'contents' }}>
+                    {i > 0 && <span className="cplus">+</span>}
+                    <span className="cap" style={{ '--i': i } as CSSProperties}>{keyLabel(k)}</span>
                   </span>
-                )}
-                <span className="trig-stage-acts">
-                  {recording ? (
-                    <button type="button" className="btn-outline btn-xs" onClick={cancelRecord}>
-                      <X size={13} strokeWidth={2} />
-                      {t('cancel')}
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className={mouseSet ? 'btn-outline btn-xs' : 'btn-primary btn-xs'}
-                        onClick={startRecord}
-                        disabled={busy}
-                      >
-                        {mouseSet ? <RotateCcw size={13} strokeWidth={2} /> : <Circle size={11} strokeWidth={3} />}
-                        {mouseSet ? t('reRecord') : t('record')}
-                      </button>
-                      {(mouseSet || draft.region) && (
-                        <button type="button" className="btn-outline btn-xs" onClick={clearMouse} disabled={busy}>
-                          {t('clearKeys')}
-                        </button>
-                      )}
-                    </>
-                  )}
-                </span>
+                ))}
               </div>
-              {recording && <p className="hint">{t('recording')}</p>}
-
-              <div className="fld">
-                <span className="lbl">{t('trigger')}</span>
-                <div className="chips">
-                  {TRIGGERS.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      className={!draft.region && draft.trigger === b ? 'chip on' : 'chip'}
-                      aria-pressed={!draft.region && draft.trigger === b}
-                      onClick={() => pickButton(b)}
-                    >
-                      {t(BUTTON_LABEL[b])}
-                    </button>
-                  ))}
-                  <select
-                    className={draft.region ? 'chip chip-select on' : 'chip chip-select'}
-                    aria-label={t('screenEdge')}
-                    value={draft.region ?? ''}
-                    onChange={(e) => pickRegion(e.target.value)}
-                  >
-                    <option value="">{t('screenEdge')} ▾</option>
-                    {REGIONS.map((r) => (
-                      <option key={r} value={r}>
-                        {t(`region${r}`)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            ) : (
+              <div className="hero-empty">
+                <Keyboard size={32} strokeWidth={1.4} />
+                在下方录制一个快捷键
               </div>
-
-              {draft.region && (
-                <div className="fld-row">
-                  <div className="fld">
-                    <label className="lbl" htmlFor="g-edge">
-                      {t('edgeMode')}
-                    </label>
-                    <select id="g-edge" value={edgeMode} onChange={(e) => setEdgeMode(e.target.value as EdgeMode)}>
-                      <option value="wheel">{t('edgeWheel')}</option>
-                      {TRIGGERS.map((b) => (
-                        <option key={b} value={`click:${b}`}>
-                          {t(`edgeClick${b}`)}
-                        </option>
-                      ))}
-                      <option value="dwell">{t('edgeDwell')}</option>
-                    </select>
-                  </div>
-                  {edgeMode === 'dwell' && (
-                    <div className="fld">
-                      <label className="lbl" htmlFor="g-dwell">
-                        {t('dwellMs')}
-                      </label>
-                      <input
-                        id="g-dwell"
-                        type="number"
-                        min={100}
-                        max={10000}
-                        step={50}
-                        value={draft.dwell_ms}
-                        onChange={(e) => setDraft({ ...draft, dwell_ms: Math.round(Number(e.target.value)) || 0 })}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="fld">
-                <span className="lbl">{t('fireMode')}</span>
-                <div className="chips">
-                  {(['OnRelease', 'Immediate'] as const).map((mode) => {
-                    const on = (onReleaseOnly ? 'OnRelease' : draft.fire_mode) === mode
-                    return (
-                      <button
-                        key={mode}
-                        type="button"
-                        className={on ? 'chip on' : 'chip'}
-                        aria-pressed={on}
-                        title={mode === 'OnRelease' ? t('onRelease') : t('immediate')}
-                        disabled={onReleaseOnly && mode === 'Immediate'}
-                        onClick={() => setDraft({ ...draft, fire_mode: mode })}
-                      >
-                        {mode === 'OnRelease' ? t('onReleaseShort') : t('immediateShort')}
-                      </button>
-                    )
-                  })}
-                </div>
-                {draft.left_click && <p className="hint">{t('leftClickFireNote')}</p>}
-              </div>
-
-              <p className="hint">
-                {edgeNoRecord ? t('edgeNoRecordHint') : t('recordHintShort')} {docLink('gestureGuide', DOCS_GESTURE_URL)}
-              </p>
-            </div>
+            )}
+          </div>
+          <div className="hint">
+            <Keyboard size={12} strokeWidth={2} />
+            仅通过快捷键触发
+          </div>
+        </>
+      )
+    }
+    const hasPath = draft.points.length > 1
+    const wheelOnly = !hasPath && draft.wheel.length > 0
+    let body: React.ReactNode
+    if (recording) {
+      const pts = live && live.points.length > 1 ? fitPoints(live.points, CV.x, CV.y, CV.w, CV.h) : null
+      body = (
+        <svg viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet">
+          {pts ? (
+            <>
+              <path className="cv-live" d={polyPath(pts)} />
+              <circle className="cv-start" cx={fx(pts[0][0])} cy={fx(pts[0][1])} r={9} />
+            </>
           ) : (
-            <div className="trig-body" role="tabpanel">
-              <HotkeyRecorder
-                variant="stage"
-                keys={hotkey}
-                onChange={(keys) => {
-                  setError('')
-                  setDraft((d) => ({ ...d, hotkey: keys }))
-                }}
-                onRecordingChange={setKeyRecording}
-                disabled={busy}
-              />
-              {hotkeyBusy && (
-                <p className="pane-banner" role="alert">
-                  <TriangleAlert size={14} strokeWidth={2} />
-                  {t('hotkeyBusy')}
-                </p>
-              )}
-              <p className="hint">
-                {t(isMac ? 'hotkeyTriggerHintMac' : 'hotkeyTriggerHint')} {docLink('hotkeyGuide', DOCS_URL)}
-              </p>
-            </div>
+            <>
+              <circle className="cv-guide" cx={280} cy={128} r={44} />
+              <MouseMark button={live?.trigger ?? 'Right'} wheel={null} x={280} y={126} scale={1.3} />
+              <text className="cv-gt" x={280} y={206}>按住{live?.trigger ? TRIGGER_SHORT[live.trigger] : '鼠标右键'}，在屏幕任意位置画出手势</text>
+              <text className="cv-gs" x={280} y={228}>松开即完成录制 · 也可以在屏幕边角滚动滚轮</text>
+            </>
+          )}
+        </svg>
+      )
+    } else if (hasPath) {
+      body = <PathReplay points={draft.points} nonce={replay} />
+    } else if (wheelOnly) {
+      body = (
+        <svg viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet">
+          <MouseMark button={draft.trigger} wheel={draft.wheel[0]} x={280} y={140} scale={3} />
+          <text className="cv-gs" x={280} y={250}>
+            按住{draft.trigger ? TRIGGER_SHORT[draft.trigger] : ''}后滚轮 {draft.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}
+          </text>
+        </svg>
+      )
+    } else {
+      body = (
+        <svg viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet">
+          <circle className="cv-guide" cx={280} cy={128} r={44} />
+          <MouseMark button={draft.trigger ?? 'Right'} wheel={null} x={280} y={126} scale={1.3} />
+          <text className="cv-gt" x={280} y={206}>点击右上角「录制」，然后按住{TRIGGER_SHORT[draft.trigger ?? 'Right']}画出手势</text>
+          <text className="cv-gs" x={280} y={228}>录制在整个屏幕上进行 · 松开后自动回放并解析方向</text>
+        </svg>
+      )
+    }
+    return (
+      <>
+        {body}
+        <div className="hint">
+          {recording ? (
+            <>
+              <span className="rec-dot" />
+              录制中 · 松开鼠标完成
+            </>
+          ) : hasPath ? (
+            <>
+              <span className="live-dot" />
+              轨迹回放
+            </>
+          ) : wheelOnly ? (
+            '滚轮手势'
+          ) : (
+            '尚未录制轨迹'
           )}
         </div>
+        <div className="hero-ops">
+          {hasPath && !recording && (
+            <button type="button" className="mini" onClick={() => setReplay((n) => n + 1)}>
+              <RotateCcw size={12} strokeWidth={2} />
+              重播
+            </button>
+          )}
+          <button type="button" className={recording ? 'mini rec' : 'mini'} disabled={!recording && busy}
+            onClick={recording ? cancelRecord : () => void startRecord()}>
+            {recording ? <Square size={11} strokeWidth={2.4} /> : <PenLine size={12} strokeWidth={2} />}
+            {recording ? t('cancel') : recorded ? t('reRecord') : t('record')}
+          </button>
+          {recorded && !recording && (
+            <button type="button" className="mini" disabled={busy} onClick={clearPath}>
+              <Eraser size={12} strokeWidth={2} />
+              清除
+            </button>
+          )}
+        </div>
+      </>
+    )
+  }
 
-        <div className="pane-sect-line">{t('actionShared')}</div>
-        <ActionEditor aiActions={aiActions}
-          action={draft.action}
-          onChange={(action) => setDraft((current) => ({ ...current, action }))}
-          onError={setError}
-          onRecordingChange={setSequenceRecording}
-          recordDisabled={busy}
-        />
+  const heroBelow = () => {
+    if (mode === 'draw') {
+      return (
+        <>
+          <div className="p-fields">
+            <label className="p-field">
+              <span>按住</span>
+              {seg(draft.trigger ?? 'Right', TRIGGERS.map((b) => [b, TRIGGER_SHORT[b]]), (b) =>
+                setDraft({ ...draft, trigger: b, left_click: b === 'Right' && draft.left_click }),
+              )}
+            </label>
+            <label className="p-field">
+              <span>执行时机</span>
+              {seg(
+                onReleaseOnly ? 'OnRelease' : draft.fire_mode,
+                [['OnRelease', t('onReleaseShort')], ['Immediate', t('immediateShort')]],
+                (m) => setDraft({ ...draft, fire_mode: m }),
+                (m) => onReleaseOnly && m === 'Immediate',
+              )}
+            </label>
+            {(draft.wheel.length > 0 || draft.left_click) && (
+              <div className="p-field">
+                <span>附加</span>
+                <span className="val">
+                  {[draft.wheel.length > 0 && `滚轮 ${draft.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}`, draft.left_click && '左键收尾']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="help">
+            <Info size={13} strokeWidth={2} />
+            <span>{draft.left_click ? t('leftClickFireNote') : t('recordHintShort')}</span>
+            {docLink('gestureGuide', DOCS_GESTURE_URL)}
+          </div>
+        </>
+      )
+    }
+    if (mode === 'edge') {
+      return (
+        <>
+          <div className="p-fields">
+            <div className="p-field">
+              <span>触发区域</span>
+              <span className="val">{draft.region ? `${REGION_ARROW[draft.region]} ${t(`region${draft.region}`)}` : '未选择'}</span>
+            </div>
+            <div className="p-field">
+              <span>触发方式</span>
+              {seg(edgeKind, [['wheel', t('wheel')], ['click', '单击'], ['dwell', t('dwell')]], setEdgeKind)}
+            </div>
+            {edgeKind === 'wheel' && (
+              <div className="p-field">
+                <span>滚轮方向</span>
+                {seg(draft.wheel[0] ?? 'Down', [['Up', '滚轮 ↑'], ['Down', '滚轮 ↓']] as [WheelDir, string][], (w) => setDraft({ ...draft, wheel: [w] }))}
+              </div>
+            )}
+            {edgeKind === 'click' && (
+              <div className="p-field">
+                <span>单击</span>
+                {seg(draft.trigger ?? 'Right', TRIGGERS.map((b) => [b, TRIGGER_SHORT[b]]), (b) => setDraft({ ...draft, trigger: b }))}
+              </div>
+            )}
+            {edgeKind === 'dwell' && (
+              <label className="p-field">
+                <span>{t('dwellMs')}</span>
+                <input type="number" min={100} max={10000} step={50} value={draft.dwell_ms}
+                  onChange={(e) => setDraft({ ...draft, dwell_ms: Math.round(Number(e.target.value)) || 0 })} />
+              </label>
+            )}
+          </div>
+          <div className="help">
+            <Info size={13} strokeWidth={2} />
+            <span>鼠标停在所选角落或边缘时{edgeKind === 'wheel' ? '滚动滚轮' : edgeKind === 'click' ? '单击所选按键' : '停留片刻'}即触发，不需要录制。灰色区域表示同样的触发已被占用。</span>
+          </div>
+        </>
+      )
+    }
+    return (
+      <div className="help">
+        <Info size={13} strokeWidth={2} />
+        <span>
+          这个手势只能用快捷键触发。{t(isMac ? 'hotkeyTriggerHintMac' : 'hotkeyTriggerHint')}
+        </span>
+        {docLink('hotkeyGuide', DOCS_URL)}
+      </div>
+    )
+  }
 
-        {error && <p className="error pane-error">{error}</p>}
+  const kLabel = kindLabel(draft.action, aiActions)
+
+  return (
+    <aside className="pane" style={{ '--k': CAT_COLOR[cat] } as CSSProperties}>
+      <header className="d-head">
+        <span className="dh-ico">
+          <Icon size={18} strokeWidth={2} />
+        </span>
+        <div className="dh-t">
+          <input className="d-title" type="text" value={draft.name} spellCheck={false} aria-label={t('name')}
+            placeholder={isNew ? t('untitled') : t('namePlaceholder')} autoFocus={isNew}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            onKeyDown={(e) => e.key === 'Enter' && void submit()} />
+          <div className="dh-sub">
+            {isNew ? '新建手势' : CAT_LABEL[cat]} · {props.profileName}
+          </div>
+        </div>
+        <button type="button" role="switch" aria-checked={enabled}
+          className={enabled ? 'switch on' : 'switch'}
+          title={enabled ? t('disable') : t('enable')}
+          disabled={draft.action.kind === 'unsupported'}
+          onClick={() => (isNew ? setDraft({ ...draft, enabled: !draft.enabled }) : props.onToggle(initial))} />
+        <div className="dh-nav">
+          <button type="button" className="icon-btn" title="上一个 (↑)" disabled={!props.onPrev} onClick={() => props.onPrev?.()}>
+            <ChevronLeft size={16} strokeWidth={2} />
+          </button>
+          <button type="button" className="icon-btn" title="下一个 (↓)" disabled={!props.onNext} onClick={() => props.onNext?.()}>
+            <ChevronRight size={16} strokeWidth={2} />
+          </button>
+        </div>
+        <div style={{ position: 'relative' }}>
+          <button type="button" className="icon-btn" title={t('more')} onClick={() => setMenu(!menu)}>
+            <MoreHorizontal size={16} strokeWidth={2.2} />
+          </button>
+          {menu && (
+            <>
+              <div className="menu-mask" onClick={() => setMenu(false)} />
+              <div className="menu" style={{ right: 0, top: 34 }}>
+                <button type="button" disabled={busy || draft.action.kind === 'unsupported'}
+                  onClick={() => {
+                    setMenu(false)
+                    props.onDuplicate({ ...draft, name: draft.name.trim() })
+                  }}>
+                  <Copy size={13} strokeWidth={2} />
+                  {t('duplicate')}
+                </button>
+                <button type="button" onClick={() => { setMenu(false); props.onClose() }}>
+                  <X size={13} strokeWidth={2} />
+                  关闭面板
+                </button>
+                {!isNew && (
+                  <>
+                    <div className="menu-sep" />
+                    <button type="button" className="danger" disabled={!initial.deletable}
+                      onClick={() => { setMenu(false); props.onDelete(initial) }}>
+                      <Trash2 size={13} strokeWidth={2} />
+                      {t('remove')}
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </header>
+
+      <div className="d-body">
+        {props.conflicts.map((c) => (
+          <div key={c.other.id} className="p-banner bad" role="alert">
+            <b>触发冲突</b> · 与「{c.other.name}」都使用 <code>{c.what}</code>，执行时只会触发其中一个。
+            <div className="b-ops">
+              <button type="button" className="mini" onClick={() => props.onGoto(c.other)}>
+                查看「{c.other.name}」
+              </button>
+            </div>
+          </div>
+        ))}
+        {hotkeyBusy && (
+          <div className="p-banner warn" role="alert">
+            <TriangleAlert size={14} strokeWidth={2} />
+            {t('hotkeyBusy')}
+          </div>
+        )}
+
+        <section className="sec">
+          <div className="sec-h">
+            <span className="step">1</span>
+            <b>触发方式</b>
+            {seg(mode, [['draw', '鼠标轨迹'], ['edge', '屏幕边角'], ['hot', '仅快捷键']], switchMode, (m) => busy && m !== mode)}
+          </div>
+          <div className={`hero mode-${mode}${recording ? ' rec' : ''}`}>{hero()}</div>
+          {heroBelow()}
+          <div className="hotbox">
+            <div className="hl">
+              <b>{t('tabHotkey')}</b>
+              <span className="muted">{mode === 'hot' ? '必填' : '可选 · 另一种触发'}</span>
+            </div>
+            <HotkeyRecorder keys={hotkey}
+              onChange={(keys) => {
+                setError('')
+                setDraft((d) => ({ ...d, hotkey: keys }))
+              }}
+              onRecordingChange={setKeyRecording} disabled={busy && !keyRecording} />
+          </div>
+        </section>
+
+        <section className="sec">
+          <div className="sec-h">
+            <span className="step">2</span>
+            <b>执行动作</b>
+            <span className="muted">{kLabel}</span>
+          </div>
+          <ActionEditor aiActions={aiActions} action={draft.action}
+            onChange={(action) => setDraft((d) => ({ ...d, action }))}
+            onError={setError} onRecordingChange={setSequenceRecording} recordDisabled={busy} />
+        </section>
+
+        {error && <p className="error d-err">{error}</p>}
       </div>
 
-      <div className="pane-foot">
+      <footer className="d-foot">
+        <span className={dirty ? 'dirty on' : 'dirty'}>
+          <span className="d" />
+          {dirty ? (isNew ? '新手势，尚未保存' : '有未保存的更改') : '已保存'}
+        </span>
         {isNew ? (
-          <button type="button" className="btn-ghost" onClick={onClose}>
-            <X size={14} strokeWidth={2} />
-            {t('cancel')}
+          <button type="button" className="btn-ghost" onClick={props.onClose}>
+            放弃
           </button>
         ) : (
-          <>
-            <button type="button" className="btn-ghost" disabled={initial.action.kind === 'unsupported'} onClick={() => onToggle(initial)}>
-              {initial.enabled ? <PowerOff size={14} strokeWidth={2} /> : <Power size={14} strokeWidth={2} />}
-              {initial.enabled ? t('disable') : t('enable')}
-            </button>
-            <button
-              type="button"
-              className="btn-ghost danger"
-              disabled={!initial.deletable}
-              title={initial.deletable ? '' : t('notDeletable')}
-              onClick={() => onDelete(initial)}
-            >
-              <Trash2 size={14} strokeWidth={2} />
-              {t('remove')}
-            </button>
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={busy || draft.action.kind === 'unsupported'}
-              title={t('duplicate')}
-              onClick={() => onDuplicate({ ...draft, name: draft.name.trim() })}
-            >
-              <Copy size={14} strokeWidth={2} />
-              {t('duplicate')}
-            </button>
-          </>
+          <button type="button" className="icon-btn danger" disabled={!initial.deletable}
+            title={initial.deletable ? t('remove') : t('notDeletable')} onClick={() => props.onDelete(initial)}>
+            <Trash2 size={16} strokeWidth={1.8} />
+          </button>
         )}
-        <span className="grow" />
-        <button type="button" className="btn-primary btn-sm" onClick={() => void submit()} disabled={busy || saving}>
-          <Check size={15} strokeWidth={2} />
-          {t('save')}
+        {canTestAction(draft.action) && (
+          <button type="button" className="btn-ghost" onClick={() => void test()}
+            disabled={draft.action.kind === 'launch_app' && !draft.action.app_id}>
+            <Play size={13} strokeWidth={2} />
+            {t('test')}
+          </button>
+        )}
+        <button type="button" className="btn-primary" onClick={() => void submit()} disabled={busy || saving || !dirty}>
+          {t('save')} <kbd>{isMac ? '⌘ S' : 'Ctrl S'}</kbd>
         </button>
-      </div>
+      </footer>
     </aside>
-  )
-}
-
-/** 列表 / 卡片里只有快捷键的手势，用键盘图标代替轨迹缩略图 */
-export function HotkeyThumb({ className }: { className: string }) {
-  return (
-    <span className={`${className} kb-thumb`} role="img" aria-label={t('hotkeyOnly')}>
-      <Keyboard size={22} strokeWidth={1.8} />
-    </span>
   )
 }

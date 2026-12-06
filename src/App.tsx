@@ -2,63 +2,74 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { getVersion } from '@tauri-apps/api/app'
 import { check, type Update } from '@tauri-apps/plugin-updater'
-import {
-  AppWindow,
-  Ban,
-  Check,
-  Copy,
-  Download,
-  FolderOpen,
-  Globe,
-  MoreHorizontal,
-  Plus,
-  Power,
-  PowerOff,
-  Trash2,
-  TriangleAlert,
-  Upload,
-  Zap,
-} from 'lucide-react'
+import { Ban, Download, FolderOpen, List, Map as MapIcon, MoreHorizontal, Pause, Plus, Search, Spline, Trash2, TriangleAlert, Upload } from 'lucide-react'
 import {
   api,
   cloneGesture,
   DOCS_URL,
   emptyGesture,
-  hasMouseTrigger,
-  hotkeyLabel,
-  isHotkeyOnly,
   openExternal,
   type AiAction,
   type AiSettings,
   type Config,
   type Gesture,
+  type Point,
   type Profile,
+  type Region,
   type Settings,
+  type TriggerButton,
+  type WheelDir,
 } from './api'
 import { findConflicts } from './conflicts'
+import { actionCat, arrows, CAT_COLOR, CAT_GROUP, CAT_LABEL, evenTimes, normalizeStroke, REGION_ARROW, seqOf, templateFromSeq, triggerKind, TRIGGER_SHORT } from './gestureMeta'
 import { setLang, t } from './i18n'
 import { keyLabel } from './keyLabels'
 import { describeAction } from './components/ActionEditor'
 import { AiPage } from './components/AiPage'
 import { ConfigIoDialog, summarizeImport, type IoTab } from './components/ConfigIoDialog'
-import { GesturePane, HotkeyThumb } from './components/GesturePane'
+import { GestureList } from './components/GestureList'
+import { GestureMap } from './components/GestureMap'
+import { GesturePane, type PaneConflict } from './components/GesturePane'
 import { ProfileDialog } from './components/ProfileDialog'
 import { PermissionBanner } from './components/PermissionBanner'
-import { Rail } from './components/Rail'
 import { SettingsDialog } from './components/SettingsDialog'
-import { StrokeCanvas } from './components/StrokeCanvas'
+import { Sidebar, type Page } from './components/Sidebar'
 import { VersionDialog } from './components/VersionDialog'
 
-const TRIGGER_LABEL: Record<string, string> = {
-  Right: '右键',
-  Middle: '中键',
-  X1: '侧键 1',
-  X2: '侧键 2',
+type Filter = 'all' | 'draw' | 'edge' | 'hot' | 'conf'
+type View = 'list' | 'map'
+interface Toast {
+  msg: string
+  undo?: () => void
+}
+
+const FILTERS: [Exclude<Filter, 'conf'>, string][] = [
+  ['all', '全部'],
+  ['draw', '鼠标轨迹'],
+  ['edge', '屏幕边角'],
+  ['hot', '仅快捷键'],
+]
+const KIND_FILTER = { path: 'draw', edge: 'edge', hotkey: 'hot', none: 'draw' } as const
+const NARROW = 1180
+
+const isTyping = (el: EventTarget | null) =>
+  el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
+
+/** 冲突横幅里描述「两者都用了什么」 */
+function triggerText(g: Gesture): string {
+  if (g.region) {
+    const how = g.dwell_ms > 0 ? t('dwell') : g.trigger ? t(`edgeClick${g.trigger}`) : `滚轮 ${g.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}`
+    return `${REGION_ARROW[g.region]} ${t(`region${g.region}`)} ${how}`
+  }
+  const parts = [g.trigger ? TRIGGER_SHORT[g.trigger] : '', arrows(seqOf(g.points))]
+  if (g.wheel.length) parts.push(`滚轮 ${g.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}`)
+  if (g.left_click) parts.push('+ 左键')
+  return parts.filter(Boolean).join(' ')
 }
 
 export function App() {
   const [config, setConfig] = useState<Config | null>(null)
-  const [page, setPage] = useState<'gestures' | 'ai'>('gestures')
+  const [page, setPage] = useState<Page>('gestures')
   const [configPath, setConfigPath] = useState('')
   const [activeId, setActiveId] = useState('global')
   const [editing, setEditing] = useState<{ gesture: Gesture; isNew: boolean } | null>(null)
@@ -66,23 +77,42 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [unread, setUnread] = useState(0)
   const [enabled, setEnabled] = useState(true)
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState<Toast | null>(null)
+  const toastTimer = useRef(0)
   const [confirmRemove, setConfirmRemove] = useState<Profile | null>(null)
-  const [menuId, setMenuId] = useState('')
+  const [pendingNav, setPendingNav] = useState<(() => void) | null>(null)
+  const [ioMenu, setIoMenu] = useState(false)
   const [ioTab, setIoTab] = useState<IoTab | null>(null)
-  const [menuPos, setMenuPos] = useState({ x: 0, y: 0 })
   const [update, setUpdate] = useState<Update | null>(null)
   const [versionOpen, setVersionOpen] = useState(false)
   const [updateStatus, setUpdateStatus] = useState<'checking' | 'checked' | 'failed'>('checking')
   const checkingUpdate = useRef(false)
   const [version, setVersion] = useState('')
   const [hotkeyFailures, setHotkeyFailures] = useState<string[]>([])
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [view, setView] = useState<View>(() => (localStorage.getItem('view') === 'map' ? 'map' : 'list'))
+  const [dark, setDark] = useState(() => {
+    const saved = localStorage.getItem('theme')
+    return saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+  })
+  const [navPref, setNavPref] = useState<boolean | null>(() => {
+    const v = localStorage.getItem('navCompact')
+    return v === null ? null : v === '1'
+  })
+  const [narrow, setNarrow] = useState(() => window.innerWidth < NARROW)
+  const compact = navPref ?? narrow
+  const searchRef = useRef<HTMLInputElement>(null)
+  const dirtyRef = useRef(false)
   const pendingMutations = useRef(0)
   const aiHasDraft = useRef(false)
   const editorOpen = useRef(false)
   editorOpen.current = !!(editing || profileOpen || settingsOpen || confirmRemove || versionOpen || ioTab)
   const protectAiDraft = useCallback((protectedDraft: boolean) => {
     aiHasDraft.current = protectedDraft
+  }, [])
+  const onDirtyChange = useCallback((d: boolean) => {
+    dirtyRef.current = d
   }, [])
 
   // 托盘关闭时保留打开的编辑面板、未保存的草稿和进行中的保存操作。
@@ -96,17 +126,24 @@ export function App() {
     return () => void off.then((unlisten) => unlisten())
   }, [])
 
-  const [paneW, setPaneW] = useState(() => Number(localStorage.getItem('paneW')) || 400)
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  }, [dark])
+
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < NARROW)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const [paneW, setPaneW] = useState(() => Number(localStorage.getItem('paneW')) || 420)
 
   /** 拖动分隔条调整右侧编辑面板宽度 */
   const startResize = (e: React.PointerEvent) => {
     e.preventDefault()
     const startX = e.clientX
     const startW = paneW
-    const move = (ev: PointerEvent) => {
-      const w = Math.min(720, Math.max(300, startW + startX - ev.clientX))
-      setPaneW(w)
-    }
+    const move = (ev: PointerEvent) => setPaneW(Math.min(720, Math.max(340, startW + startX - ev.clientX)))
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
@@ -136,10 +173,12 @@ export function App() {
     return cfg
   }, [])
 
-  const flash = useCallback((msg: string) => {
-    setToast(msg)
-    window.setTimeout(() => setToast(''), 1800)
+  const showToast = useCallback((msg: string, undo?: () => void) => {
+    window.clearTimeout(toastTimer.current)
+    setToast({ msg, undo })
+    toastTimer.current = window.setTimeout(() => setToast(null), undo ? 4500 : 2200)
   }, [])
+  const flash = useCallback((msg: string) => showToast(msg), [showToast])
 
   useEffect(() => {
     void reload()
@@ -182,24 +221,107 @@ export function App() {
     }
   }, [update])
 
-  const active: Profile | null = config
-    ? config.profiles.find((p) => p.id === activeId) ?? config.profiles[0]
-    : null
+  const active: Profile | null = config ? config.profiles.find((p) => p.id === activeId) ?? config.profiles[0] : null
+  const threshold = config?.settings.match_threshold ?? 0.8
+  const aiActions = useMemo(() => config?.settings.ai.actions ?? [], [config])
 
   const conflicts = useMemo(
-    () =>
-      active && config
-        ? findConflicts(active.gestures, config.settings.match_threshold)
-        : { pairs: [], ids: new Set<string>() },
-    [active, config],
+    () => (active ? findConflicts(active.gestures, threshold) : { pairs: [], ids: new Set<string>() }),
+    [active, threshold],
   )
+  const conflicted = useMemo(
+    () => new Set((config?.profiles ?? []).filter((p) => findConflicts(p.gestures, threshold).pairs.length > 0).map((p) => p.id)),
+    [config, threshold],
+  )
+
+  const matches = useCallback(
+    (g: Gesture) => {
+      if (filter === 'conf' && !conflicts.ids.has(g.id)) return false
+      if (filter !== 'all' && filter !== 'conf' && KIND_FILTER[triggerKind(g)] !== filter) return false
+      const q = query.trim().toLowerCase()
+      if (!q) return true
+      const hay = [
+        g.name,
+        describeAction(g.action, aiActions),
+        CAT_LABEL[actionCat(g.action)],
+        (g.hotkey ?? []).map(keyLabel).join('+'),
+        g.action.kind === 'hotkey' ? g.action.keys.map(keyLabel).join('+') : '',
+        g.region ? t(`region${g.region}`) : '',
+      ]
+        .join(' ')
+        .toLowerCase()
+      return hay.includes(q)
+    },
+    [filter, query, conflicts, aiActions],
+  )
+
+  /** 与列表显示顺序一致，供 ↑↓ 和面板里的 ‹ › 使用 */
+  const ordered = useMemo(() => {
+    const vis = (active?.gestures ?? []).filter(matches)
+    return CAT_GROUP.flatMap(([cat]) => vis.filter((g) => actionCat(g.action) === cat))
+  }, [active, matches])
+
+  /** 有未保存的更改时先确认再执行 */
+  const guardNav = useCallback((fn: () => void) => {
+    if (dirtyRef.current) setPendingNav(() => fn)
+    else fn()
+  }, [])
+
+  const select = useCallback(
+    (g: Gesture) => {
+      if (editing && !editing.isNew && editing.gesture.id === g.id) return
+      guardNav(() => {
+        setEditing({ gesture: g, isNew: false })
+        requestAnimationFrame(() =>
+          document.querySelector(`.g-row[data-id="${CSS.escape(g.id)}"]`)?.scrollIntoView({ block: 'nearest' }),
+        )
+      })
+    },
+    [editing, guardNav],
+  )
+
+  const step = useCallback(
+    (delta: number) => {
+      if (!ordered.length) return
+      const i = editing && !editing.isNew ? ordered.findIndex((g) => g.id === editing.gesture.id) : -1
+      const next = ordered[Math.max(0, Math.min(ordered.length - 1, i < 0 ? 0 : i + delta))]
+      if (next) select(next)
+    },
+    [ordered, editing, select],
+  )
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (page !== 'gestures' || document.querySelector('.mask')) return
+      if (e.key === '/' && !isTyping(e.target)) {
+        e.preventDefault()
+        searchRef.current?.focus()
+      } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !isTyping(e.target) && view === 'list') {
+        e.preventDefault()
+        step(e.key === 'ArrowDown' ? 1 : -1)
+      } else if (e.key === 'Escape' && e.target === searchRef.current) {
+        setQuery('')
+        searchRef.current?.blur()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [page, view, step])
 
   if (!config || !active) return null
 
   const activePassthrough = !!active.exe && !!active.passthrough
-  const totalGestures = config.profiles.reduce((n, p) => n + p.gestures.length, 0)
-
-  const shown = active.gestures
+  const editLive = editing && !editing.isNew ? active.gestures.find((g) => g.id === editing.gesture.id) ?? editing.gesture : editing?.gesture
+  const editIdx = editing && !editing.isNew ? ordered.findIndex((g) => g.id === editing.gesture.id) : -1
+  const paneConflicts: PaneConflict[] =
+    editing && !editing.isNew
+      ? conflicts.pairs
+          .filter((p) => p.a.id === editing.gesture.id || p.b.id === editing.gesture.id)
+          .map((p) => {
+            const other = p.a.id === editing.gesture.id ? p.b : p.a
+            return { other, what: triggerText(other) }
+          })
+      : []
 
   const trackMutation = async (fn: () => Promise<void>) => {
     pendingMutations.current += 1
@@ -210,22 +332,42 @@ export function App() {
     }
   }
 
-  const guard = async (fn: () => Promise<void>) => trackMutation(async () => {
-    try {
-      await fn()
-      await reload()
-    } catch (e) {
-      flash(String(e))
-    }
-  })
+  const guard = async (fn: () => Promise<void>) =>
+    trackMutation(async () => {
+      try {
+        await fn()
+        await reload()
+      } catch (e) {
+        flash(String(e))
+      }
+    })
 
   /** 失败时把后端的错误抛回编辑面板，由面板内联显示 */
-  const saveGesture = (gesture: Gesture) => trackMutation(async () => {
-    await api.upsertGesture(active.id, gesture)
-    setEditing({ gesture, isNew: false })
-    flash(t('saved'))
-    await reload().catch((e) => flash(String(e)))
-  })
+  const saveGesture = (gesture: Gesture) =>
+    trackMutation(async () => {
+      await api.upsertGesture(active.id, gesture)
+      dirtyRef.current = false
+      setEditing({ gesture, isNew: false })
+      flash(t('saved'))
+      await reload().catch((e) => flash(String(e)))
+    })
+
+  const removeGesture = (g: Gesture) => {
+    const profileId = active.id
+    void guard(async () => {
+      await api.removeGesture(profileId, g.id)
+      if (editing && editing.gesture.id === g.id) {
+        dirtyRef.current = false
+        setEditing(null)
+      }
+      showToast(`已删除「${g.name}」`, () => {
+        setToast(null)
+        void guard(() => api.upsertGesture(profileId, g))
+      })
+    })
+  }
+
+  const toggleGesture = (g: Gesture) => void guard(() => api.setGestureEnabled(active.id, g.id, !g.enabled))
 
   const openDocs = () => void openExternal(DOCS_URL).catch((e) => flash(String(e)))
 
@@ -234,6 +376,7 @@ export function App() {
       await api.upsertProfile(profile)
       setProfileOpen(false)
       setActiveId(profile.id)
+      setEditing(null)
       await reload().catch((e) => flash(String(e)))
     })
 
@@ -243,25 +386,33 @@ export function App() {
     })
 
   /** AI 页保存：只改 settings.ai 的指定字段，失败时抛回由页面内联显示 */
-  const saveAi = (patch: Partial<AiSettings>) => trackMutation(async () => {
-    await api.saveSettings({ ...config.settings, ai: { ...config.settings.ai, ...patch } })
-    await reload()
-    flash(t('saved'))
-  })
+  const saveAi = (patch: Partial<AiSettings>) =>
+    trackMutation(async () => {
+      await api.saveSettings({ ...config.settings, ai: { ...config.settings.ai, ...patch } })
+      await reload()
+      flash(t('saved'))
+    })
 
-  const removeAiAction = (id: string) => trackMutation(async () => {
-    await api.removeAiAction(id)
-    await reload()
-    flash('AI 动作已删除')
-  })
+  const removeAiAction = (id: string) =>
+    trackMutation(async () => {
+      await api.removeAiAction(id)
+      await reload()
+      flash('AI 动作已删除')
+    })
+
+  /** 新建面板：一律经过未保存确认 */
+  const openNew = (gesture: Gesture) =>
+    guardNav(() => {
+      setPage('gestures')
+      setEditing({ gesture, isNew: true })
+    })
 
   /** 为 AI 动作新建一条手势：跳回手势页并打开新建面板 */
   const bindAiAction = (id: string) => {
-    const action = (config.settings.ai.actions ?? []).find((a: AiAction) => a.id === id)
+    const action = aiActions.find((a: AiAction) => a.id === id)
     if (!action) return
     if (activePassthrough) setActiveId('global')
-    setPage('gestures')
-    setEditing({ gesture: { ...emptyGesture(), name: action.name, action: { kind: 'ai_custom', id: action.id } }, isNew: true })
+    openNew({ ...emptyGesture(), name: action.name, action: { kind: 'ai_custom', id: action.id } })
   }
 
   const toggleMaster = async (on: boolean) => {
@@ -269,50 +420,74 @@ export function App() {
     setEnabled(on)
   }
 
-  const addGesture = () => {
-    setEditing({ gesture: emptyGesture(), isNew: true })
+  const createPath = (trigger: TriggerButton, seq: string) => {
+    const tpl = templateFromSeq(seq)
+    if (!tpl) return
+    openNew({ ...emptyGesture(trigger), ...tpl })
+  }
+  const createZone = (region: Region, wheel: WheelDir) => openNew({ ...emptyGesture(), trigger: null, region, wheel: [wheel] })
+  const createFromStroke = (trigger: TriggerButton, raw: Point[]) => {
+    const points = normalizeStroke(raw)
+    if (!points) return flash('这条轨迹太短，无法使用')
+    openNew({ ...emptyGesture(trigger), points, times: evenTimes(points.length) })
   }
 
-  const duplicateGesture = (g: Gesture) => {
-    setEditing({ gesture: cloneGesture(g, t('copySuffix')), isNew: true })
-  }
+  const own = active.gestures
+  const kindCount = (f: Exclude<Filter, 'conf'>) => (f === 'all' ? own.length : own.filter((g) => KIND_FILTER[triggerKind(g)] === f).length)
+  const listed = own.filter(matches)
 
-  /** 触发键与滚轮合并成一枚徽标 */
-  const triggerChip = (g: Gesture) => {
-    const parts: string[] = []
-    if (g.trigger) parts.push(TRIGGER_LABEL[g.trigger])
-    if (g.region && g.trigger && g.points.length === 0 && g.wheel.length === 0) parts.push(t('click'))
-    if (g.dwell_ms > 0) parts.push(`${t('dwell')} ${g.dwell_ms}ms`)
-    if (g.wheel.length > 0)
-      parts.push(`${t('wheel')} ${g.wheel.map((w) => (w === 'Up' ? '↑' : '↓')).join('')}`)
-    if (g.left_click) parts.push(t('leftClick'))
-    return parts.join(' → ')
-  }
-
-  /** 触发列在鼠标徽标后追加键帽样式的快捷键标签 */
-  const hotkeyTag = (g: Gesture) => {
-    const keys = g.hotkey
-    if (!keys?.length) return null
-    const busy = hotkeyFailures.includes(hotkeyLabel(keys))
-    return (
-      <span
-        className={!g.enabled ? 'tag kb mute' : busy ? 'tag kb busy' : 'tag kb'}
-        title={busy ? t('hotkeyBusy') : undefined}
-      >
-        {hotkeyLabel(keys.map(keyLabel))}
-      </span>
-    )
-  }
+  const viewSwitch = (
+    <div className="seg vsw" title="切换视图">
+      {([['list', '列表', List], ['map', '地图', MapIcon]] as const).map(([v, l, Icon]) => (
+        <button key={v} type="button" className={view === v ? 'on' : ''}
+          onClick={() => {
+            setView(v)
+            localStorage.setItem('view', v)
+          }}>
+          <Icon size={13} strokeWidth={2} />
+          {l}
+        </button>
+      ))}
+    </div>
+  )
 
   return (
-    <div className="shell">
-      <Rail
+    <div className={compact ? 'app compact' : 'app'}>
+      <Sidebar
         page={page}
-        onPage={setPage}
-        gestureCount={totalGestures}
-        aiCount={config.settings.ai.actions?.length ?? 0}
+        onPage={(p) => guardNav(() => setPage(p))}
+        profiles={config.profiles}
+        activeId={active.id}
+        conflicted={conflicted}
+        onSelectProfile={(id) =>
+          guardNav(() => {
+            setPage('gestures')
+            if (id === active.id) return
+            setActiveId(id)
+            setEditing(null)
+          })
+        }
+        onAddProfile={() => setProfileOpen(true)}
+        onPassthrough={(p, pass) =>
+          void guard(async () => {
+            await api.setProfilePassthrough(p.id, pass)
+            flash(pass ? t('passthroughOn') : t('passthroughOff'))
+          })
+        }
+        onRemoveProfile={setConfirmRemove}
+        aiCount={aiActions.length}
         enabled={enabled}
         onToggleEnabled={() => void toggleMaster(!enabled).catch((e) => flash(String(e)))}
+        dark={dark}
+        onToggleDark={() => {
+          localStorage.setItem('theme', dark ? 'light' : 'dark')
+          setDark(!dark)
+        }}
+        compact={compact}
+        onToggleCompact={() => {
+          localStorage.setItem('navCompact', compact ? '0' : '1')
+          setNavPref(!compact)
+        }}
         unread={unread}
         onSettings={() => setSettingsOpen(true)}
         onDocs={openDocs}
@@ -324,368 +499,187 @@ export function App() {
         }}
       />
 
-      {page === 'ai' && (
-        <AiPage
-          saved={config.settings.ai}
-          profiles={config.profiles}
-          onSaveActions={(actions) => saveAi({ actions })}
-          onRemoveAction={removeAiAction}
-          onSaveService={saveAi}
-          onBind={bindAiAction}
-          onProtectDraft={protectAiDraft}
-        />
-      )}
+      <div className="content">
+        {page === 'ai' && (
+          <AiPage
+            saved={config.settings.ai}
+            profiles={config.profiles}
+            onSaveActions={(actions) => saveAi({ actions })}
+            onRemoveAction={removeAiAction}
+            onSaveService={saveAi}
+            onBind={bindAiAction}
+            onProtectDraft={protectAiDraft}
+          />
+        )}
 
-      <div className="board" hidden={page !== 'gestures'}>
-        <aside className="side">
-          <div className="side-scroll">
-            <div className="side-label side-head">
-              {t('profiles')}
-              <button
-                type="button"
-                className={menuId === '#io' ? 'side-manage open' : 'side-manage'}
-                onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect()
-                  setMenuPos({ x: r.left, y: r.bottom + 6 })
-                  setMenuId(menuId === '#io' ? '' : '#io')
-                }}
-              >
-                <MoreHorizontal size={14} strokeWidth={2} />
-                {t('manage')}
-              </button>
-              {menuId === '#io' && (
-                <>
-                  <div className="prof-menu-mask" onClick={() => setMenuId('')} />
-                  <div className="prof-menu" style={{ left: menuPos.x, top: menuPos.y }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuId('')
-                        setIoTab('import')
-                      }}
-                    >
-                      <Download size={13} strokeWidth={2} />
-                      {t('importConfig')}…
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuId('')
-                        setIoTab('export')
-                      }}
-                    >
-                      <Upload size={13} strokeWidth={2} />
-                      {t('exportConfig')}…
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuId('')
-                        void api.openConfigFolder().catch((e) => flash(String(e)))
-                      }}
-                    >
-                      <FolderOpen size={13} strokeWidth={2} />
-                      {t('openConfigFolder')}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-            {config.profiles.map((p, i) => (
-              <div
-                key={p.id}
-                role="button"
-                tabIndex={0}
-                className={[
-                  'prof',
-                  p.id === active.id ? 'active' : '',
-                  p.exe ? '' : 'global',
-                  i === 1 ? 'first-app' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                onClick={() => {
-                  setActiveId(p.id)
-                  setEditing(null)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter') return
-                  setActiveId(p.id)
-                  setEditing(null)
-                }}
-              >
-                {p.exe ? (
-                  <AppWindow size={15} strokeWidth={2} className="prof-icon" />
-                ) : (
-                  <Globe size={15} strokeWidth={2} className="prof-icon" />
-                )}
-                <span>{p.exe ? p.name : t('global')}</span>
-                {p.exe && p.passthrough && <Ban size={14} className="prof-icon" aria-label={t('passthroughOn')} />}
-                <small>{p.gestures.length}</small>
-                {p.exe && (
+        <div className="board" hidden={page !== 'gestures'} style={{ gridTemplateColumns: `minmax(0, 1fr) 1px ${paneW}px` }}>
+          <main className={activePassthrough ? 'main dim' : 'main'}>
+            <div className="toolbar">
+              <div className="crumb">
+                <span>{active.exe ? `${active.name} 专属手势` : '全局手势'}</span>
+                <small>
+                  {own.length} 个 · {own.filter((g) => g.enabled).length} 个已启用
+                </small>
+              </div>
+              <label className="search">
+                <Search size={15} strokeWidth={2} />
+                <input ref={searchRef} type="text" value={query} placeholder="搜索名称、按键、网址…" autoComplete="off"
+                  spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
+                <kbd>/</kbd>
+              </label>
+              <div style={{ position: 'relative' }}>
+                <button type="button" className="btn-icon" title={`${t('importConfig')} / ${t('exportConfig')}`}
+                  onClick={() => setIoMenu(!ioMenu)}>
+                  <MoreHorizontal size={16} strokeWidth={2} />
+                </button>
+                {ioMenu && (
                   <>
-                    <button
-                      type="button"
-                      className={menuId === p.id ? 'btn-icon prof-del open' : 'btn-icon prof-del'}
-                      title={t('more')}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        const r = e.currentTarget.getBoundingClientRect()
-                        setMenuPos({ x: r.right + 10, y: Math.max(8, Math.min(r.top, window.innerHeight - 140)) })
-                        setMenuId(menuId === p.id ? '' : p.id)
-                      }}
-                    >
-                      <MoreHorizontal size={14} strokeWidth={2} />
-                    </button>
-                    {menuId === p.id && (
-                      <>
-                        <div
-                          className="prof-menu-mask"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setMenuId('')
-                          }}
-                        />
-                        <div className="prof-menu" style={{ left: menuPos.x, top: menuPos.y }} onClick={(e) => e.stopPropagation()}>
-                          {([false, true] as const).map((pass) => (
-                            <button
-                              key={String(pass)}
-                              type="button"
-                              onClick={() => {
-                                setMenuId('')
-                                void guard(async () => {
-                                  await api.setProfilePassthrough(p.id, pass)
-                                  flash(pass ? t('passthroughOn') : t('passthroughOff'))
-                                })
-                              }}
-                            >
-                              <Check size={13} strokeWidth={2.4} className={!!p.passthrough === pass ? '' : 'hid'} />
-                              {pass ? t('modePassthrough') : t('modeNative')}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            className="danger"
-                            onClick={() => {
-                              setMenuId('')
-                              setConfirmRemove(p)
-                            }}
-                          >
-                            <Trash2 size={13} strokeWidth={2} />
-                            {t('removeProfile')}
-                          </button>
-                        </div>
-                      </>
-                    )}
+                    <div className="menu-mask" onClick={() => setIoMenu(false)} />
+                    <div className="menu" style={{ right: 0, top: 38 }}>
+                      <button type="button" onClick={() => { setIoMenu(false); setIoTab('import') }}>
+                        <Download size={13} strokeWidth={2} />
+                        {t('importConfig')}…
+                      </button>
+                      <button type="button" onClick={() => { setIoMenu(false); setIoTab('export') }}>
+                        <Upload size={13} strokeWidth={2} />
+                        {t('exportConfig')}…
+                      </button>
+                      <div className="menu-sep" />
+                      <button type="button" onClick={() => {
+                        setIoMenu(false)
+                        void api.openConfigFolder().catch((e) => flash(String(e)))
+                      }}>
+                        <FolderOpen size={13} strokeWidth={2} />
+                        {t('openConfigFolder')}
+                      </button>
+                    </div>
                   </>
                 )}
               </div>
-            ))}
-            <button type="button" className="prof add" onClick={() => setProfileOpen(true)}>
-              <Plus size={15} strokeWidth={2} />
-              {t('addProfile')}
-            </button>
-          </div>
-        </aside>
-
-        <main className={activePassthrough ? 'main dim' : 'main'}>
-          <PermissionBanner />
-
-          {activePassthrough && (
-            <div className="banner" role="status">
-              <Ban size={16} strokeWidth={2} className="banner-icon" />
-              <span>
-                {active.name} {t('passthroughBanner')}
-              </span>
+              <button type="button" className="btn-primary" onClick={() => openNew(emptyGesture())}>
+                <Plus size={14} strokeWidth={2.2} />
+                {t('addGesture')}
+              </button>
             </div>
-          )}
-          {conflicts.pairs.length > 0 && (
-            <div className="alert">
-              <TriangleAlert size={16} strokeWidth={2} />
-              <span>
-                <b>
-                  {conflicts.pairs.length} {t('conflictHint')}
-                </b>
-                ：
-                {conflicts.pairs
-                  .slice(0, 2)
-                  .map((p) => `「${p.a.name}」×「${p.b.name}」`)
-                  .join('、')}
-                {conflicts.pairs.length > 2 && ' …'}
-              </span>
-            </div>
-          )}
 
-            <div className="split" style={{ gridTemplateColumns: `1fr 8px ${paneW}px` }}>
-              <div className="rows">
-                <div className="rows-head">
-                  <div>{t('colStroke')}</div>
-                  <div>{t('colName')}</div>
-                  <div>{t('colTrigger')}</div>
-                  <div>{t('colAction')}</div>
-                  <div className="right">{t('colOps')}</div>
-                </div>
-                <div className="rows-body">
-                  {shown.map((g) => (
-                    <div
-                      key={g.id}
-                      role="button"
-                      tabIndex={0}
-                      className={[
-                        'row',
-                        g.enabled && g.action.kind !== 'unsupported' ? '' : 'off',
-                        conflicts.ids.has(g.id) ? 'clash' : '',
-                        editing && !editing.isNew && editing.gesture.id === g.id ? 'sel' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      onClick={() => setEditing({ gesture: g, isNew: false })}
-                      onKeyDown={(e) => e.key === 'Enter' && setEditing({ gesture: g, isNew: false })}
-                    >
-                      {isHotkeyOnly(g) ? (
-                        <HotkeyThumb className="rthumb" />
-                      ) : (
-                        <StrokeCanvas
-                          className="rthumb"
-                          points={g.points}
-                          trigger={g.trigger}
-                          leftClick={g.left_click}
-                          region={g.region}
-                          wheel={g.wheel}
-                          color={g.enabled ? config.settings.trail_color : '#a1a1a1'}
-                          width={2.5}
-                        />
-                      )}
-                      <div className="rname">{g.name}</div>
-                      <div className="rtags">
-                        {triggerChip(g) && (
-                          <span className={g.enabled ? 'tag blue' : 'tag mute'}>{triggerChip(g)}</span>
-                        )}
-                        {g.region && (
-                          <span className={g.enabled ? 'tag' : 'tag mute'}>{t(`region${g.region}`)}</span>
-                        )}
-                        {hotkeyTag(g)}
-                        {g.enabled && conflicts.ids.has(g.id) && (
-                          <span className="tag warn">{t('conflict')}</span>
-                        )}
-                        {!g.enabled && <span className="tag mute">{t('disabled')}</span>}
-                      </div>
-                      <div className={g.action.kind === 'open_url' ? 'rdesc url' : 'rdesc'}>
-                        {describeAction(g.action, config.settings.ai.actions ?? [])}
-                      </div>
-                      <div className="racts">
-                        <button
-                          type="button"
-                          className="btn-ghost"
-                          disabled={g.action.kind === 'unsupported'}
-                          title={g.enabled ? t('disable') : t('enable')}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            void guard(() => api.setGestureEnabled(active.id, g.id, !g.enabled))
-                          }}
-                        >
-                          {g.enabled ? <PowerOff size={14} strokeWidth={2} /> : <Power size={14} strokeWidth={2} />}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-ghost"
-                          disabled={g.action.kind === 'unsupported'}
-                          title={t('duplicate')}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            duplicateGesture(g)
-                          }}
-                        >
-                          <Copy size={14} strokeWidth={2} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-ghost danger"
-                          disabled={!g.deletable}
-                          title={g.deletable ? t('remove') : t('notDeletable')}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            if (editing && !editing.isNew && editing.gesture.id === g.id) setEditing(null)
-                            void guard(() => api.removeGesture(active.id, g.id))
-                          }}
-                        >
-                          <Trash2 size={14} strokeWidth={2} />
-                        </button>
-                      </div>
-                    </div>
+            {view === 'list' && (
+              <div className="filters">
+                {FILTERS.map(([f, l]) => (
+                  <button key={f} type="button" className={filter === f ? 'fchip on' : 'fchip'} onClick={() => setFilter(f)}>
+                    {l}
+                    <span className="n">{kindCount(f)}</span>
+                  </button>
+                ))}
+                {conflicts.ids.size > 0 && (
+                  <button type="button" className={filter === 'conf' ? 'fchip bad on' : 'fchip bad'} onClick={() => setFilter('conf')}>
+                    <TriangleAlert size={12} strokeWidth={2} />
+                    冲突
+                    <span className="n">{conflicts.ids.size}</span>
+                  </button>
+                )}
+                <span className="grow" />
+                <span className="legend">
+                  {(['key', 'url', 'app', 'ai', 'tool'] as const).map((c) => (
+                    <span key={c}>
+                      <i style={{ background: CAT_COLOR[c] }} />
+                      {CAT_LABEL[c]}
+                    </span>
                   ))}
+                </span>
+                {viewSwitch}
+              </div>
+            )}
 
-                  {editing?.isNew && (
-                    <div className="row draft sel">
-                      {isHotkeyOnly(editing.gesture) ? (
-                        <HotkeyThumb className="rthumb" />
-                      ) : hasMouseTrigger(editing.gesture) ? (
-                        <StrokeCanvas
-                          className="rthumb"
-                          points={editing.gesture.points}
-                          trigger={editing.gesture.trigger}
-                          leftClick={editing.gesture.left_click}
-                          region={editing.gesture.region}
-                          wheel={editing.gesture.wheel}
-                          color={config.settings.trail_color}
-                          width={2.5}
-                        />
-                      ) : (
-                        <span className="rthumb pending">{t('notRecorded')}</span>
-                      )}
-                      <div className="rname">{editing.gesture.name || t('untitled')}</div>
-                      <div className="rtags">
-                        <span className="tag warn">{t('draftFlag')}</span>
-                        {hotkeyTag(editing.gesture)}
-                      </div>
-                      <div className="rdesc">{describeAction(editing.gesture.action, config.settings.ai.actions ?? []) || '—'}</div>
-                      <div className="racts" />
-                    </div>
-                  )}
+            {!enabled && (
+              <div className="pausebar" role="status">
+                <Pause size={15} strokeWidth={2} />
+                <b>手势识别已暂停</b>所有鼠标手势和快捷键暂时不会响应，仍然可以在这里编辑。
+                <button type="button" className="btn-outline" onClick={() => void toggleMaster(true).catch((e) => flash(String(e)))}>
+                  恢复
+                </button>
+              </div>
+            )}
+            <PermissionBanner />
+            {activePassthrough && (
+              <div className="banner" role="status">
+                <Ban size={16} strokeWidth={2} className="banner-icon" />
+                <span>
+                  {active.name} {t('passthroughBanner')}
+                </span>
+              </div>
+            )}
 
-                  {shown.length === 0 && !editing?.isNew && (
-                    <div className="empty">
-                      {t('noGesture')}
-                    </div>
-                  )}
+            {view === 'list' ? (
+              <GestureList
+                gestures={listed}
+                draft={editing?.isNew ? editing.gesture : null}
+                selectedId={editing && !editing.isNew ? editing.gesture.id : null}
+                conflictIds={conflicts.ids}
+                hotkeyFailures={hotkeyFailures}
+                aiActions={aiActions}
+                emptyText={own.length ? '没有符合条件的手势' : t('noGesture')}
+                onSelect={select}
+                onToggle={toggleGesture}
+                onDuplicate={(g) => openNew(cloneGesture(g, t('copySuffix')))}
+                onDelete={removeGesture}
+              />
+            ) : (
+              <GestureMap
+                gestures={own}
+                conflictIds={conflicts.ids}
+                selectedId={editing && !editing.isNew ? editing.gesture.id : null}
+                matches={matches}
+                aiActions={aiActions}
+                matchThreshold={threshold}
+                viewSwitch={viewSwitch}
+                onSelect={select}
+                onCreatePath={createPath}
+                onCreateZone={createZone}
+                onCreateFromStroke={createFromStroke}
+                onToast={flash}
+              />
+            )}
+          </main>
+
+          <div className="splitter" onPointerDown={startResize} />
+
+          {editing && editLive ? (
+            <GesturePane
+              key={`${editing.isNew ? 'new' : 'edit'}:${editing.gesture.id}`}
+              initial={editLive}
+              isNew={editing.isNew}
+              aiActions={aiActions}
+              siblings={own}
+              profileName={active.exe ? `${active.name} 配置` : '全局配置'}
+              conflicts={paneConflicts}
+              hotkeyFailures={hotkeyFailures}
+              onSave={saveGesture}
+              onClose={() => guardNav(() => setEditing(null))}
+              onToggle={toggleGesture}
+              onDelete={removeGesture}
+              onDuplicate={(g) => openNew(cloneGesture(g, t('copySuffix')))}
+              onGoto={select}
+              onPrev={editIdx > 0 ? () => step(-1) : null}
+              onNext={editIdx >= 0 && editIdx < ordered.length - 1 ? () => step(1) : null}
+              onDirtyChange={onDirtyChange}
+            />
+          ) : (
+            <aside className="pane">
+              <div className="d-empty">
+                <Spline size={42} strokeWidth={1.2} />
+                {t('paneEmpty')}
+                <br />
+                或在地图上点一个<b>空位</b>直接新建
+                <div style={{ marginTop: 14 }}>
+                  <button type="button" className="btn-outline btn-sm" onClick={() => openNew(emptyGesture())}>
+                    <Plus size={14} strokeWidth={2} />
+                    {t('addGesture')}
+                  </button>
                 </div>
               </div>
-
-              <div className="splitter" onPointerDown={startResize} />
-
-              {editing ? (
-                <GesturePane
-                  key={`${editing.isNew ? 'new' : 'edit'}:${editing.gesture.id}`}
-                  aiActions={config.settings.ai.actions ?? []}
-                  initial={editing.gesture}
-                  isNew={editing.isNew}
-                  onSave={saveGesture}
-                  hotkeyFailures={hotkeyFailures}
-                  onClose={() => setEditing(null)}
-                  onDuplicate={duplicateGesture}
-                  onToggle={(g) =>
-                    void guard(() => api.setGestureEnabled(active.id, g.id, !g.enabled))
-                  }
-                  onDelete={(g) =>
-                    void guard(async () => {
-                      await api.removeGesture(active.id, g.id)
-                      setEditing(null)
-                    })
-                  }
-                />
-              ) : (
-                <aside className="pane">
-                  <div className="pane-empty">
-                    <p>{t('paneEmpty')}</p>
-                    <button type="button" className="btn-outline btn-sm" onClick={addGesture}>
-                      <Plus size={15} strokeWidth={2} />
-                      {t('addGesture')}
-                    </button>
-                  </div>
-                </aside>
-              )}
-            </div>
-        </main>
+            </aside>
+          )}
+        </div>
       </div>
 
       {ioTab && (
@@ -699,6 +693,7 @@ export function App() {
           }}
           onImported={(report) => {
             setIoTab(null)
+            dirtyRef.current = false
             setEditing(null)
             void reload()
               .then((cfg) => {
@@ -709,9 +704,7 @@ export function App() {
           }}
         />
       )}
-      {profileOpen && (
-        <ProfileDialog onSave={saveProfile} onClose={() => setProfileOpen(false)} />
-      )}
+      {profileOpen && <ProfileDialog onSave={saveProfile} onClose={() => setProfileOpen(false)} />}
       {settingsOpen && (
         <SettingsDialog
           initial={config.settings}
@@ -740,7 +733,11 @@ export function App() {
                 onClick={() =>
                   void guard(async () => {
                     await api.removeProfile(confirmRemove.id)
-                    setActiveId('global')
+                    if (confirmRemove.id === active.id) {
+                      dirtyRef.current = false
+                      setEditing(null)
+                      setActiveId('global')
+                    }
                     setConfirmRemove(null)
                   })
                 }
@@ -752,10 +749,43 @@ export function App() {
           </div>
         </div>
       )}
+      {pendingNav && (
+        <div className="mask" onMouseDown={(e) => e.target === e.currentTarget && setPendingNav(null)}>
+          <div className="dialog narrow" role="alertdialog" aria-modal="true">
+            <div className="dialog-head">
+              <h2>放弃未保存的更改？</h2>
+            </div>
+            <div className="dialog-body">
+              <p>当前手势有尚未保存的修改，离开后这些修改会丢失。</p>
+            </div>
+            <div className="dialog-foot">
+              <button type="button" className="btn-outline subtle" autoFocus onClick={() => setPendingNav(null)}>
+                继续编辑
+              </button>
+              <button
+                type="button"
+                className="btn-primary danger"
+                onClick={() => {
+                  const fn = pendingNav
+                  setPendingNav(null)
+                  dirtyRef.current = false
+                  fn()
+                }}
+              >
+                放弃更改
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {toast && (
-        <div className="toast">
-          <Zap size={16} strokeWidth={2} />
-          {toast}
+        <div className="toast" role="status">
+          <span>{toast.msg}</span>
+          {toast.undo && (
+            <button type="button" onClick={toast.undo}>
+              撤销
+            </button>
+          )}
         </div>
       )}
       {versionOpen && (
