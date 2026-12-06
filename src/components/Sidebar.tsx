@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { api, type Profile } from '../api'
 import { t } from '../i18n'
+import appIcon from '../../src-tauri/icons/icon.svg'
 
 export type Page = 'gestures' | 'ai'
 
@@ -138,9 +139,7 @@ export function Sidebar(props: Props) {
         <button type="button" className="nav-ham" title={compact ? '展开导航' : '折叠导航'} onClick={props.onToggleCompact}>
           <Menu size={16} strokeWidth={1.8} />
         </button>
-        <span className="nav-logo" aria-hidden="true">
-          <Spline size={12} strokeWidth={2.6} />
-        </span>
+        <img className="nav-logo" src={appIcon} alt="" />
         <span className="nav-title">{t('appName')}</span>
         <span className={props.enabled ? 'nav-state' : 'nav-state off'} role="status">
           <i />

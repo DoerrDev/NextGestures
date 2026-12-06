@@ -535,7 +535,7 @@ export function App() {
                 {ioMenu && (
                   <>
                     <div className="menu-mask" onClick={() => setIoMenu(false)} />
-                    <div className="menu" style={{ right: 0, top: 38 }}>
+                    <div className="menu" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)' }}>
                       <button type="button" onClick={() => { setIoMenu(false); setIoTab('import') }}>
                         <Download size={13} strokeWidth={2} />
                         {t('importConfig')}…
