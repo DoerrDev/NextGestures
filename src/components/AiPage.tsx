@@ -234,59 +234,65 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
         {action ? (
           <section className="ai-edit">
             <div className="ai-form">
-              <div className="field"><label htmlFor="ai-name">{t('colName')}</label>
-                <input id="ai-name" type="text" value={action.name} maxLength={80} autoFocus={!action.name}
-                  onChange={(e) => update({ name: e.target.value })} /></div>
-              <div className="field"><label>{t('aiIcon')}</label>
-                <IconPicker value={action.icon ?? ''} onChange={(icon) => update({ icon })} /></div>
-              <div className="field">
-                <div className="ai-row"><label htmlFor="custom-prompt">Prompt</label>
-                  <button type="button" className="btn-outline btn-sm" onMouseDown={(e) => e.preventDefault()} onClick={insert}>
-                    <TextCursorInput size={14} />{t('aiInsertSelection')}
-                  </button></div>
-                <textarea ref={input} id="custom-prompt" rows={7} value={action.prompt}
-                  onChange={(e) => update({ prompt: e.target.value })} />
+              <div className="ai-meta">
+                <div className="field ai-name"><label htmlFor="ai-name">{t('colName')}</label>
+                  <input id="ai-name" type="text" value={action.name} maxLength={80} autoFocus={!action.name}
+                    onChange={(e) => update({ name: e.target.value })} /></div>
+                <div className="field ai-icon-field"><label>{t('aiIcon')}</label>
+                  <IconPicker value={action.icon ?? ''} onChange={(icon) => update({ icon })} /></div>
               </div>
-              <div className="field"><label>{t('aiResultHandling')}</label>
-                <div className="ai-seg" role="radiogroup">
-                  {(['bubble', 'replace'] as const).map((m) => (
-                    <button key={m} type="button" role="radio" aria-checked={action.mode === m}
-                      className={action.mode === m ? 'on' : ''} onClick={() => update({ mode: m })}>
-                      {m === 'bubble' ? t('aiModeBubble') : t('aiModeReplace')}
-                    </button>
-                  ))}
-                </div></div>
-              <div className="field">
-                <label className="check ai-check">
-                  <input type="checkbox" checked={!!action.notes} onChange={(e) => update({ notes: e.target.checked })} />
-                  {t('aiShowNotes')}
-                </label>
-                <p className="field-note">{t('aiNotesHint1')}<code>&lt;notes&gt;</code>{t('aiNotesHint2')}</p>
-              </div>
-              <p className="field-note">{bindings.length ? t('aiBoundGestures', { list: bindings.join('、') }) : t('aiUnboundGestures')}</p>
-              {error && <p className="error">{error}</p>}
-              <div className="ai-foot">
-                <button type="button" className="btn-outline" disabled={busy} onClick={() => {
-                  setDeleteError('')
-                  deleteDialog.current?.showModal()
-                }}><Trash2 size={16} />{t('remove')}</button>
-                <span className="grow" />
-                <button type="button" className="btn-outline" disabled={busy} onClick={() => void save(true)}>{t('aiSaveAndBind')}</button>
-                <button type="button" className="btn-primary" disabled={busy || !dirty} onClick={() => void save()}>
-                  <Check size={16} />{t('save')}</button>
-              </div>
-            </div>
 
-            <div className="ai-preview">
-              <div className="side-label">{t('aiLivePreview')}</div>
-              <div className="field"><label htmlFor="ai-sample">{t('aiSampleText')}</label>
-                <input id="ai-sample" type="text" value={sample} onChange={(e) => setSample(e.target.value)} /></div>
-              <div className="side-label">{t('aiFinalPrompt')}</div>
-              <pre className="ai-bubble">{action.prompt.split(SELECTION).join(sample)}</pre>
-              <p className="field-note">
-                {action.mode === 'replace' ? t('aiResultReplace') : t('aiResultBubble')}
-                {action.notes ? t('aiNotesSeparate') : ''}
-              </p>
+              <div className="ai-split">
+                <div className="field ai-prompt">
+                  <div className="ai-row"><label htmlFor="custom-prompt">Prompt</label>
+                    <button type="button" className="btn-outline btn-sm" onMouseDown={(e) => e.preventDefault()} onClick={insert}>
+                      <TextCursorInput size={14} />{t('aiInsertSelection')}
+                    </button></div>
+                  <textarea ref={input} id="custom-prompt" rows={12} value={action.prompt}
+                    onChange={(e) => update({ prompt: e.target.value })} />
+                </div>
+                <div className="ai-preview">
+                  <div className="side-label">{t('aiLivePreview')}</div>
+                  <div className="field"><label htmlFor="ai-sample">{t('aiSampleText')}</label>
+                    <input id="ai-sample" type="text" value={sample} onChange={(e) => setSample(e.target.value)} /></div>
+                  <div className="side-label">{t('aiFinalPrompt')}</div>
+                  <pre className="ai-bubble">{action.prompt.split(SELECTION).join(sample)}</pre>
+                  <p className="field-note">
+                    {action.mode === 'replace' ? t('aiResultReplace') : t('aiResultBubble')}
+                    {action.notes ? t('aiNotesSeparate') : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="ai-options">
+                <div className="field"><label>{t('aiResultHandling')}</label>
+                  <div className="ai-seg" role="radiogroup">
+                    {(['bubble', 'replace'] as const).map((m) => (
+                      <button key={m} type="button" role="radio" aria-checked={action.mode === m}
+                        className={action.mode === m ? 'on' : ''} onClick={() => update({ mode: m })}>
+                        {m === 'bubble' ? t('aiModeBubble') : t('aiModeReplace')}
+                      </button>
+                    ))}
+                  </div></div>
+                <div className="field ai-notes">
+                  <label className="check ai-check">
+                    <input type="checkbox" checked={!!action.notes} onChange={(e) => update({ notes: e.target.checked })} />
+                    {t('aiShowNotes')}
+                  </label>
+                  <p className="field-note">{t('aiNotesHint1')}<code>&lt;notes&gt;</code>{t('aiNotesHint2')}</p>
+                </div>
+              </div>
+              {error && <p className="error">{error}</p>}
+            </div>
+            <div className="ai-foot">
+              <button type="button" className="btn-outline" disabled={busy} onClick={() => {
+                setDeleteError('')
+                deleteDialog.current?.showModal()
+              }}><Trash2 size={16} />{t('remove')}</button>
+              <span className="field-note ai-bound">{bindings.length ? t('aiBoundGestures', { list: bindings.join('、') }) : t('aiUnboundGestures')}</span>
+              <button type="button" className="btn-outline" disabled={busy} onClick={() => void save(true)}>{t('aiSaveAndBind')}</button>
+              <button type="button" className="btn-primary" disabled={busy || !dirty} onClick={() => void save()}>
+                <Check size={16} />{t('save')}</button>
             </div>
           </section>
         ) : (
