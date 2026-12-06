@@ -241,7 +241,7 @@ export function installDevMock() {
         case 'feedback_chat':
           return []
         case 'plugin:app|version':
-          return '1.6.0'
+          return '1.6.1'
         case 'plugin:updater|check':
           return null
         default:
