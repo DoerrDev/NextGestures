@@ -1,3 +1,4 @@
+@import '@fontsource/caveat/700.css';
 @import '@fontsource/jetbrains-mono/400.css';
 @import '@fontsource/jetbrains-mono/500.css';
 @import '@fontsource/jetbrains-mono/600.css';
@@ -1037,11 +1038,12 @@ body.resizing {
   flex: none;
 }
 
+/* 与文档站 NextGestures 标题同款手写字体 */
 .nav-title {
-  font-size: 14px;
-  font-weight: 750;
-  font-style: italic;
-  letter-spacing: -0.035em;
+  font-family: Caveat, 'Ma Shan Zheng', cursive;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 24px;
 }
 
 .nav-state {
@@ -2695,6 +2697,24 @@ body.resizing {
 .sec-h .seg,
 .sec-h .muted {
   margin-left: auto;
+}
+
+/* 标题单独一行，下面的分段选项占满整行并保持一行，翻译再长也不会折成多行 */
+.sec-h.stack {
+  flex-wrap: wrap;
+}
+
+.sec-h.stack .seg {
+  flex: 1 0 100%;
+  flex-wrap: nowrap;
+  margin-left: 0;
+}
+
+.sec-h.stack .seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+  justify-content: center;
 }
 
 .step {

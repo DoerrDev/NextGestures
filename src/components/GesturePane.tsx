@@ -790,7 +790,7 @@ export function GesturePane(props: Props) {
         )}
 
         <section className="sec">
-          <div className="sec-h">
+          <div className="sec-h stack">
             <span className="step">1</span>
             <b>{t('gpTriggerMode')}</b>
             {seg(mode, [['draw', t('gpModeDraw')], ['edge', t('screenEdge')], ['hot', t('hotkeyOnly')]], switchMode, (m) => busy && m !== mode)}
