@@ -31,6 +31,7 @@ pub struct InstalledApp {
     name: String,
     path: String,
     icon: Option<String>,
+    profile_target: Option<String>,
 }
 
 #[tauri::command]
@@ -43,6 +44,7 @@ pub async fn list_installed_apps() -> R<Vec<InstalledApp>> {
                     name: app.name,
                     path: app.path,
                     icon: app.icon,
+                    profile_target: app.profile_target,
                 })
                 .collect()
         })

@@ -230,10 +230,11 @@ export function App() {
   const openDocs = () => void openExternal(DOCS_URL).catch((e) => flash(String(e)))
 
   const saveProfile = (profile: Profile) =>
-    void guard(async () => {
+    trackMutation(async () => {
       await api.upsertProfile(profile)
       setProfileOpen(false)
       setActiveId(profile.id)
+      await reload().catch((e) => flash(String(e)))
     })
 
   const saveSettings = (settings: Settings) =>

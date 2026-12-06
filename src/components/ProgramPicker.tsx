@@ -1,17 +1,21 @@
-﻿import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+﻿import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { AppWindow, Check, X } from 'lucide-react'
-import { api, type InstalledApp } from '../api'
+import type { InstalledApp } from '../api'
 import { t } from '../i18n'
+import { useInstalledApps } from './useInstalledApps'
 
 interface Props {
   selected?: Pick<InstalledApp, 'id' | 'name'>
   onSelect: (app: InstalledApp) => void
 }
 
-type Catalog =
-  | { status: 'loading' }
-  | { status: 'ready'; apps: InstalledApp[] }
-  | { status: 'error' }
+export function ProgramIcon({ icon }: { icon?: string | null }) {
+  return (
+    <span className="program-icon" aria-hidden="true">
+      {icon ? <img src={icon} alt="" loading="lazy" /> : <AppWindow />}
+    </span>
+  )
+}
 
 export function ProgramPicker({ selected, onSelect }: Props) {
   const [open, setOpen] = useState(false)
@@ -26,9 +30,7 @@ export function ProgramPicker({ selected, onSelect }: Props) {
     <div className="field">
       {selected && (
         <div className="program-selection">
-          <span className="program-icon" aria-hidden="true">
-            {picked?.id === selected.id && picked.icon ? <img src={picked.icon} alt="" /> : <AppWindow />}
-          </span>
+          <ProgramIcon icon={picked?.id === selected.id ? picked.icon : undefined} />
           <span>
             <span className="program-selection-label">{t('program')}</span>
             <strong>{selected.name}</strong>
@@ -65,27 +67,13 @@ function ProgramDialog({ selectedId, onDismiss, onConfirm }: {
   const titleId = useId()
   const [query, setQuery] = useState('')
   const [candidateId, setCandidateId] = useState(selectedId)
-  const [catalog, setCatalog] = useState<Catalog>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const { catalog, retry } = useInstalledApps()
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (dialog && !dialog.open) dialog.showModal()
     searchRef.current?.focus()
   }, [])
-
-  useEffect(() => {
-    let active = true
-    void api.listInstalledApps().then(
-      (apps) => {
-        if (!active) return
-        apps.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true }))
-        setCatalog({ status: 'ready', apps })
-      },
-      () => { if (active) setCatalog({ status: 'error' }) },
-    )
-    return () => { active = false }
-  }, [attempt])
 
   const search = query.trim().toLowerCase()
   const matches = catalog.status === 'ready'
@@ -123,10 +111,7 @@ function ProgramDialog({ selectedId, onDismiss, onConfirm }: {
         {catalog.status === 'error' && (
           <div>
             <p className="error" role="alert">{t('installedAppsFailed')}</p>
-            <button type="button" className="btn-ghost" onClick={() => {
-              setCatalog({ status: 'loading' })
-              setAttempt((value) => value + 1)
-            }}>{t('retryInstalledApps')}</button>
+            <button type="button" className="btn-ghost" onClick={retry}>{t('retryInstalledApps')}</button>
           </div>
         )}
         {catalog.status === 'ready' && (matches.length ? (
@@ -140,9 +125,7 @@ function ProgramDialog({ selectedId, onDismiss, onConfirm }: {
                   onClick={() => setCandidateId(app.id)}
                   onDoubleClick={() => onConfirm(app)}
                 >
-                  <span className="program-icon" aria-hidden="true">
-                    {app.icon ? <img src={app.icon} alt="" loading="lazy" /> : <AppWindow />}
-                  </span>
+                  <ProgramIcon icon={app.icon} />
                   <span className="program-row-details">
                     <strong>{app.name}</strong>
                     <span className="program-path" title={app.path}>{app.path}</span>

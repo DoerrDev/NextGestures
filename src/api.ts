@@ -240,6 +240,7 @@ export interface InstalledApp {
   name: string
   path: string
   icon: string | null
+  profile_target: string | null
 }
 
 export interface ChatItem {

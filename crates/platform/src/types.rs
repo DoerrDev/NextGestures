@@ -59,6 +59,8 @@ pub struct InstalledApp {
     pub name: String,
     pub path: String,
     pub icon: Option<String>,
+    /// Profile target using the same identity as window matching, when available.
+    pub profile_target: Option<String>,
 }
 
 /// 贴图可用的剪贴板内容。

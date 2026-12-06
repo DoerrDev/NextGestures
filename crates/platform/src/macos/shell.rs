@@ -45,6 +45,7 @@ fn find_bundles(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) {
 #[derive(Debug, Default, PartialEq)]
 struct PlistInfo {
     bundle_id: Option<String>,
+    executable: Option<String>,
     display_name: Option<String>,
     name: Option<String>,
     background_only: bool,
@@ -67,6 +68,7 @@ fn read_plist(app: &Path) -> Option<PlistInfo> {
     };
     Some(PlistInfo {
         bundle_id: s("CFBundleIdentifier"),
+        executable: s("CFBundleExecutable"),
         display_name: s("CFBundleDisplayName"),
         name: s("CFBundleName"),
         background_only: b("LSBackgroundOnly"),
@@ -108,7 +110,9 @@ pub fn installed_apps() -> Result<Vec<InstalledApp>> {
         }
         let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let name = pick_name(localized_name(&path), &info, &stem);
-        apps.push(InstalledApp { id, name, path: path_str, icon: None });
+        let target = appinfo::identity(info.bundle_id.as_deref(), info.executable.as_deref());
+        let profile_target = (!target.is_empty()).then_some(target);
+        apps.push(InstalledApp { id, name, path: path_str, icon: None, profile_target });
     }
     fill_icons(&mut apps);
     Ok(apps)

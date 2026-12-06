@@ -489,47 +489,6 @@ textarea {
   min-width: 0;
 }
 
-.pick-preview {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-12);
-  margin-top: var(--spacing-8);
-  margin-bottom: var(--spacing-16);
-  padding: var(--spacing-8) var(--spacing-12);
-  border: 1.5px solid var(--color-charcoal-ink);
-  border-radius: var(--radius-sm);
-  background: var(--color-chalk-gray);
-}
-
-.pick-preview img {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  object-fit: contain;
-}
-
-.pick-preview-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.pick-preview-title {
-  font-size: var(--text-body);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pick-preview-path {
-  margin-top: 2px;
-  font-size: var(--text-caption);
-  color: var(--color-pencil-gray);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .color-chip {
   flex: none;
   width: 40px;
@@ -1961,7 +1920,114 @@ select.chip-select option {
   box-shadow: none;
 }
 
-/* ---------- 新增程序：模式单选 ---------- */
+/* ---------- 新增程序 ---------- */
+.profile-dialog {
+  width: min(784px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 0;
+  color: inherit;
+}
+
+.profile-dialog:not([open]) { display: none; }
+.profile-dialog::backdrop { background: rgba(56, 56, 56, 0.35); }
+.profile-dialog > header, .profile-dialog > footer { flex-shrink: 0; }
+.profile-save-error { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+
+.profile-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.profile-source, .profile-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  min-width: 0;
+  padding: var(--spacing-20);
+}
+
+.profile-settings {
+  background: var(--color-chalk-gray);
+  border-left: 1px solid #d8d5cf;
+}
+
+.profile-search {
+  display: flex;
+  align-items: stretch;
+  gap: var(--spacing-8);
+}
+
+.profile-search-field { position: relative; flex: 1; min-width: 0; }
+.profile-search-field > svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.profile-search-field input { height: 100%; padding-left: 32px; }
+.profile-search .btn-outline { padding-inline: 10px; white-space: nowrap; }
+
+.profile-catalog {
+  --profile-list-height: clamp(120px, calc(100dvh - 336px), 264px);
+  border: 1px solid #c9c6c0;
+  border-radius: var(--radius-sm);
+  min-height: calc(var(--profile-list-height) + 30px);
+}
+
+.profile-catalog-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border-bottom: 1px solid #d8d5cf;
+  background: var(--color-chalk-gray);
+  font-size: 12px;
+  color: #626262;
+}
+
+.profile-catalog .program-picker-list { border: 0; max-height: var(--profile-list-height); }
+.profile-catalog .program-row { grid-template-columns: 32px minmax(0, 1fr) 16px; gap: 8px; padding: 6px; }
+.profile-dialog .program-row-details > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-dialog .program-row-details strong { font-size: 13px; }
+.profile-catalog-message { margin: 0; padding: 10px; color: #626262; font-size: 12px; }
+.profile-catalog-message p, .profile-settings .error { margin: 0; }
+.profile-manual { align-self: flex-start; }
+
+.profile-selected, .profile-program-tip {
+  min-height: 52px;
+  padding: var(--spacing-8) var(--spacing-12);
+  border: 1px solid #c9c6c0;
+  border-radius: var(--radius-sm);
+}
+.profile-selected {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  background: var(--color-ice-wash);
+  border-color: #a9ccdf;
+}
+.profile-selected .program-row-details { min-width: 0; }
+.profile-program-tip { display: grid; align-content: center; border-style: dashed; color: #626262; font-size: 12px; overflow-wrap: anywhere; }
+.profile-modes { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.profile-modes legend { padding: 0; margin-bottom: 6px; font-size: var(--text-caption); font-weight: 600; }
+.profile-modes .opt { margin: 0; text-transform: none; font-weight: 500; cursor: pointer; }
+.profile-modes .opt input { margin: 4px 0 0; flex: none; accent-color: #287cac; }
+.profile-modes .opt small { font-weight: 400; color: #626262; }
+.profile-modes:disabled .opt { cursor: default; opacity: 0.65; box-shadow: none; }
+.profile-dialog input[type='text']:disabled { opacity: 0.65; background: var(--color-chalk-gray); }
+
+@media (max-width: 620px) {
+  .profile-dialog-body { grid-template-columns: minmax(0, 1fr); }
+  .profile-source, .profile-settings { padding: var(--spacing-12); }
+  .profile-settings { border-left: 0; border-top: 1px solid #d8d5cf; }
+  .profile-catalog { --profile-list-height: 164px; min-height: 0; }
+}
+
+/* ---------- 模式单选 ---------- */
 .opts {
   display: flex;
   flex-direction: column;

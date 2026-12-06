@@ -50,7 +50,7 @@ fn apps_folder_path(id: &str) -> String {
     format!("shell:AppsFolder\\{id}")
 }
 
-fn app_path(item: &IShellItem, id: &str) -> String {
+fn app_paths(item: &IShellItem, id: &str) -> (String, Option<String>) {
     // PKEY_Link_TargetParsingPath, e.g. the EXE behind a Start menu entry.
     const TARGET: PROPERTYKEY = PROPERTYKEY {
         fmtid: GUID::from_u128(0xb9b4b3fc_2b51_4a42_b5d8_324146afcf25),
@@ -59,10 +59,21 @@ fn app_path(item: &IShellItem, id: &str) -> String {
     let link = item.cast::<IShellItem2>().ok()
         .and_then(|item| unsafe { item.GetString(&TARGET) }.ok())
         .and_then(|name| shell_string(name).ok());
-    link.filter(|path| Path::new(path).is_absolute())
-        .or_else(|| item_name(item, SIGDN_FILESYSPATH).ok().filter(|path| Path::new(path).is_absolute()))
-        .or_else(|| Path::new(id).is_absolute().then(|| id.to_owned()))
-        .unwrap_or_else(|| apps_folder_path(id))
+    let filesystem = item_name(item, SIGDN_FILESYSPATH).ok();
+    let paths = [link.as_deref(), filesystem.as_deref(), Some(id)];
+    let mut absolute = paths.into_iter().flatten().filter(|path| Path::new(path).is_absolute());
+    let profile_target = absolute.clone().find_map(executable_name);
+    let path = absolute.next().map(str::to_owned)
+        .unwrap_or_else(|| apps_folder_path(id));
+    (path, profile_target)
+}
+
+fn executable_name(path: &str) -> Option<String> {
+    let path = Path::new(path);
+    if !path.extension()?.to_str()?.eq_ignore_ascii_case("exe") {
+        return None;
+    }
+    Some(path.file_name()?.to_str()?.to_ascii_lowercase())
 }
 
 fn app_icon(item: &IShellItem) -> Option<String> {
@@ -104,9 +115,9 @@ pub fn installed_apps() -> Result<Vec<InstalledApp>> {
             && !id.is_empty()
             && seen.insert(id.to_lowercase())
         {
-            let path = app_path(&item, &id);
+            let (path, profile_target) = app_paths(&item, &id);
             let icon = app_icon(&item);
-            apps.push(InstalledApp { id, name, path, icon });
+            apps.push(InstalledApp { id, name, path, icon, profile_target });
         }
     }
     Ok(apps)
