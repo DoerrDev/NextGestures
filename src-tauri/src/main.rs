@@ -18,6 +18,7 @@ mod pin;
 mod quickformater;
 mod recorder;
 mod settings_window;
+mod skins;
 mod state;
 
 use tauri::image::Image;
@@ -198,6 +199,10 @@ fn main() {
             config_io::preview_import,
             config_io::import_config,
             config_io::open_config_folder,
+            skins::skins_dir,
+            skins::list_skins,
+            skins::skins_stamp,
+            skins::open_skins_folder,
         ])
         .setup(move |app| {
             // 纯托盘应用：不在 Dock 显示图标

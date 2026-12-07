@@ -1,6 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
+import { applyCachedSkin } from './skins/skins'
+
+// 在渲染前先套上次用的皮肤，避免启动时闪一下默认外观
+applyCachedSkin()
 
 document.addEventListener('contextmenu', event => event.preventDefault())
 

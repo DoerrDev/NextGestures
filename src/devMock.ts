@@ -174,6 +174,25 @@ export function installDevMock() {
           return structuredClone(config)
         case 'config_path':
           return 'C:\\Users\\demo\\AppData\\Roaming\\NextGestures\\config.json'
+        case 'skins_dir':
+          return 'C:\\Users\\demo\\AppData\\Roaming\\NextGestures\\skins'
+        case 'list_skins':
+          return [
+            {
+              id: 'ocean-breeze', kind: 'dir', error: null, detail: null,
+              manifest: '{"name":"海风","author":"Claude","base":"light"}',
+              css: ':root{--bg:#eef6f8;--surface:#fff;--surface-2:#f5fafb;--line:#d7e8ec;--line-strong:#bdd8de;--text:#13303a;--text-2:#4b6c77;--text-3:#8aa7b0;--accent:#0e9fb3;--accent-soft:#dff3f6;--accent-line:#a3dbe3;--mica:#e3eff2}',
+            },
+            {
+              id: 'midnight.css', kind: 'file', error: null, detail: null, manifest: null,
+              css: '/* @name 午夜 @base dark */\n:root{--bg:#0d1020;--surface:#141833;--surface-2:#191e3d;--line:#262c55;--text:#e6e8ff;--accent:#f2c14e;--on-accent:#1a1405;--mica:#080a16}',
+            },
+            { id: 'retro-wave', kind: 'dir', error: null, detail: null, manifest: '{"name":"retro-wave"}', css: ':root {\n  --bg: #000;\n' },
+          ]
+        case 'skins_stamp':
+          return 1
+        case 'open_skins_folder':
+          return undefined
         case 'is_enabled':
           return enabled
         case 'set_enabled':

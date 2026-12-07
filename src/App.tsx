@@ -32,9 +32,10 @@ import { GestureMap } from './components/GestureMap'
 import { GesturePane, type PaneConflict } from './components/GesturePane'
 import { ProfileDialog } from './components/ProfileDialog'
 import { PermissionBanner } from './components/PermissionBanner'
-import { SettingsDialog } from './components/SettingsDialog'
+import { SettingsPage } from './components/settings/SettingsPage'
 import { Sidebar, type Page } from './components/Sidebar'
 import { VersionDialog } from './components/VersionDialog'
+import { useSkins } from './skins/useSkins'
 
 type Filter = 'all' | 'draw' | 'edge' | 'hot' | 'conf'
 type View = 'list' | 'map'
@@ -74,7 +75,6 @@ export function App() {
   const [activeId, setActiveId] = useState('global')
   const [editing, setEditing] = useState<{ gesture: Gesture; isNew: boolean } | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [unread, setUnread] = useState(0)
   const [enabled, setEnabled] = useState(true)
   const [toast, setToast] = useState<Toast | null>(null)
@@ -92,10 +92,7 @@ export function App() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [view, setView] = useState<View>(() => (localStorage.getItem('view') === 'map' ? 'map' : 'list'))
-  const [dark, setDark] = useState(() => {
-    const saved = localStorage.getItem('theme')
-    return saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-  })
+  const skins = useSkins()
   const [navPref, setNavPref] = useState<boolean | null>(() => {
     const v = localStorage.getItem('navCompact')
     return v === null ? null : v === '1'
@@ -107,7 +104,7 @@ export function App() {
   const pendingMutations = useRef(0)
   const aiHasDraft = useRef(false)
   const editorOpen = useRef(false)
-  editorOpen.current = !!(editing || profileOpen || settingsOpen || confirmRemove || versionOpen || ioTab)
+  editorOpen.current = !!(editing || profileOpen || page === 'settings' || confirmRemove || versionOpen || ioTab)
   const protectAiDraft = useCallback((protectedDraft: boolean) => {
     aiHasDraft.current = protectedDraft
   }, [])
@@ -125,10 +122,6 @@ export function App() {
     })
     return () => void off.then((unlisten) => unlisten())
   }, [])
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  }, [dark])
 
   useEffect(() => {
     const onResize = () => setNarrow(window.innerWidth < NARROW)
@@ -478,20 +471,15 @@ export function App() {
         aiCount={aiActions.length}
         enabled={enabled}
         onToggleEnabled={() => void toggleMaster(!enabled).catch((e) => flash(String(e)))}
-        dark={dark}
         language={config.settings.language}
         onLanguage={(language) => saveSettings({ ...config.settings, language })}
-        onToggleDark={() => {
-          localStorage.setItem('theme', dark ? 'light' : 'dark')
-          setDark(!dark)
-        }}
         compact={compact}
         onToggleCompact={() => {
           localStorage.setItem('navCompact', compact ? '0' : '1')
           setNavPref(!compact)
         }}
         unread={unread}
-        onSettings={() => setSettingsOpen(true)}
+        onSettings={() => guardNav(() => setPage('settings'))}
         onDocs={openDocs}
         version={version}
         update={update}
@@ -502,6 +490,24 @@ export function App() {
       />
 
       <div className="content">
+        {page === 'settings' && (
+          <SettingsPage
+            initial={config.settings}
+            unread={unread}
+            configPath={configPath}
+            onSave={saveSettings}
+            skins={skins}
+            version={version}
+            update={update}
+            updateStatus={updateStatus}
+            onVersion={() => {
+              setVersionOpen(true)
+              void checkForUpdates()
+            }}
+            onDocs={openDocs}
+            onToast={flash}
+          />
+        )}
         {page === 'ai' && (
           <AiPage
             saved={config.settings.ai}
@@ -707,15 +713,6 @@ export function App() {
         />
       )}
       {profileOpen && <ProfileDialog onSave={saveProfile} onClose={() => setProfileOpen(false)} />}
-      {settingsOpen && (
-        <SettingsDialog
-          initial={config.settings}
-          unread={unread}
-          configPath={configPath}
-          onSave={saveSettings}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
       {confirmRemove && (
         <div className="mask" onMouseDown={(e) => e.target === e.currentTarget && setConfirmRemove(null)}>
           <div className="dialog narrow">

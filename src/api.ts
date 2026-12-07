@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import type { RawSkin } from './skins/skins'
 
 export type TriggerButton = 'Right' | 'Middle' | 'X1' | 'X2'
 export type Region =
@@ -198,6 +199,12 @@ export const api = {
   /** 导入前会自动备份当前配置到配置目录下的 backups 文件夹 */
   importConfig: (path: string, mode: ImportMode) => invoke<ImportReport>('import_config', { path, mode }),
   openConfigFolder: () => invoke<void>('open_config_folder'),
+  /** 皮肤目录，不存在时会先创建 */
+  skinsDir: () => invoke<string>('skins_dir'),
+  listSkins: () => invoke<RawSkin[]>('list_skins'),
+  /** 皮肤目录的变化指纹，用于自动重新加载 */
+  skinsStamp: () => invoke<number>('skins_stamp'),
+  openSkinsFolder: () => invoke<void>('open_skins_folder'),
 }
 
 export type ImportMode = 'overwrite' | 'keep' | 'replace'

@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { parseHeader, parseUserSkin, resolveTone, thumbColors, validateCss, type RawSkin } from './skins'
+
+const raw = (over: Partial<RawSkin>): RawSkin => ({ id: 'x', kind: 'dir', css: ':root{}', manifest: null, error: null, detail: null, ...over })
+
+describe('validateCss', () => {
+  it('accepts balanced css with braces inside strings and comments', () => {
+    expect(validateCss(':root { --a: "}"; }\n/* { */\na { content: \'{\' }')).toBeNull()
+  })
+  it('reports the line of an unclosed block', () => {
+    expect(validateCss(':root {\n  --bg: #000;\n}\n.a {\n  color: red;\n')).toEqual({ code: 'unclosed', line: 4 })
+  })
+  it('reports a stray closing brace', () => {
+    expect(validateCss(':root {}\n}\n')).toEqual({ code: 'extra', line: 2 })
+  })
+  it('reports an unterminated comment', () => {
+    expect(validateCss(':root {}\n/* oops')).toEqual({ code: 'comment', line: 2 })
+  })
+})
+
+describe('parseHeader', () => {
+  it('reads @key value pairs from the leading comment', () => {
+    expect(parseHeader('/* @name 午夜 @base dark\n * @author Me */\n:root{}')).toEqual({ name: '午夜', base: 'dark', author: 'Me' })
+  })
+  it('ignores files without a leading comment', () => {
+    expect(parseHeader(':root{} /* @name x */')).toEqual({})
+  })
+})
+
+describe('parseUserSkin', () => {
+  it('uses skin.json for folder skins', () => {
+    const s = parseUserSkin(raw({ id: 'ocean', manifest: '{"name":"海风","author":"A","base":"dark"}' }))
+    expect(s).toMatchObject({ id: 'user:ocean', name: '海风', author: 'A', tones: ['dark'], source: 'dir', error: null })
+  })
+  it('falls back to the folder name and flags broken json', () => {
+    expect(parseUserSkin(raw({ id: 'ocean', manifest: '{bad' }))).toMatchObject({ name: 'ocean', error: { code: 'json' } })
+  })
+  it('detects a second appearance from a data-theme block', () => {
+    const s = parseUserSkin(raw({ css: ":root{--bg:#fff} :root[data-theme='dark']{--bg:#000}" }))
+    expect(s.tones).toEqual(['light', 'dark'])
+  })
+  it('reads single-file metadata from the header and strips the extension', () => {
+    const s = parseUserSkin(raw({ id: 'mid.css', kind: 'file', css: '/* @base dark */ :root{}' }))
+    expect(s).toMatchObject({ name: 'mid', tones: ['dark'], source: 'file' })
+  })
+  it('passes through backend errors', () => {
+    expect(parseUserSkin(raw({ css: null, error: 'missing_css' })).error).toEqual({ code: 'missing_css' })
+  })
+})
+
+describe('resolveTone', () => {
+  const both = parseUserSkin(raw({ css: ':root{} [data-theme=dark]{}' }))
+  const darkOnly = parseUserSkin(raw({ manifest: '{"base":"dark"}' }))
+  it('follows the mode when the skin supports it', () => {
+    expect(resolveTone(both, 'system', true)).toBe('dark')
+    expect(resolveTone(both, 'light', true)).toBe('light')
+  })
+  it('forces the only supported appearance', () => {
+    expect(resolveTone(darkOnly, 'light', false)).toBe('dark')
+  })
+})
+
+describe('thumbColors', () => {
+  it('prefers the block for the requested appearance', () => {
+    const css = ":root{--bg:#111;--accent:#f00} :root[data-theme='dark']{--bg:#222}"
+    expect(thumbColors(css, 'dark')).toMatchObject({ bg: '#222', accent: '#f00' })
+    expect(thumbColors(css, 'light')).toMatchObject({ bg: '#111' })
+  })
+})

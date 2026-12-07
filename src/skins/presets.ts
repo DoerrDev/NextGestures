@@ -1,0 +1,79 @@
+import { t, type Key } from '../i18n'
+import type { Skin, Tone } from './skins'
+
+/** 预设皮肤：和用户皮肤同一种格式（只覆盖 CSS 变量），可以直接当示例看 */
+interface Preset {
+  id: string
+  name: Key
+  tones: Tone[]
+  css: string
+}
+
+const PRESETS: Preset[] = [
+  { id: 'default', name: 'skinDefault', tones: ['light', 'dark'], css: '' },
+  {
+    id: 'paper',
+    name: 'skinPaper',
+    tones: ['light'],
+    css: `:root {
+  --bg: #f6f1e7; --surface: #fffcf5; --surface-2: #f9f4ea; --hover: #f1e9da;
+  --line: #e6dccb; --line-strong: #d6c8b0;
+  --text: #2b2620; --text-2: #6b5f50; --text-3: #a39684; --text-4: #cfc4b2;
+  --accent: #b5532f; --accent-soft: #f6e4d8; --accent-line: #e5b9a0;
+  --mica: #ece4d4; --mica-a: rgba(214, 170, 120, 0.35); --mica-b: rgba(190, 150, 110, 0.28);
+  --r: 4px; --r-lg: 6px;
+}`,
+  },
+  {
+    id: 'sakura',
+    name: 'skinSakura',
+    tones: ['light'],
+    css: `:root {
+  --bg: #fbf3f5; --surface: #ffffff; --surface-2: #fdf7f9; --hover: #fbeaf0;
+  --line: #f1dde4; --line-strong: #e6c4d0;
+  --text: #2d1f25; --text-2: #7a5866; --text-3: #b394a1; --text-4: #dcc6cf;
+  --accent: #e0577f; --accent-soft: #fde6ee; --accent-line: #f4b5c9;
+  --mica: #f6e8ed; --mica-a: rgba(244, 170, 196, 0.45); --mica-b: rgba(210, 180, 240, 0.35);
+  --r: 10px; --r-lg: 16px;
+}`,
+  },
+  {
+    id: 'forest',
+    name: 'skinForest',
+    tones: ['dark'],
+    css: `:root {
+  --bg: #121a16; --surface: #18221d; --surface-2: #1d2923; --hover: #22302a;
+  --line: #2a3a32; --line-strong: #365045;
+  --text: #e3ece6; --text-2: #9fb5a8; --text-3: #6a8276; --text-4: #3d4f45;
+  --accent: #4fbf86; --accent-soft: #1c3a2b; --accent-line: #2f6a4c; --on-accent: #0c1a12;
+  --ok: #6fdc9b;
+  --mica: #0d1410; --mica-a: rgba(40, 110, 70, 0.3); --mica-b: rgba(30, 80, 90, 0.26);
+}`,
+  },
+  {
+    id: 'neon',
+    name: 'skinNeon',
+    tones: ['dark'],
+    css: `:root {
+  --bg: #0b0a14; --surface: #13111f; --surface-2: #181528; --hover: #1f1b33;
+  --line: #2a2444; --line-strong: #3a3260;
+  --text: #ecebff; --text-2: #a8a4d6; --text-3: #6c679a; --text-4: #3d3860;
+  --accent: #00e0d0; --accent-soft: #0f2c35; --accent-line: #145a60; --on-accent: #05121a;
+  --c-ai: #ff4fd8; --c-key: #7c6cff; --ok: #3cffa0;
+  --mica: #07060e; --mica-a: rgba(0, 200, 210, 0.2); --mica-b: rgba(255, 60, 200, 0.18);
+}`,
+  },
+]
+
+export function presetSkins(): Skin[] {
+  return PRESETS.map((p) => ({
+    id: `preset:${p.id}`,
+    name: t(p.name),
+    author: 'NextGestures',
+    description: '',
+    source: 'preset',
+    tones: p.tones,
+    css: p.css,
+    error: null,
+  }))
+}

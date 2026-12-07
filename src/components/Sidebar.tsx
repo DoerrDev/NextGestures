@@ -9,7 +9,6 @@ import {
   Info,
   Languages,
   Menu,
-  Moon,
   MoreHorizontal,
   Plus,
   Power,
@@ -21,7 +20,7 @@ import {
 import { api, type Profile } from '../api'
 import { AUTO, LANGS, t } from '../i18n'
 
-export type Page = 'gestures' | 'ai'
+export type Page = 'gestures' | 'ai' | 'settings'
 
 interface Props {
   page: Page
@@ -37,8 +36,6 @@ interface Props {
   aiCount: number
   enabled: boolean
   onToggleEnabled: () => void
-  dark: boolean
-  onToggleDark: () => void
   compact: boolean
   onToggleCompact: () => void
   unread: number
@@ -233,7 +230,13 @@ export function Sidebar(props: Props) {
           <BookOpen size={17} strokeWidth={1.8} />
           <span className="lbl">{t('docs')} ↗</span>
         </button>
-        <button type="button" className="nv" title={tip(t('settings'))} onClick={props.onSettings}>
+        <button
+          type="button"
+          className={page === 'settings' ? 'nv on' : 'nv'}
+          title={tip(t('settings'))}
+          aria-current={page === 'settings' ? 'page' : undefined}
+          onClick={props.onSettings}
+        >
           <Settings2 size={17} strokeWidth={1.8} />
           <span className="lbl">{t('settings')}</span>
           {props.unread > 0 && <span className="udot" title={`${props.unread} ${t('fbUnread')}`} />}
@@ -272,12 +275,6 @@ export function Sidebar(props: Props) {
           </select>
           <ChevronDown className="chev" size={14} strokeWidth={1.8} aria-hidden="true" />
         </label>
-        <button type="button" role="switch" aria-checked={props.dark} className="nv" title={tip(t('darkMode'))}
-          onClick={props.onToggleDark}>
-          <Moon size={17} strokeWidth={1.8} />
-          <span className="lbl">{t('darkMode')}</span>
-          <span className={props.dark ? 'tg on' : 'tg'} />
-        </button>
         {props.version && (
           <button
             type="button"
