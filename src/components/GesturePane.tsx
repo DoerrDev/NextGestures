@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { listen } from '@tauri-apps/api/event'
+import { isPageActive, onPageActiveChange } from '../pageActive'
 import {
   ChevronLeft,
   ChevronRight,
@@ -217,10 +218,19 @@ function PathReplay({ points, nonce }: { points: Point[]; nonce: number }) {
     const HOLD = 1500
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2)
-    const t0 = performance.now()
+    const CYCLE = DRAW + HOLD
+    // 回放时间轴：暂停期间不计时，恢复后从暂停处接着播
+    let t0 = performance.now()
+    let pausedAt: number | null = null
     let raf = 0
+    let timer = 0
+    const schedule = (delay: number) => {
+      if (delay > 0) timer = window.setTimeout(() => { timer = 0; raf = requestAnimationFrame(frame) }, delay)
+      else raf = requestAnimationFrame(frame)
+    }
     const frame = (now: number) => {
-      const tt = (now - t0) % (DRAW + HOLD)
+      raf = 0
+      const tt = (now - t0) % CYCLE
       const p = reduce ? 1 : ease(Math.min(tt / DRAW, 1))
       if (rp.current) rp.current.style.strokeDashoffset = String(1 - p)
       const c = at(p * L)
@@ -231,10 +241,30 @@ function PathReplay({ points, nonce }: { points: Point[]; nonce: number }) {
       endM.current?.classList.toggle('hit', p >= 1)
       path.parentElement?.querySelectorAll<SVGGElement>('.cv-arrow').forEach((a) => a.classList.toggle('on', p >= Number(a.dataset.f)))
       chips.current?.querySelectorAll('.dchip').forEach((ch, i) => ch.classList.toggle('on', p > (starts[i] ?? 1) + 0.01 || p >= 1))
-      if (!reduce) raf = requestAnimationFrame(frame)
+      if (reduce || pausedAt !== null) return
+      // 停留阶段画面静止，不必逐帧重绘（整块 hero 背景每帧都要重画），等到下一轮再起 rAF
+      schedule(tt >= DRAW ? CYCLE - tt : 0)
+    }
+    const sync = () => {
+      if (isPageActive()) {
+        if (pausedAt === null) return
+        t0 += performance.now() - pausedAt
+        pausedAt = null
+        if (!reduce) schedule(0)
+      } else if (pausedAt === null) {
+        pausedAt = performance.now()
+        cancelAnimationFrame(raf)
+        window.clearTimeout(timer)
+      }
     }
     raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
+    if (!isPageActive()) sync()
+    const off = onPageActiveChange(sync)
+    return () => {
+      off()
+      cancelAnimationFrame(raf)
+      window.clearTimeout(timer)
+    }
   }, [d, runs, nonce])
 
   const seq = runs.map((r) => r.d).join('')

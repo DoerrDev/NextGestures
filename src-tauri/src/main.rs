@@ -10,6 +10,8 @@ mod feedback;
 mod i18n;
 mod image_io;
 mod native_window;
+#[cfg(windows)]
+mod occlusion;
 mod overlay;
 mod permissions;
 mod pin;
@@ -222,6 +224,9 @@ fn main() {
             }
             match event {
                 WindowEvent::Focused(false) => gesture_platform::keyrec::sequence::cancel(None),
+                // 从被遮挡状态切回前台时立即恢复动画，不等下一轮遮挡检查
+                #[cfg(windows)]
+                WindowEvent::Focused(true) => settings_window::recheck_visibility(win.app_handle()),
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
                     settings_window::hide(win.app_handle());
@@ -286,7 +291,15 @@ fn dispatch_shortcut(app: &AppHandle, chord: hotkey::Chord) {
 /// 隐藏到托盘时 WebView2 不会把页面标成 hidden，前端动画会继续空转吃 GPU，
 /// 这里显式告诉前端主窗口是否在屏幕上
 pub fn notify_main_visibility(app: &AppHandle, visible: bool) {
+    MAIN_SHOWN.store(visible, std::sync::atomic::Ordering::Relaxed);
     let _ = app.emit_to(settings_window::LABEL, "main:visibility", visible);
+}
+
+/// 最近一次通知前端的主窗口可见状态；前端页面初始按可见处理
+static MAIN_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn main_shown() -> bool {
+    MAIN_SHOWN.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// 语言切换后刷新托盘菜单文字

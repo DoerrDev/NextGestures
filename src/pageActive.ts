@@ -18,7 +18,11 @@ export function onPageActiveChange(fn: () => void): () => void {
   return () => subs.delete(fn)
 }
 
-const notify = () => subs.forEach((fn) => fn())
+const notify = () => {
+  // 看不见时冻结所有 CSS 动画：SVG 内的无限动画不走合成器，每帧都要整页重绘
+  document.documentElement.toggleAttribute('data-inactive', !isPageActive())
+  subs.forEach((fn) => fn())
+}
 
 document.addEventListener('visibilitychange', notify)
 void listen<boolean>('main:visibility', (e) => {

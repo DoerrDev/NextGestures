@@ -1919,6 +1919,13 @@ body.resizing {
   box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 35%, var(--line-strong));
 }
 
+/* 主窗口被隐藏、最小化或完全遮挡时（见 pageActive.ts）暂停动画，恢复可见后接着播 */
+:root[data-inactive] *,
+:root[data-inactive] *::before,
+:root[data-inactive] *::after {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -2,23 +2,41 @@ import { useEffect, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { api, type PermissionStatus } from '../api'
 import { t } from '../i18n'
+import { isPageActive, onPageActiveChange } from '../pageActive'
 
 export function PermissionBanner() {
   const [status, setStatus] = useState<PermissionStatus>()
 
   useEffect(() => {
     let alive = true
-    const refresh = () => void api.permissionStatus().then(
-      value => { if (alive) setStatus(value) },
-      () => {},
-    )
+    let timer = 0
+    let done = false
+    const stop = () => {
+      done = true
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+    const refresh = () => {
+      // 看不见时不必轮询，重新可见或聚焦时会立即刷新
+      if (done || !isPageActive()) return
+      void api.permissionStatus().then(
+        value => {
+          if (!alive) return
+          setStatus(value)
+          // 该平台没有需要授权的权限（Windows），状态不会再变，停止轮询
+          if (!value.required) stop()
+        },
+        () => {},
+      )
+    }
     refresh()
-    const timer = setInterval(refresh, 2000)
+    timer = window.setInterval(refresh, 2000)
     window.addEventListener('focus', refresh)
+    const off = onPageActiveChange(refresh)
     return () => {
       alive = false
-      clearInterval(timer)
-      window.removeEventListener('focus', refresh)
+      off()
+      stop()
     }
   }, [])
 

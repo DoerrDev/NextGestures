@@ -13,3 +13,9 @@ toml = "0.9"
 anyhow = "1"
 crossbeam-channel = "0.5"
 log = "0.4"
+
+# 常驻后台的托盘程序：全程序 LTO + 单 codegen unit 让可执行文件更小、常驻代码页更少。
+# 不设 panic = "abort"：工作线程 panic 时应只结束该线程，而不是整个程序。
+[profile.release]
+lto = true
+codegen-units = 1

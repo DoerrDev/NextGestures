@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, Send } from 'lucide-react'
 import { api, type ChatItem } from '../api'
 import { t } from '../i18n'
+import { isPageActive, onPageActiveChange } from '../pageActive'
 
 interface Props {
   nickname: string
@@ -41,8 +42,13 @@ export function FeedbackPane({ nickname, onNickname }: Props) {
 
   useEffect(() => {
     void load()
-    const timer = window.setInterval(() => void load(true), 8000)
-    return () => window.clearInterval(timer)
+    // 窗口看不见时跳过轮询，重新可见时立即补一次
+    const timer = window.setInterval(() => { if (isPageActive()) void load(true) }, 8000)
+    const off = onPageActiveChange(() => { if (isPageActive()) void load(true) })
+    return () => {
+      off()
+      window.clearInterval(timer)
+    }
   }, [])
 
   useEffect(() => {

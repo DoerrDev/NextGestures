@@ -63,6 +63,8 @@ pub fn show(app: &AppHandle) {
                         Ok(win) => {
                             size_window(&win);
                             reveal(&win);
+                            #[cfg(windows)]
+                            watch_occlusion(&handle);
                         }
                         Err(e) => log::error!("创建设置窗口失败: {e}"),
                     }
@@ -193,5 +195,41 @@ pub fn on_destroyed(app: &AppHandle) {
     };
     if reopen {
         show(app);
+    }
+}
+
+/// 设置窗口存在期间的遮挡检查间隔。只在窗口不在前台时才真正去枚举窗口
+#[cfg(windows)]
+const OCCLUSION_POLL: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// 每个设置窗口实例一条检查线程；窗口销毁或被新实例取代后自行退出
+#[cfg(windows)]
+fn watch_occlusion(app: &AppHandle) {
+    use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+    static GENERATION: AtomicU32 = AtomicU32::new(0);
+    let generation = GENERATION.fetch_add(1, Relaxed).wrapping_add(1);
+    let app = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("settings-occlusion".into())
+        .spawn(move || loop {
+            std::thread::sleep(OCCLUSION_POLL);
+            if GENERATION.load(Relaxed) != generation || app.get_webview_window(LABEL).is_none() {
+                break;
+            }
+            recheck_visibility(&app);
+        });
+    if let Err(e) = spawned {
+        log::warn!("启动设置窗口遮挡检查失败: {e}");
+    }
+}
+
+/// 重新计算设置窗口是否看得见（含被其它窗口完全遮挡），有变化时通知前端
+#[cfg(windows)]
+pub fn recheck_visibility(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(LABEL) else { return };
+    let Ok(hwnd) = win.hwnd() else { return };
+    let shown = crate::occlusion::is_shown(windows::Win32::Foundation::HWND(hwnd.0));
+    if shown != super::main_shown() {
+        super::notify_main_visibility(app, shown);
     }
 }
