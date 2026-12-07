@@ -56,7 +56,7 @@ async function run() {
 
   function draw() {
     clip.style.opacity = String(view.alpha / 255 * (flash ? .5 : 1))
-    document.body.classList.toggle('selected', selected && !view.folded)
+    document.body.classList.toggle('selected', selected)
     document.body.classList.toggle('folded', view.folded)
     const unit = navigator.platform.startsWith("Win") ? devicePixelRatio : 1
     const w = expanded.w / unit

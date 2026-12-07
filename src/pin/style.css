@@ -3,9 +3,15 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .pin { touch-action: none; cursor: grab; }
 #clip, #outline { position: absolute; inset: 0; overflow: hidden; border-radius: 4px; }
 #editor { position: absolute; }
-#outline { pointer-events: none; box-shadow: inset 0 0 0 1px rgb(15 23 42 / 18%); }
-.selected #outline { box-shadow: inset 0 0 0 1px rgb(44 67 97 / 40%); }
-.folded #outline { box-shadow: none; }
+/* The window equals the image rect, so the glow is drawn inward; #outline sits above the image. */
+#outline {
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgb(120 128 140 / 85%), inset 0 0 6px 1px rgb(120 128 140 / 45%);
+  transition: box-shadow .12s ease-out;
+}
+.selected #outline {
+  box-shadow: inset 0 0 0 1px rgb(30 144 255 / 100%), inset 0 0 8px 2px rgb(30 144 255 / 55%);
+}
 #zoom { position: absolute; left: 6px; top: 6px; min-width: 52px; border-radius: 5px; line-height: 26px; text-align: center; color: white; background: #202832ee; font-size: 14px; pointer-events: none; }
 #error { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); background: #1e293b; color: white; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
 #toolbar { transform-origin: top left; }
