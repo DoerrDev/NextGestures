@@ -31,10 +31,59 @@ function showError(error: unknown) {
 }
 const cancel = () => invoke('capture_cancel').catch(showError)
 
+interface SharedBufferEvent { getBuffer(): ArrayBuffer; additionalData: { w: number; h: number } }
+interface WebView2Bridge {
+  addEventListener(type: 'sharedbufferreceived', listener: (event: SharedBufferEvent) => void): void
+  removeEventListener(type: 'sharedbufferreceived', listener: (event: SharedBufferEvent) => void): void
+  releaseBuffer(buffer: ArrayBuffer): void
+}
+
+// WebView2 can hand the frame over through shared memory, which skips the slow
+// custom-protocol copy. Other platforms, or failures, fall back to fetching frame_url.
+async function loadFrame(url: string): Promise<ImageData> {
+  const bridge = (window as unknown as { chrome?: { webview?: WebView2Bridge } }).chrome?.webview
+  if (bridge) {
+    type Received = { buffer: ArrayBuffer; w: number; h: number }
+    let listener: ((event: SharedBufferEvent) => void) | undefined
+    const received = new Promise<Received | undefined>(resolve => {
+      // The buffer is only valid while the event is being dispatched, so take it synchronously.
+      listener = event => {
+        try {
+          const meta: unknown = event.additionalData
+          const { w, h } = (typeof meta === 'string' ? JSON.parse(meta) : meta) as { w: number; h: number }
+          resolve({ buffer: event.getBuffer(), w, h })
+        } catch (error) {
+          console.warn('shared buffer event failed', error)
+          resolve(undefined)
+        }
+      }
+      bridge.addEventListener('sharedbufferreceived', listener)
+      window.setTimeout(() => resolve(undefined), 2000)
+    })
+    try {
+      if (await invoke<boolean>('capture_frame_shared')) {
+        const got = await received
+        if (got) {
+          const { buffer, w, h } = got
+          // Copy out so the shared mapping can be released right away.
+          const image = new ImageData(new Uint8ClampedArray(buffer).slice(), w, h)
+          bridge.releaseBuffer(buffer)
+          return image
+        }
+      }
+    } catch (error) {
+      console.warn('shared buffer failed', error)
+    } finally {
+      bridge.removeEventListener('sharedbufferreceived', listener!)
+    }
+  }
+  return fetchImage(url)
+}
+
 async function run() {
   const { monitor, windows, mode, frame_url } = await invoke<Init>('capture_init')
   const { bounds, css_scale: css } = monitor
-  const frozen = frame_url ? await fetchImage(frame_url) : undefined
+  const frozen = frame_url ? await loadFrame(frame_url) : undefined
   if (frozen) {
     base.width = frozen.width
     base.height = frozen.height
@@ -361,5 +410,18 @@ async function run() {
   loaded = true
 }
 
+// Selection windows are pooled: a loaded page waits idle until the backend starts a
+// session for it, and is reloaded after each session to reset its state.
+async function boot() {
+  let running = false
+  const start = () => {
+    if (running) return
+    running = true
+    void run().catch(error => { showError(error); window.setTimeout(() => void cancel(), 1000) })
+  }
+  await win.listen('capture:start', start)
+  if (await invoke<boolean>('capture_attach')) start()
+}
+
 void initLang()
-void run().catch(error => { showError(error); window.setTimeout(() => void cancel(), 1000) })
+void boot()

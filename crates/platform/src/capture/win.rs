@@ -143,7 +143,9 @@ pub fn capture(monitor: Monitor) -> Result<Frame> {
                 Some(screen),
                 x,
                 y,
-                SRCCOPY | CAPTUREBLT,
+                // With DWM the screen DC already includes layered windows. CAPTUREBLT only adds
+                // a slower capture path that also hides the cursor for a moment, making it flicker.
+                SRCCOPY,
             );
             let _ = GdiFlush();
             let frame = result.map(|_| {

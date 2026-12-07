@@ -35,6 +35,17 @@ pub fn spawn_from_shortcut(app: AppHandle, action: Action, chord: hotkey::Chord)
 fn spawn_internal(app: AppHandle, action: Action, chord: Option<hotkey::Chord>) {
     let foreground = chord.map(|_| window::foreground_hwnd());
     std::thread::spawn(move || {
+        // Capture the screen while the key is still down; only showing the selection waits.
+        if let (Action::Screenshot, Some(chord)) = (&action, chord) {
+            let Some(id) = crate::capture::screenshot_on_release(app.clone()) else {
+                return;
+            };
+            let ok = chord.wait_for_release()
+                && foreground == Some(window::foreground_hwnd())
+                && !app.state::<AppState>().shortcuts_paused();
+            crate::capture::release(&app, id, ok);
+            return;
+        }
         if let Some(chord) = chord
             && (!chord.wait_for_release()
                 || foreground != Some(window::foreground_hwnd())

@@ -127,6 +127,8 @@ fn main() {
         .manage(overlay::Overlay::default())
         .invoke_handler(tauri::generate_handler![
             capture::capture_init,
+            capture::capture_attach,
+            capture::capture_frame_shared,
             capture::capture_ready,
             capture::capture_elements,
             capture::capture_cancel,
@@ -207,6 +209,7 @@ fn main() {
             hotkey::start(move |chord| dispatch_shortcut(&handle, chord));
             app.state::<AppState>().init_shortcuts()?;
             overlay::prewarm(app.handle());
+            capture::prewarm(app.handle());
             if !tray_only {
                 settings_window::show(app.handle());
             }

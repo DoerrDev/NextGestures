@@ -29,6 +29,9 @@ gif = "0.13"
 tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
+# Same versions as wry uses, for the WebView2 shared-buffer frame hand-off.
+webview2-com = "0.38"
+wv-core = { package = "windows-core", version = "0.61" }
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

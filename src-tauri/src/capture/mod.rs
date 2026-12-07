@@ -1,5 +1,5 @@
 use std::sync::{
-    Mutex,
+    Arc, Mutex,
     atomic::{AtomicBool, AtomicU32, Ordering},
 };
 use std::time::Duration;
@@ -12,6 +12,9 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 
 use crate::i18n;
 use crate::native_window::{self, Level};
+
+#[cfg(windows)]
+mod shared;
 
 #[derive(Clone, Copy)]
 pub struct Area {
@@ -28,7 +31,9 @@ enum Mode {
 
 struct Display {
     monitor: Monitor,
-    frame: Option<Frame>,
+    /// Label of the selection window serving this display.
+    label: String,
+    frame: Option<Arc<Frame>>,
     ready: bool,
 }
 
@@ -40,35 +45,130 @@ struct Session {
     editing: Option<u32>,
     pin_requested: bool,
     started: bool,
+    /// False while a shortcut key is still held; windows are shown only after release.
+    released: bool,
 }
 
+/// A selection window kept alive between sessions so F1 does not pay for WebView2 startup.
+struct Slot {
+    label: String,
+    monitor: Monitor,
+    /// The page has loaded (or reloaded) and is waiting for `capture:start`.
+    idle: bool,
+}
+
+/// Lock order: `session` before `pool`.
 #[derive(Default)]
-pub struct Capture(Mutex<Option<Session>>);
+pub struct Capture {
+    session: Mutex<Option<Session>>,
+    pool: Mutex<Vec<Slot>>,
+}
 
 static NEXT: AtomicU32 = AtomicU32::new(1);
+static NEXT_WINDOW: AtomicU32 = AtomicU32::new(1);
 static ELEMENTS_BUSY: AtomicBool = AtomicBool::new(false);
 
-fn label(id: u32, display: u32) -> String {
-    format!("capture-{id}-{display}")
+fn new_label() -> String {
+    format!("capture-w{}", NEXT_WINDOW.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Builds a hidden selection window on the main thread.
+fn build_window(app: &AppHandle, label: &str, monitor: Monitor) -> Result<WebviewWindow> {
+    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("capture.html".into()))
+        .title(i18n::t("b.cap.selTitle"))
+        .visible(false)
+        .focused(false)
+        .transparent(true)
+        .decorations(false)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .build()?;
+    native_window::configure(&window, Level::Capture)?;
+    native_window::set_frame(&window, monitor.bounds)?;
+    Ok(window)
+}
+
+/// Loads one idle selection window per display in the background.
+pub fn prewarm(app: &AppHandle) {
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let owner = handle.clone();
+        let result = native_window::on_main(&handle, move || {
+            let monitors = capture::monitors()?;
+            let state = owner.state::<Capture>();
+            let (create, stale) = {
+                let mut pool = state.pool.lock().unwrap();
+                let stale: Vec<String> = pool
+                    .iter()
+                    .filter(|slot| slot.idle && !monitors.contains(&slot.monitor))
+                    .map(|slot| slot.label.clone())
+                    .collect();
+                pool.retain(|slot| !stale.contains(&slot.label));
+                let create: Vec<(String, Monitor)> = monitors
+                    .iter()
+                    .filter(|monitor| !pool.iter().any(|slot| slot.monitor == **monitor))
+                    .map(|monitor| (new_label(), *monitor))
+                    .collect();
+                for (label, monitor) in &create {
+                    pool.push(Slot {
+                        label: label.clone(),
+                        monitor: *monitor,
+                        idle: false,
+                    });
+                }
+                (create, stale)
+            };
+            for label in stale {
+                if let Some(window) = owner.get_webview_window(&label) {
+                    let _ = window.destroy();
+                }
+            }
+            for (label, monitor) in create {
+                if let Err(error) = build_window(&owner, &label, monitor) {
+                    state
+                        .pool
+                        .lock()
+                        .unwrap()
+                        .retain(|slot| slot.label != label);
+                    return Err(error);
+                }
+            }
+            Ok(())
+        });
+        if let Err(error) = result {
+            log::warn!("预热截图窗口失败: {error:#}");
+        }
+    });
 }
 
 pub fn screenshot(app: AppHandle) {
-    spawn(app, Mode::Screenshot);
+    spawn(app, Mode::Screenshot, true);
+}
+
+/// Starts preparing a screenshot while the shortcut is still held.
+/// The selection appears once [`release`] is called with `ok = true`.
+pub fn screenshot_on_release(app: AppHandle) -> Option<u32> {
+    spawn(app, Mode::Screenshot, false)
 }
 
 pub fn record(app: AppHandle) {
     if let Err(error) = crate::recorder::begin_selection(&app) {
-        crate::engine::toast(&app, &i18n::t_with("b.cap.recFailed", &[("error", &error.to_string())]));
+        crate::engine::toast(
+            &app,
+            &i18n::t_with("b.cap.recFailed", &[("error", &error.to_string())]),
+        );
         return;
     }
-    spawn(app, Mode::Record);
+    spawn(app, Mode::Record, true);
 }
 
-fn spawn(app: AppHandle, mode: Mode) {
+fn spawn(app: AppHandle, mode: Mode, released: bool) -> Option<u32> {
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     {
         let state = app.state::<Capture>();
-        let mut current = state.0.lock().unwrap();
+        let mut current = state.session.lock().unwrap();
         if let Some(active) = current.as_ref() {
             if mode == Mode::Record {
                 crate::recorder::cancel_selection();
@@ -76,7 +176,7 @@ fn spawn(app: AppHandle, mode: Mode) {
             if active.mode != mode {
                 crate::engine::toast(&app, i18n::t("b.cap.openAlready"));
             }
-            return;
+            return None;
         }
         *current = Some(Session {
             id,
@@ -86,6 +186,7 @@ fn spawn(app: AppHandle, mode: Mode) {
             editing: None,
             pin_requested: false,
             started: false,
+            released,
         });
         input_guard::set_gestures_suspended(true);
     }
@@ -95,10 +196,39 @@ fn spawn(app: AppHandle, mode: Mode) {
             report(&app, mode, error);
         }
     });
+    Some(id)
+}
+
+/// Called once the shortcut that started session `id` is released (`ok`) or abandoned.
+pub fn release(app: &AppHandle, id: u32, ok: bool) {
+    let owner = app.clone();
+    let result = native_window::on_main(app, move || {
+        if !ok {
+            abort(&owner, id);
+            return Ok(());
+        }
+        {
+            let state = owner.state::<Capture>();
+            let mut current = state.session.lock().unwrap();
+            let Some(active) = current.as_mut().filter(|active| active.id == id) else {
+                return Ok(());
+            };
+            active.released = true;
+        }
+        try_show(&owner, id)
+    });
+    if let Err(error) = result {
+        abort(app, id);
+        report(app, Mode::Screenshot, error);
+    }
 }
 
 fn report(app: &AppHandle, mode: Mode, error: anyhow::Error) {
-    let key = if mode == Mode::Screenshot { "b.cap.shotFailed" } else { "b.cap.recFailed" };
+    let key = if mode == Mode::Screenshot {
+        "b.cap.shotFailed"
+    } else {
+        "b.cap.recFailed"
+    };
     log::warn!("{key}: {error:#}");
     crate::engine::toast(app, &i18n::t_with(key, &[("error", &error.to_string())]));
 }
@@ -114,6 +244,20 @@ impl Drop for RestoreOverlay {
             });
         }
     }
+}
+
+/// Waits until the desktop composition no longer contains the window hidden just before.
+fn wait_for_composition() {
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::Graphics::Dwm::DwmFlush;
+        // The first flush may complete the frame already in flight; the second one is
+        // composed after the hide has been processed.
+        if DwmFlush().is_ok() && DwmFlush().is_ok() {
+            return;
+        }
+    }
+    std::thread::sleep(Duration::from_millis(80));
 }
 
 fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
@@ -138,22 +282,18 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
     })?;
     ensure!(!monitors.is_empty(), i18n::t("b.pin.noMonitor"));
     if restore.0.is_some() {
-        std::thread::sleep(Duration::from_millis(80));
+        wait_for_composition();
     }
     let windows = capture::windows();
-    let displays = std::thread::scope(|scope| {
+    let frames = std::thread::scope(|scope| {
         monitors
-            .into_iter()
-            .map(|monitor| {
-                scope.spawn(move || -> Result<Display> {
+            .iter()
+            .map(|&monitor| {
+                scope.spawn(move || -> Result<Option<Arc<Frame>>> {
                     let frame = (mode == Mode::Screenshot)
                         .then(|| capture::capture(monitor))
                         .transpose()?;
-                    Ok(Display {
-                        monitor,
-                        frame,
-                        ready: false,
-                    })
+                    Ok(frame.map(Arc::new))
                 })
             })
             .collect::<Vec<_>>()
@@ -165,37 +305,78 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
             .collect::<Result<Vec<_>>>()
     })?;
     drop(restore);
-    let monitors: Vec<_> = displays.iter().map(|display| display.monitor).collect();
-    {
-        let state = app.state::<Capture>();
-        let mut current = state.0.lock().unwrap();
-        let active = current
-            .as_mut()
-            .filter(|active| active.id == id)
-            .context(i18n::t("b.cap.selClosed"))?;
-        active.displays = displays;
-        active.windows = windows;
-    }
     let handle = app.clone();
     native_window::on_main(app, move || {
-        for monitor in monitors {
-            let builder = WebviewWindowBuilder::new(
-                &handle,
-                label(id, monitor.id),
-                WebviewUrl::App("capture.html".into()),
-            )
-            .title(i18n::t("b.cap.selTitle"))
-            .visible(false)
-            .focused(false)
-            .transparent(true)
-            .decorations(false)
-            .shadow(false)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .resizable(false);
-            let window = builder.build()?;
-            native_window::configure(&window, Level::Capture)?;
+        let state = handle.state::<Capture>();
+        // Reuse an idle window per display; anything else in the pool is outdated.
+        let (reuse, create, stale) = {
+            let mut current = state.session.lock().unwrap();
+            let active = current
+                .as_mut()
+                .filter(|active| active.id == id)
+                .context(i18n::t("b.cap.selClosed"))?;
+            let mut pool = state.pool.lock().unwrap();
+            let mut reuse = Vec::new();
+            let mut create = Vec::new();
+            let mut assigned = Vec::new();
+            for (monitor, frame) in monitors.iter().zip(frames) {
+                let label = match pool
+                    .iter_mut()
+                    .find(|slot| slot.idle && slot.monitor == *monitor)
+                {
+                    Some(slot) => {
+                        slot.idle = false;
+                        reuse.push((slot.label.clone(), *monitor));
+                        slot.label.clone()
+                    }
+                    None => {
+                        let label = new_label();
+                        create.push((label.clone(), *monitor));
+                        label
+                    }
+                };
+                assigned.push(label.clone());
+                active.displays.push(Display {
+                    monitor: *monitor,
+                    label,
+                    frame,
+                    ready: false,
+                });
+            }
+            let stale: Vec<String> = pool
+                .iter()
+                .filter(|slot| !assigned.contains(&slot.label))
+                .map(|slot| slot.label.clone())
+                .collect();
+            pool.retain(|slot| assigned.contains(&slot.label));
+            for (label, monitor) in &create {
+                pool.push(Slot {
+                    label: label.clone(),
+                    monitor: *monitor,
+                    idle: false,
+                });
+            }
+            active.windows = windows;
+            (reuse, create, stale)
+        };
+        for label in stale {
+            if let Some(window) = handle.get_webview_window(&label) {
+                let _ = window.destroy();
+            }
+        }
+        for (label, monitor) in reuse {
+            let window = handle
+                .get_webview_window(&label)
+                .context(i18n::t("b.cap.selWinClosed"))?;
             native_window::set_frame(&window, monitor.bounds)?;
+            window.emit_to(
+                tauri::EventTarget::webview_window(&label),
+                "capture:start",
+                (),
+            )?;
+        }
+        for (label, monitor) in create {
+            build_window(&handle, &label, monitor)?;
         }
         Ok(())
     })?;
@@ -208,7 +389,7 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
             let check = native_window::on_main(&handle, move || {
                 let state = owner.state::<Capture>();
                 let (ready, expected) = {
-                    let current = state.0.lock().unwrap();
+                    let current = state.session.lock().unwrap();
                     let Some(active) = current.as_ref().filter(|active| active.id == id) else {
                         return Ok(false);
                     };
@@ -244,9 +425,9 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
 }
 
 fn finish(app: &AppHandle, id: u32) -> Option<Mode> {
+    let state = app.state::<Capture>();
     let active = {
-        let state = app.state::<Capture>();
-        let mut current = state.0.lock().unwrap();
+        let mut current = state.session.lock().unwrap();
         if current.as_ref()?.id != id {
             return None;
         }
@@ -254,11 +435,45 @@ fn finish(app: &AppHandle, id: u32) -> Option<Mode> {
         input_guard::set_gestures_suspended(false);
         active
     };
+    #[cfg(windows)]
+    {
+        let labels: Vec<String> = active.displays.iter().map(|d| d.label.clone()).collect();
+        let _ = app.run_on_main_thread(move || {
+            for label in labels {
+                shared::release(&label);
+            }
+        });
+    }
+    let mut monitors_changed = false;
     for display in active.displays {
-        if let Some(window) = app.get_webview_window(&label(id, display.monitor.id)) {
-            let _ = window.hide();
+        let Some(window) = app.get_webview_window(&display.label) else {
+            monitors_changed = true;
+            continue;
+        };
+        let _ = window.hide();
+        let pooled = {
+            let mut pool = state.pool.lock().unwrap();
+            match pool.iter_mut().find(|slot| slot.label == display.label) {
+                Some(slot) => {
+                    slot.idle = false;
+                    true
+                }
+                None => false,
+            }
+        };
+        // Reloading resets the page; it reports back through `capture_attach` when idle again.
+        if !pooled || window.reload().is_err() {
+            state
+                .pool
+                .lock()
+                .unwrap()
+                .retain(|slot| slot.label != display.label);
             let _ = window.destroy();
+            monitors_changed = true;
         }
+    }
+    if monitors_changed {
+        prewarm(app);
     }
     Some(active.mode)
 }
@@ -270,24 +485,68 @@ fn abort(app: &AppHandle, id: u32) {
 }
 
 pub fn on_destroyed(app: &AppHandle, label: &str) {
-    if let Some((id, _)) = ids(label) {
+    let state = app.state::<Capture>();
+    let id = state
+        .session
+        .lock()
+        .unwrap()
+        .as_ref()
+        .filter(|active| active.displays.iter().any(|d| d.label == label))
+        .map(|active| active.id);
+    state
+        .pool
+        .lock()
+        .unwrap()
+        .retain(|slot| slot.label != label);
+    if let Some(id) = id {
         abort(app, id);
     }
 }
 
-fn ids(label: &str) -> Option<(u32, u32)> {
-    let (id, display) = label.strip_prefix("capture-")?.split_once('-')?;
-    Some((id.parse().ok()?, display.parse().ok()?))
+/// Resolves the calling window to `(session id, display id)`.
+fn caller(window: &WebviewWindow) -> Result<(u32, u32)> {
+    let state = window.state::<Capture>();
+    let current = state.session.lock().unwrap();
+    let active = current.as_ref().context(i18n::t("b.cap.selClosed"))?;
+    let display = active
+        .displays
+        .iter()
+        .find(|d| d.label == window.label())
+        .context(i18n::t("b.cap.selClosed"))?;
+    Ok((active.id, display.monitor.id))
 }
 
-fn caller(window: &WebviewWindow) -> Result<(u32, u32)> {
-    ids(window.label()).context("无效的框选窗口")
+fn display_label(active: &Session, display: u32) -> Option<String> {
+    active
+        .displays
+        .iter()
+        .find(|d| d.monitor.id == display)
+        .map(|d| d.label.clone())
+}
+
+/// Called by every selection page once loaded. Returns true when a session is already
+/// waiting for this window; otherwise the window becomes an idle pool member.
+#[tauri::command]
+pub fn capture_attach(window: WebviewWindow) -> bool {
+    let state = window.state::<Capture>();
+    let current = state.session.lock().unwrap();
+    if current
+        .as_ref()
+        .is_some_and(|active| active.displays.iter().any(|d| d.label == window.label()))
+    {
+        return true;
+    }
+    let mut pool = state.pool.lock().unwrap();
+    if let Some(slot) = pool.iter_mut().find(|slot| slot.label == window.label()) {
+        slot.idle = true;
+    }
+    false
 }
 
 pub fn request_pin(app: &AppHandle) -> Result<bool> {
     let target = {
         let state = app.state::<Capture>();
-        let mut current = state.0.lock().unwrap();
+        let mut current = state.session.lock().unwrap();
         let Some(active) = current
             .as_mut()
             .filter(|active| active.mode == Mode::Screenshot)
@@ -297,10 +556,16 @@ pub fn request_pin(app: &AppHandle) -> Result<bool> {
         if active.editing.is_none() {
             active.pin_requested = true;
         }
-        active.editing.map(|display| label(active.id, display))
+        active
+            .editing
+            .and_then(|display| display_label(active, display))
     };
     if let Some(target) = target {
-        app.emit_to(target, "capture:pin", ())?;
+        app.emit_to(
+            tauri::EventTarget::webview_window(target),
+            "capture:pin",
+            (),
+        )?;
     }
     Ok(true)
 }
@@ -318,7 +583,7 @@ pub fn capture_init(window: WebviewWindow) -> Result<Init, String> {
     (|| -> Result<_> {
         let (id, index) = caller(&window)?;
         let state = window.state::<Capture>();
-        let current = state.0.lock().unwrap();
+        let current = state.session.lock().unwrap();
         let active = current
             .as_ref()
             .filter(|active| active.id == id)
@@ -348,26 +613,111 @@ pub fn capture_init(window: WebviewWindow) -> Result<Init, String> {
     .map_err(|e| e.to_string())
 }
 
+fn session_frame(window: &WebviewWindow) -> Option<Arc<Frame>> {
+    let (id, index) = caller(window).ok()?;
+    let state = window.state::<Capture>();
+    let current = state.session.lock().unwrap();
+    current
+        .as_ref()
+        .filter(|active| active.id == id)?
+        .displays
+        .iter()
+        .find(|d| d.monitor.id == index)?
+        .frame
+        .clone()
+}
+
+/// Hands the frozen frame to the page through WebView2 shared memory, skipping the
+/// custom protocol copy. Returns false when unavailable so the page falls back to `frame_url`.
+#[tauri::command]
+pub async fn capture_frame_shared(window: WebviewWindow) -> bool {
+    #[cfg(windows)]
+    {
+        let Some(frame) = session_frame(&window) else {
+            return false;
+        };
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
+        let label = window.label().to_string();
+        if window
+            .with_webview(move |webview| {
+                let _ = send.send(shared::post(label, &webview, &frame));
+            })
+            .is_err()
+        {
+            return false;
+        }
+        let result = tauri::async_runtime::spawn_blocking(move || receive.recv()).await;
+        match result {
+            Ok(Ok(Ok(()))) => true,
+            Ok(Ok(Err(error))) => {
+                log::warn!("共享内存传输截图失败，改用协议传输: {error:#}");
+                false
+            }
+            _ => false,
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        false
+    }
+}
+
 pub fn protocol_frame(
     app: &AppHandle,
     label: &str,
     path: &str,
 ) -> Option<tauri::http::Response<Vec<u8>>> {
-    let (id, display) = ids(label)?;
-    if path != format!("/frame/{id}/{display}") {
+    let state = app.state::<Capture>();
+    let current = state.session.lock().unwrap();
+    let active = current.as_ref()?;
+    let display = active.displays.iter().find(|d| d.label == label)?;
+    if path != format!("/frame/{}/{}", active.id, display.monitor.id) {
         return None;
     }
-    let state = app.state::<Capture>();
-    let current = state.0.lock().unwrap();
-    let frame = current
-        .as_ref()
-        .filter(|active| active.id == id)?
-        .displays
-        .iter()
-        .find(|d| d.monitor.id == display)?
-        .frame
-        .as_ref()?;
-    Some(crate::image_io::frame_response(frame))
+    Some(crate::image_io::frame_response(display.frame.as_ref()?))
+}
+
+/// Shows every selection window once all pages are painted and the shortcut is released.
+/// Must run on the main thread.
+fn try_show(owner: &AppHandle, id: u32) -> Result<()> {
+    let displays = {
+        let state = owner.state::<Capture>();
+        let mut current = state.session.lock().unwrap();
+        let Some(active) = current.as_mut().filter(|active| active.id == id) else {
+            return Ok(());
+        };
+        if active.started
+            || !active.released
+            || active.displays.is_empty()
+            || active.displays.iter().any(|d| !d.ready)
+        {
+            return Ok(());
+        }
+        active.started = true;
+        active
+            .displays
+            .iter()
+            .map(|d| (d.monitor, d.label.clone()))
+            .collect::<Vec<_>>()
+    };
+    let monitors: Vec<Monitor> = displays.iter().map(|(monitor, _)| *monitor).collect();
+    if capture::monitors()? != monitors {
+        abort(owner, id);
+        anyhow::bail!(i18n::t("b.cap.layoutChanged"));
+    }
+    let focused = native_window::near_monitor(&monitors, input::cursor_pos());
+    for (monitor, label) in displays {
+        let window = owner
+            .get_webview_window(&label)
+            .context(i18n::t("b.cap.selWinClosed"))?;
+        window.show()?;
+        native_window::configure(&window, Level::Capture)?;
+        if focused == Some(monitor) {
+            native_window::foreground(&window)?;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -376,45 +726,21 @@ pub async fn capture_ready(window: WebviewWindow) -> Result<(), String> {
     let app = window.app_handle().clone();
     let owner = app.clone();
     native_window::on_main(&app, move || {
-        let monitors = {
+        {
             let state = owner.state::<Capture>();
-            let mut current = state.0.lock().unwrap();
+            let mut current = state.session.lock().unwrap();
             let active = current
                 .as_mut()
                 .filter(|active| active.id == id)
                 .context(i18n::t("b.cap.selClosed"))?;
-            let display = active
+            active
                 .displays
                 .iter_mut()
                 .find(|d| d.monitor.id == index)
-                .context(i18n::t("b.cap.monitorGone"))?;
-            display.ready = true;
-            if active.started || active.displays.iter().any(|d| !d.ready) {
-                return Ok(());
-            }
-            active.started = true;
-            active
-                .displays
-                .iter()
-                .map(|d| d.monitor)
-                .collect::<Vec<_>>()
-        };
-        if capture::monitors()? != monitors {
-            abort(&owner, id);
-            anyhow::bail!(i18n::t("b.cap.layoutChanged"));
+                .context(i18n::t("b.cap.monitorGone"))?
+                .ready = true;
         }
-        let focused = native_window::near_monitor(&monitors, input::cursor_pos());
-        for monitor in monitors {
-            let window = owner
-                .get_webview_window(&label(id, monitor.id))
-                .context(i18n::t("b.cap.selWinClosed"))?;
-            window.show()?;
-            native_window::configure(&window, Level::Capture)?;
-            if focused == Some(monitor) {
-                native_window::foreground(&window)?;
-            }
-        }
-        Ok(())
+        try_show(&owner, id)
     })
     .map_err(|e| {
         abort(&app, id);
@@ -430,7 +756,7 @@ pub async fn capture_elements(
     let (id, _) = caller(&window).map_err(|e| e.to_string())?;
     let target = {
         let state = window.state::<Capture>();
-        let current = state.0.lock().unwrap();
+        let current = state.session.lock().unwrap();
         current
             .as_ref()
             .filter(|active| active.id == id)
@@ -467,7 +793,7 @@ pub fn capture_cancel(window: WebviewWindow) -> Result<(), String> {
 fn active_area(window: &WebviewWindow, rect: Rect, mode: Mode) -> Result<(u32, Area)> {
     let (id, index) = caller(window)?;
     let state = window.state::<Capture>();
-    let current = state.0.lock().unwrap();
+    let current = state.session.lock().unwrap();
     let active = current
         .as_ref()
         .filter(|active| active.id == id && active.mode == mode)
@@ -493,7 +819,7 @@ pub fn capture_stage(
     (|| -> Result<_> {
         let (id, area) = active_area(&window, rect.into(), Mode::Screenshot)?;
         let state = window.state::<Capture>();
-        let mut current = state.0.lock().unwrap();
+        let mut current = state.session.lock().unwrap();
         let active = current
             .as_mut()
             .filter(|s| s.id == id && s.editing.is_none())
@@ -502,7 +828,7 @@ pub fn capture_stage(
         for display in &active.displays {
             if display.monitor.id != area.monitor.id {
                 let _ = window.app_handle().emit_to(
-                    tauri::EventTarget::webview_window(label(id, display.monitor.id)),
+                    tauri::EventTarget::webview_window(&display.label),
                     "capture:background",
                     (),
                 );
@@ -522,7 +848,10 @@ pub async fn capture_done(
     let app = window.app_handle().clone();
     let owner = app.clone();
     native_window::on_main(&app, move || {
-        ensure!(finish(&owner, id) == Some(Mode::Record), i18n::t("b.cap.recSelClosed"));
+        ensure!(
+            finish(&owner, id) == Some(Mode::Record),
+            i18n::t("b.cap.recSelClosed")
+        );
         Ok(())
     })
     .map_err(|e| e.to_string())?;
@@ -553,7 +882,7 @@ pub async fn capture_export(
     .map_err(|e| e.to_string())?;
     {
         let state = window.state::<Capture>();
-        let current = state.0.lock().unwrap();
+        let current = state.session.lock().unwrap();
         if !current
             .as_ref()
             .is_some_and(|s| s.id == current_id && s.editing == Some(display))
@@ -593,16 +922,16 @@ pub async fn capture_focus(window: WebviewWindow) -> Result<(), String> {
     let app = window.app_handle().clone();
     let owner = app.clone();
     native_window::on_main(&app, move || {
-        let editing = {
+        let target = {
             let state = owner.state::<Capture>();
-            let current = state.0.lock().unwrap();
+            let current = state.session.lock().unwrap();
             current
                 .as_ref()
                 .filter(|active| active.id == id)
-                .and_then(|active| active.editing)
+                .and_then(|active| active.editing.and_then(|d| display_label(active, d)))
         };
-        if let Some(editing) = editing
-            && let Some(window) = owner.get_webview_window(&label(id, editing))
+        if let Some(label) = target
+            && let Some(window) = owner.get_webview_window(&label)
         {
             native_window::foreground(&window)?;
         }

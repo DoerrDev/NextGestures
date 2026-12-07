@@ -105,6 +105,14 @@ mod platform {
     pub fn configure(window: &WebviewWindow, level: Level) -> Result<()> {
         let hwnd = handle(window)?;
         unsafe {
+            // Skip the DWM open/close animation so popups appear in place instead of zooming in.
+            let disabled = windows::core::BOOL::from(true);
+            let _ = windows::Win32::Graphics::Dwm::DwmSetWindowAttribute(
+                hwnd,
+                windows::Win32::Graphics::Dwm::DWMWA_TRANSITIONS_FORCEDISABLED,
+                (&disabled as *const windows::core::BOOL).cast(),
+                size_of::<windows::core::BOOL>() as u32,
+            );
             if matches!(level, Level::NonActivating) {
                 let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
                 SetWindowLongPtrW(
