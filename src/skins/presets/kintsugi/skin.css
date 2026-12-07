@@ -1,0 +1,237 @@
+/* 金缮 Kintsugi —— 浅色：开片白瓷；深色：黑釉。金线只出现在「被选中 / 被修补」的地方。 */
+
+:root {
+  --bg: #eef0ea;
+  --mica: #e4e8e0;
+  --mica-a: rgba(201, 153, 46, 0.16);
+  --mica-b: rgba(122, 162, 142, 0.24);
+  --surface: #fbfbf7;
+  --surface-2: #f3f5ef;
+  --hover: #e9ede4;
+  --line: #dde2d8;
+  --line-strong: #c3cabc;
+  --text: #232a26;
+  --text-2: #56605a;
+  --text-3: #7b847c;
+  --text-4: #c2c9c0;
+  --accent: #7b5d0f;
+  --accent-soft: #f3ecd6;
+  --accent-line: #d6bf7c;
+  --on-accent: #fffdf4;
+  --ok: #33805e;
+  --warn: #a8600e;
+  --danger: #b4382c;
+  --warn-soft: #f8eedb;
+  --danger-soft: #f7e4df;
+  --c-key: #366a8c;
+  --c-url: #33805e;
+  --c-app: #75579a;
+  --c-ai: #ab4a67;
+  --c-tool: #a8600e;
+  --subtle: rgba(35, 42, 38, 0.05);
+  --subtle-2: rgba(35, 42, 38, 0.09);
+  --grid: rgba(35, 42, 38, 0.035);
+  --grid-2: rgba(138, 105, 20, 0.13);
+  --r: 6px;
+  --r-lg: 14px;
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(60, 70, 55, 0.06), 0 6px 14px -8px rgba(60, 70, 55, 0.16);
+  --shadow-lg: 0 20px 44px -14px rgba(50, 60, 45, 0.32), 0 0 0 1px rgba(184, 137, 26, 0.2);
+  --display: 'Palatino Linotype', 'Book Antiqua', Palatino, 'STKaiti', 'KaiTi', 'Kaiti SC', serif;
+
+  --kg-hi: #e9cf86;
+  --kg-mid: #b8891a;
+  --kg-glow: rgba(201, 153, 46, 0.45);
+  --kg-glaze: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 46%);
+  --kg-crackle: url("assets/crackle-light.svg");
+  --kg-btn: linear-gradient(135deg, #8f6e16, #7a5b0f 48%, #68500c);
+  --kg-btn-edge: inset 0 1px 0 rgba(255, 233, 160, 0.42), 0 2px 7px -2px rgba(104, 80, 12, 0.55);
+}
+
+:root[data-theme='dark'] {
+  --bg: #151614;
+  --mica: #0f100e;
+  --mica-a: rgba(216, 178, 85, 0.13);
+  --mica-b: rgba(70, 96, 84, 0.2);
+  --surface: #1c1d1a;
+  --surface-2: #222320;
+  --hover: #292a26;
+  --line: #2f302b;
+  --line-strong: #44453c;
+  --text: #ece8dc;
+  --text-2: #aaa698;
+  --text-3: #7d7a6b;
+  --text-4: #47463c;
+  --accent: #d8b255;
+  --accent-soft: #2c2714;
+  --accent-line: #6b5a26;
+  --on-accent: #1b1505;
+  --ok: #7cc6a0;
+  --warn: #e3a34a;
+  --danger: #e8776a;
+  --warn-soft: #2f2613;
+  --danger-soft: #371d19;
+  --c-key: #7fb2d6;
+  --c-url: #7cc6a0;
+  --c-app: #b79ad8;
+  --c-ai: #e08ea8;
+  --c-tool: #e3a34a;
+  --subtle: rgba(236, 232, 220, 0.05);
+  --subtle-2: rgba(236, 232, 220, 0.09);
+  --grid: rgba(236, 232, 220, 0.03);
+  --grid-2: rgba(216, 178, 85, 0.14);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 22px 48px -14px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(216, 178, 85, 0.22);
+
+  --kg-hi: #f1dc9a;
+  --kg-mid: #d8b255;
+  --kg-glow: rgba(216, 178, 85, 0.5);
+  --kg-glaze: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 46%);
+  --kg-crackle: url("assets/crackle-dark.svg");
+  --kg-btn: linear-gradient(135deg, #f1dc9a, #d8b255 48%, #bf9736);
+  --kg-btn-edge: inset 0 1px 0 rgba(255, 250, 225, 0.6), 0 2px 10px -2px rgba(216, 178, 85, 0.45);
+}
+
+/* 釉面开片：铺在整个窗口上；关闭动态背景时内容区自己再铺一层 */
+.app {
+  background-image: var(--kg-crackle);
+  background-size: 420px 420px;
+}
+
+.content {
+  background-image: var(--kg-crackle);
+  background-size: 420px 420px;
+}
+
+/* 导航栏上一道修补过的裂缝 */
+.nav {
+  background-image: url("assets/seam.svg");
+  background-repeat: no-repeat;
+  background-position: right bottom;
+  background-size: 248px auto;
+}
+
+.nv.on::before {
+  background: linear-gradient(180deg, var(--kg-hi), var(--kg-mid));
+  box-shadow: 0 0 8px var(--kg-glow);
+}
+
+/* 釉光：卡片、菜单、弹窗顶部一抹高光 */
+.sp-card,
+.menu,
+.pane {
+  background-image: var(--kg-glaze);
+}
+
+.toolbar {
+  background-image: linear-gradient(90deg, transparent, var(--kg-mid) 10%, var(--kg-hi) 26%, var(--kg-mid) 40%, transparent 64%);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% 1px;
+}
+
+.dialog {
+  background-image: linear-gradient(90deg, transparent 4%, var(--kg-mid) 22%, var(--kg-hi) 50%, var(--kg-mid) 78%, transparent 96%), var(--kg-glaze);
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 100% 2px, 100% 100%;
+}
+
+.mask {
+  background: rgba(20, 22, 18, 0.46);
+}
+
+/* 选中的一行：底边一道金线 */
+.g-row {
+  transition: background 0.18s, box-shadow 0.25s;
+}
+
+.g-row.on {
+  background-image: linear-gradient(90deg, transparent 2%, var(--kg-mid) 18%, var(--kg-hi) 48%, var(--kg-mid) 76%, transparent 98%);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% 1.5px;
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--accent-line), 0 8px 20px -14px var(--kg-glow);
+}
+
+.sp-tab.on::before {
+  background: linear-gradient(180deg, var(--kg-hi), var(--kg-mid));
+}
+
+/* 金箔按钮 */
+.btn-primary:not(:disabled):not(.danger) {
+  background-image: var(--kg-btn);
+  border-color: transparent;
+  box-shadow: var(--kg-btn-edge);
+  transition: filter 0.2s, box-shadow 0.2s, transform 0.12s;
+}
+
+.btn-primary:hover:not(:disabled):not(.danger) {
+  filter: brightness(1.08) saturate(1.1);
+  box-shadow: var(--kg-btn-edge), 0 0 16px -2px var(--kg-glow);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.96);
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.fchip.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.seg button.on {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 0 0 1px var(--accent-line);
+}
+
+/* .switch 的滑块固定是白色，所以两种明暗都用深一点的金，保证滑块看得清 */
+.switch.on {
+  background: linear-gradient(135deg, #b8891a, #86650f);
+  box-shadow: 0 0 10px -2px var(--kg-glow);
+}
+
+.sp-sw.on {
+  background: linear-gradient(135deg, var(--kg-mid), var(--accent));
+  box-shadow: 0 0 10px -2px var(--kg-glow);
+}
+
+.menu button:hover:not(:disabled) {
+  box-shadow: inset 2px 0 0 var(--kg-mid);
+}
+
+.toast {
+  box-shadow: var(--shadow-lg), inset 0 -2px 0 var(--kg-mid);
+}
+
+/* 画布：笔迹像金线一样微微发光；录制时金光缓慢呼吸 */
+.hero {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 20px 40px -30px var(--kg-glow);
+}
+
+.cv-main,
+.cv-live {
+  filter: drop-shadow(0 0 3px var(--kg-glow));
+}
+
+.hero.rec {
+  border-color: var(--kg-mid);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 18px -6px var(--kg-glow);
+  animation: kg-breathe 3.8s ease-in-out infinite;
+}
+
+@keyframes kg-breathe {
+  50% {
+    box-shadow: 0 0 0 5px var(--accent-soft), 0 0 34px -4px var(--kg-glow);
+  }
+}
+
+/* 导航栏开关的滑块在程序里固定是白色，主题色偏亮时换成 --on-accent 才看得清（非公开选择器，失效也无妨） */
+.nv .tg.on::after {
+  background: var(--on-accent);
+}

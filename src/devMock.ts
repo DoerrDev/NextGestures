@@ -262,7 +262,7 @@ export function installDevMock() {
         case 'feedback_chat':
           return []
         case 'plugin:app|version':
-          return '1.8.0'
+          return '1.8.1'
         case 'plugin:updater|check':
           return null
         default:

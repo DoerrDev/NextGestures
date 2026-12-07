@@ -1,5 +1,6 @@
 import { parseAppearance, resolveTrail } from './appearance'
 import { describe, expect, it } from 'vitest'
+import { presetSkins } from './presets'
 import { parseHeader, parseUserSkin, resolveTone, thumbColors, validateCss, type RawSkin } from './skins'
 
 const raw = (over: Partial<RawSkin>): RawSkin => ({ id: 'x', kind: 'dir', css: ':root{}', manifest: null, error: null, detail: null, ...over })
@@ -83,5 +84,19 @@ describe('thumbColors', () => {
     const css = ":root{--bg:#111;--accent:#f00} :root[data-theme='dark']{--bg:#222}"
     expect(thumbColors(css, 'dark')).toMatchObject({ bg: '#222', accent: '#f00' })
     expect(thumbColors(css, 'light')).toMatchObject({ bg: '#111' })
+  })
+})
+
+describe('bundled presets', () => {
+  const presets = presetSkins()
+  it('inlines every asset and keeps the css well-formed', () => {
+    for (const id of ['kintsugi', 'cyanotype', 'darkroom']) {
+      const skin = presets.find((p) => p.id === `preset:${id}`)
+      expect(skin, id).toBeDefined()
+      expect(skin!.css, id).toContain('url("data:image/svg+xml;base64,')
+      expect(skin!.css, id).not.toMatch(/url\(\s*["']?assets\//)
+      expect(validateCss(skin!.css), id).toBeNull()
+      expect(skin!.tones, id).toEqual(['light', 'dark'])
+    }
   })
 })
