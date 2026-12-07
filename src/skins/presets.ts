@@ -18,7 +18,7 @@ const PRESETS: Preset[] = [
   { id: 'default', name: 'skinDefault', tones: ['light', 'dark'], css: '' },
   {
     id: 'paper',
-    appearance: { trailColor: '#934b33', glowBlur: 0, hintColor: '#30251b', hintBackground: '#fff8e9', hintBorder: '#cdbda6', hintFont: 'serif', gridColor: '#d8c5a9' },
+    appearance: { trailBrush: 'ink', trailColor: '#934b33', glowBlur: 0, hintColor: '#30251b', hintBackground: '#fff8e9', hintBorder: '#cdbda6', hintFont: 'serif', gridColor: '#d8c5a9' },
     name: 'skinPaper',
     tones: ['light'],
     css: `:root {
@@ -33,6 +33,7 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'sakura',
+    appearance: { trailBrush: 'petal', trailColor: '#e0577f', trailAccent: '#ffe3a4' },
     name: 'skinSakura',
     tones: ['light'],
     css: `:root {
@@ -47,6 +48,7 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'forest',
+    appearance: { trailBrush: 'firefly', trailColor: '#9be37a', trailAccent: '#fffbe0' },
     name: 'skinForest',
     tones: ['dark'],
     css: `:root {
@@ -61,7 +63,7 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'neon',
-    appearance: { trailColor: '#00e0d0', glowColor: '#00e0d0', glowBlur: 12, hintBackground: '#141024', hintBorder: '#00e0d0', gridColor: '#483766' },
+    appearance: { trailBrush: 'neon', trailColor: '#00e0d0', trailAccent: '#ffffff', hintBackground: '#141024', hintBorder: '#00e0d0', gridColor: '#483766' },
     name: 'skinNeon',
     tones: ['dark'],
     css: `:root {

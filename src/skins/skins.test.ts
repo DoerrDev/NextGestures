@@ -54,8 +54,8 @@ describe('appearance overrides', () => {
 
   it('keeps personal fields and honors zero when the skin disables glow', () => {
     const skin = parseUserSkin(raw({ manifest: '{"appearance":{"trailColor":"#f00","glowBlur":0}}' }))
-    expect(resolveTrail(base, skin.appearance)).toEqual({ ...base, color: '#f00', glowBlur: 0 })
-    expect(resolveTrail(base, {})).toEqual(base)
+    expect(resolveTrail(base, skin.appearance)).toMatchObject({ ...base, color: '#f00', glowBlur: 0, brush: 'solid', lifetime: 0 })
+    expect(resolveTrail(base, {})).toMatchObject(base)
   })
 
   it('ignores malformed or unrecognized fields individually', () => {
