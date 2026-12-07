@@ -1,0 +1,215 @@
+/* 暗房 Darkroom —— 深色（基础）：红色安全灯下的单色世界；浅色：看片台上的印样，红蜡笔圈选。 */
+
+:root {
+  --bg: #120a0a;
+  --mica: #0b0606;
+  --mica-a: rgba(255, 56, 28, 0.26);
+  --mica-b: rgba(120, 14, 10, 0.22);
+  --surface: #1a0f0e;
+  --surface-2: #211413;
+  --hover: #2a1817;
+  --line: #33201d;
+  --line-strong: #4d2c27;
+  --text: #f2ddd6;
+  --text-2: #b89c94;
+  --text-3: #86685f;
+  --text-4: #4a3632;
+  --accent: #ff4b33;
+  --accent-soft: #3a1410;
+  --accent-line: #7a2a1f;
+  --on-accent: #1a0503;
+  --ok: #ffb46b;
+  --warn: #ffd23f;
+  --danger: #ff6c98;
+  --warn-soft: #33270c;
+  --danger-soft: #3a1422;
+  --c-key: #ff6b4a;
+  --c-url: #ffa25e;
+  --c-app: #ee6a90;
+  --c-ai: #ffc680;
+  --c-tool: #d28a70;
+  --subtle: rgba(255, 120, 96, 0.07);
+  --subtle-2: rgba(255, 120, 96, 0.12);
+  --grid: rgba(255, 75, 51, 0.05);
+  --grid-2: rgba(255, 75, 51, 0.11);
+  --r: 3px;
+  --r-lg: 5px;
+  --shadow: 0 1px 0 rgba(255, 120, 96, 0.05) inset, 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 75, 51, 0.28), 0 0 50px -18px rgba(255, 75, 51, 0.5);
+  --display: 'Cascadia Mono', 'Cascadia Code', Consolas, 'JetBrains Mono', 'Microsoft YaHei UI', 'PingFang SC', monospace;
+  --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, 'JetBrains Mono', 'Microsoft YaHei', monospace;
+
+  --dr-sprocket: url("assets/sprocket-dark.svg");
+  --dr-frame: #050202;
+  --dr-glow: rgba(255, 75, 51, 0.6);
+  --dr-mark: inset 0 0 0 1px var(--accent-line), 0 0 22px -8px var(--dr-glow);
+  --dr-mark-r: var(--r);
+  --dr-stroke-glow: drop-shadow(0 0 4px rgba(255, 75, 51, 0.85));
+}
+
+:root[data-theme='light'] {
+  --bg: #e9eaea;
+  --mica: #dcdede;
+  --mica-a: rgba(255, 255, 255, 0.8);
+  --mica-b: rgba(196, 47, 28, 0.07);
+  --surface: #fbfbfa;
+  --surface-2: #f2f3f2;
+  --hover: #e8e9e8;
+  --line: #d9dbda;
+  --line-strong: #b9bcbb;
+  --text: #161718;
+  --text-2: #55585a;
+  --text-3: #7c7f81;
+  --text-4: #c3c6c7;
+  --accent: #c42f1c;
+  --accent-soft: #fbe6e1;
+  --accent-line: #eba99d;
+  --on-accent: #ffffff;
+  --ok: #2a7548;
+  --warn: #a35e00;
+  --danger: #a3123f;
+  --warn-soft: #f8ecd6;
+  --danger-soft: #f8e1e8;
+  --c-key: #c42f1c;
+  --c-url: #1f6f8b;
+  --c-app: #5b4b8a;
+  --c-ai: #b0306a;
+  --c-tool: #a35e00;
+  --subtle: rgba(22, 23, 24, 0.05);
+  --subtle-2: rgba(22, 23, 24, 0.09);
+  --grid: rgba(22, 23, 24, 0.04);
+  --grid-2: rgba(22, 23, 24, 0.08);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.02);
+  --shadow-lg: 0 22px 50px -14px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(22, 23, 24, 0.5);
+
+  --dr-sprocket: url("assets/sprocket-light.svg");
+  --dr-frame: #161718;
+  --dr-glow: rgba(196, 47, 28, 0);
+  /* 红蜡笔手画的圈：粗细不匀、四角不一样圆 */
+  --dr-mark: inset 0 0 0 2px var(--accent), inset 1px -1px 0 3px rgba(196, 47, 28, 0.22);
+  --dr-mark-r: 255px 14px 225px 16px / 16px 225px 14px 255px;
+  --dr-stroke-glow: none;
+}
+
+/* 导航栏右缘一排胶片齿孔 */
+.nav {
+  background-image: var(--dr-sprocket);
+  background-repeat: repeat-y;
+  background-position: right top;
+  background-size: 10px 22px;
+}
+
+.nv {
+  transition: background 0.15s, box-shadow 0.3s;
+}
+
+.nv.on {
+  box-shadow: var(--dr-mark);
+  border-radius: var(--dr-mark-r);
+}
+
+.nv.on::before {
+  box-shadow: 0 0 10px var(--dr-glow);
+}
+
+/* 选中的一格 */
+.g-row {
+  transition: background 0.15s, box-shadow 0.3s;
+}
+
+.g-row.on {
+  box-shadow: var(--dr-mark);
+  border-radius: var(--dr-mark-r);
+}
+
+.sp-tab.on {
+  box-shadow: var(--dr-mark);
+  border-radius: var(--dr-mark-r);
+}
+
+.fchip.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 16px -4px var(--dr-glow);
+}
+
+/* 画布是一格底片：黑色片基包着画面 */
+.hero {
+  border-color: var(--dr-frame);
+  box-shadow: 0 0 0 4px var(--dr-frame), inset 0 0 70px -10px rgba(0, 0, 0, 0.45);
+}
+
+.cv-main,
+.cv-live {
+  filter: var(--dr-stroke-glow);
+}
+
+/* 录制 = 曝光中：安全灯缓慢明灭 */
+.hero.rec {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--dr-frame), 0 0 0 5px var(--accent), 0 0 30px -4px rgba(255, 75, 51, 0.5);
+  animation: dr-safelight 3.2s ease-in-out infinite;
+}
+
+@keyframes dr-safelight {
+  50% {
+    box-shadow: 0 0 0 4px var(--dr-frame), 0 0 0 5px var(--accent), 0 0 54px 2px rgba(255, 75, 51, 0.75);
+  }
+}
+
+.btn-primary:not(:disabled) {
+  transition: filter 0.2s, box-shadow 0.3s;
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--accent), 0 0 24px -4px var(--dr-glow);
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.search:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 22px -8px var(--dr-glow);
+}
+
+.switch.on,
+.sp-sw.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 14px -3px var(--dr-glow);
+}
+
+.seg button.on {
+  box-shadow: inset 0 -2px 0 var(--accent), 0 0 0 1px var(--line);
+}
+
+.menu button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mask {
+  background: rgba(8, 3, 2, 0.72);
+}
+
+/* 弹窗像相纸泡进显影液：先是一片灰白，再慢慢显出影像 */
+.dialog {
+  animation: dr-develop 0.55s ease-out;
+}
+
+@keyframes dr-develop {
+  from {
+    opacity: 0;
+    filter: brightness(1.7) contrast(0.45) saturate(0);
+  }
+
+  45% {
+    opacity: 1;
+  }
+}
+
+.toast {
+  box-shadow: var(--shadow-lg), inset 3px 0 0 var(--accent);
+}

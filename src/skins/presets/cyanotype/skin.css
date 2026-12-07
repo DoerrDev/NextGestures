@@ -1,0 +1,223 @@
+/* 蓝晒 Cyanotype —— 单色普鲁士蓝。浅色：涂好药水、还没晒的水彩纸；深色：晒好冲净的蓝图，线条全是留白。 */
+
+:root {
+  --bg: #edf2f7;
+  --mica: #e1e9f2;
+  --mica-a: rgba(30, 90, 170, 0.15);
+  --mica-b: rgba(15, 42, 74, 0.09);
+  --surface: #fbfdff;
+  --surface-2: #f2f6fa;
+  --hover: #e6eef7;
+  --line: #d5e0ec;
+  --line-strong: #b4c5d8;
+  --text: #0f2a4a;
+  --text-2: #45607f;
+  --text-3: #6f86a0;
+  --text-4: #bccadb;
+  --accent: #1b4f93;
+  --accent-soft: #dfeaf7;
+  --accent-line: #9db9dc;
+  --on-accent: #f7fbff;
+  --ok: #1a7265;
+  --warn: #99600c;
+  --danger: #b23a48;
+  --warn-soft: #f6ecd8;
+  --danger-soft: #f7e3e5;
+  --c-key: #1b4f93;
+  --c-url: #1a7282;
+  --c-app: #5a55a8;
+  --c-ai: #a04a80;
+  --c-tool: #99600c;
+  --subtle: rgba(15, 42, 74, 0.05);
+  --subtle-2: rgba(15, 42, 74, 0.09);
+  --grid: rgba(27, 79, 147, 0.05);
+  --grid-2: rgba(27, 79, 147, 0.1);
+  --r: 3px;
+  --r-lg: 5px;
+  /* 卡片像装裱好的印样：一圈留白，再一圈细线 */
+  --shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--line-strong);
+  --shadow-lg: 0 0 0 4px var(--surface), 0 0 0 5px var(--accent-line), 0 24px 50px -16px rgba(15, 42, 74, 0.45);
+  --display: Constantia, Georgia, 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif;
+
+  --cy-paper: url("assets/paper-light.svg");
+  --cy-fern: url("assets/fern-light.svg");
+  --cy-glow: rgba(27, 79, 147, 0);
+}
+
+:root[data-theme='dark'] {
+  --bg: #0b2545;
+  --mica: #081c36;
+  --mica-a: rgba(120, 180, 255, 0.16);
+  --mica-b: rgba(10, 70, 140, 0.45);
+  --surface: #0f2e55;
+  --surface-2: #133662;
+  --hover: #183f70;
+  --line: #1f4877;
+  --line-strong: #2f5f97;
+  --text: #eaf3fc;
+  --text-2: #a9c3e0;
+  --text-3: #7fa0c4;
+  --text-4: #3d6090;
+  --accent: #a8d4ff;
+  --accent-soft: #17406f;
+  --accent-line: #3f73ad;
+  --on-accent: #082040;
+  --ok: #7fe0c5;
+  --warn: #ffd27a;
+  --danger: #ffa0a8;
+  --warn-soft: #2a3a4a;
+  --danger-soft: #3a2a4a;
+  --c-key: #a8d4ff;
+  --c-url: #7fe0d8;
+  --c-app: #c3b8ff;
+  --c-ai: #ffb3d9;
+  --c-tool: #ffd27a;
+  --subtle: rgba(234, 243, 252, 0.06);
+  --subtle-2: rgba(234, 243, 252, 0.11);
+  --grid: rgba(234, 243, 252, 0.04);
+  --grid-2: rgba(234, 243, 252, 0.09);
+  --shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--line-strong);
+  --shadow-lg: 0 0 0 4px var(--surface), 0 0 0 5px var(--accent-line), 0 26px 56px -16px rgba(2, 10, 24, 0.8);
+
+  --cy-paper: url("assets/paper-dark.svg");
+  --cy-fern: url("assets/fern-dark.svg");
+  --cy-glow: rgba(168, 212, 255, 0.5);
+  /* 蓝图上的线是留白，不是画上去的蓝 */
+  --skin-glyph-color: #dcecff;
+  --skin-stroke-color: #f1f8ff;
+}
+
+/* 水彩纸的纤维 / 药水涂得不匀的斑驳 */
+.app {
+  background-image: var(--cy-paper);
+  background-size: 220px 220px;
+}
+
+.content {
+  background-image: var(--cy-paper);
+  background-size: 220px 220px;
+}
+
+/* 压在导航栏上曝光的一枝蕨叶 */
+.nav {
+  background-image: var(--cy-fern);
+  background-repeat: no-repeat;
+  background-position: left -18px bottom -24px;
+  background-size: 232px auto;
+}
+
+.nv.on {
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.toolbar {
+  border-bottom-style: double;
+  border-bottom-color: var(--line-strong);
+}
+
+/* 画布是一张印样：内侧一圈没涂到药水的白边 */
+.hero {
+  box-shadow: inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--line-strong);
+}
+
+.cv-main,
+.cv-live {
+  filter: drop-shadow(0 0 3px var(--cy-glow));
+}
+
+/* 录制 = 曝光：像云飘过太阳，光缓慢明暗 */
+.hero.rec {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--accent-line), 0 0 0 3px var(--accent-soft);
+  animation: cy-expose 4.2s ease-in-out infinite;
+}
+
+@keyframes cy-expose {
+  50% {
+    filter: brightness(1.07) saturate(1.15);
+    box-shadow: inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--accent-line), 0 0 0 6px var(--accent-soft);
+  }
+}
+
+.g-row {
+  transition: background 0.15s, box-shadow 0.2s;
+}
+
+.g-row.on {
+  box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 0 3px var(--surface), 0 0 0 4px var(--accent-line);
+}
+
+.btn-primary,
+.btn-outline {
+  transition: background 0.15s, border-color 0.15s, filter 0.15s, box-shadow 0.2s;
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--accent);
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--accent-line);
+}
+
+.fchip.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.seg button.on {
+  box-shadow: 0 0 0 1px var(--accent-line);
+  color: var(--accent);
+}
+
+.switch.on {
+  background: var(--accent);
+}
+
+.sp-tab.on {
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.menu {
+  border-radius: 4px;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--accent-line), 0 18px 40px -14px rgba(8, 28, 54, 0.55);
+}
+
+.menu button {
+  border-radius: 2px;
+}
+
+.menu button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.mask {
+  background: rgba(8, 28, 54, 0.55);
+}
+
+/* 弹窗像冲洗时慢慢显色 */
+.dialog {
+  animation: cy-rinse 0.5s ease-out;
+}
+
+@keyframes cy-rinse {
+  from {
+    opacity: 0;
+    filter: saturate(0.2) brightness(1.25) blur(2px);
+  }
+}
+
+.toast {
+  border-radius: 3px;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--text), 0 18px 40px -14px rgba(8, 28, 54, 0.55);
+}
+
+/* 导航栏开关的滑块在程序里固定是白色，主题色偏亮时换成 --on-accent 才看得清（非公开选择器，失效也无妨） */
+.nv .tg.on::after {
+  background: var(--on-accent);
+}
+
+.switch.on::after {
+  background: var(--on-accent);
+}

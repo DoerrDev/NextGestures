@@ -1,5 +1,8 @@
+import { BRUSH_DEFAULTS, BRUSH_IDS, MAX_LIFETIME, type BrushId } from './brushes'
+
 const hex = '#RGB / #RGBA / #RRGGBB / #RRGGBBAA'
 const fields = {
+  trailBrush: BRUSH_IDS, trailAccent: hex, trailLifetime: [0, MAX_LIFETIME],
   trailColor: hex, missColor: hex, glowColor: hex, trailWidth: [1, 16], glowBlur: [0, 40],
   hintColor: hex, hintBackground: hex, hintBorder: hex, hintRadius: [0, 32], hintShadow: [0, 40],
   hintFont: ['sans-serif', 'serif', 'monospace', 'system-ui'], hintSize: [12, 48],
@@ -48,7 +51,8 @@ export function readOverlayAppearance(): Appearance {
   }
 }
 
-export interface TrailStyle {
+/** 个人设置里的轨迹外观；笔刷只由皮肤选择，个人设置始终是实线 */
+export interface PersonalTrail {
   color: string
   missColor: string
   width: number
@@ -56,11 +60,25 @@ export interface TrailStyle {
   glowBlur: number
 }
 
-export function resolveTrail(base: TrailStyle, a: Appearance): TrailStyle {
+export interface TrailStyle extends PersonalTrail {
+  brush: BrushId
+  accent: string
+  /** 松手后的留痕毫秒数，0 表示立即清除 */
+  lifetime: number
+}
+
+/**
+ * 逐字段合并：皮肤 > 个人设置 > 内置默认。
+ * 笔刷自带光效，所以非实线笔刷只在皮肤明确写了 glowBlur 时才加整体辉光，不沿用个人辉光。
+ */
+export function resolveTrail(base: PersonalTrail, a: Appearance): TrailStyle {
+  const brush = a.trailBrush ?? 'solid'
+  const defaults = BRUSH_DEFAULTS[brush]
   return {
     color: a.trailColor ?? base.color, missColor: a.missColor ?? base.missColor,
     width: a.trailWidth ?? base.width, glowColor: a.glowColor ?? base.glowColor,
-    glowBlur: a.glowBlur ?? base.glowBlur,
+    glowBlur: a.glowBlur ?? (brush === 'solid' ? base.glowBlur : 0),
+    brush, accent: a.trailAccent ?? defaults.accent, lifetime: a.trailLifetime ?? defaults.lifetime,
   }
 }
 

@@ -1,10 +1,12 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
 
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
+  // 预设皮肤的 skin.css 以 ?raw 读成文本；vitest 默认把 .css 当空文件，这里放行这一个目录
+  test: { css: { include: /skins[\/]presets[\/]/ } },
   server: { port: 1420, strictPort: true, watch: { ignored: ['**/src-tauri/**', '**/target/**'] } },
   build: {
     rollupOptions: {

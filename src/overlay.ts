@@ -4,7 +4,8 @@ import { t } from './i18n'
 import { invoke } from '@tauri-apps/api/core'
 import type { Rect } from './common/image'
 
-import { APPEARANCE_KEY, ENABLED_KEY, hintDecoration, readOverlayAppearance, resolveTrail } from './skins/appearance'
+import { APPEARANCE_KEY, ENABLED_KEY, hintDecoration, readOverlayAppearance, resolveTrail, type TrailStyle } from './skins/appearance'
+import { drawStroke, StrokeStack, type Stroke, type TrailPoint } from './skins/brushes'
 
 interface HintPlacement {
   bounds: Rect
@@ -60,15 +61,20 @@ let baseStyle = {
 let appearance = readOverlayAppearance()
 let style = resolveTrail(baseStyle, appearance)
 let baseHint = { fontSize: 18, color: '#fff' }
-let matched = false
 let labelMode: 'preview' | 'toast' | 'settings' | null = null
 let labelTimer = 0
 let leaveTimer = 0
 let labelOffset: [number, number] = [0, 0]
 let labelPlacement: HintPlacement | null = null
 let trailHintPlacement: HintPlacement | null = null
-/** 每帧整条重画：用经过中点的二次贝塞尔平滑，避免逐段叠加带来的锯齿 */
-const points: [number, number][] = []
+
+/** 一笔轨迹：点为 CSS 像素，带到达时间；外观在起笔时定下，消退中换皮肤也不影响已松手的笔画 */
+interface LiveStroke extends Stroke {
+  trail: TrailStyle
+  matched: boolean
+}
+/** 正在画的一笔，加上最多一笔松手后仍在消退的笔画（快速连续手势时上一笔在这里继续消退） */
+const trails = new StrokeStack<LiveStroke>(1)
 let raf = 0
 /**
  * 画布上是否有内容。实测只擦包围盒反而更费 GPU：整张 clearRect 能让 Chromium 直接丢弃旧帧，
@@ -77,6 +83,7 @@ let raf = 0
 let dirty = false
 let appliedFilter = ''
 let trailEndTimer = 0
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const registrations: Promise<unknown>[] = []
 const replayHandlers = new Map<string, (payload: unknown) => void>()
 
@@ -108,74 +115,63 @@ function clearDirty() {
   dirty = false
 }
 
-function clearTrail() {
-  window.clearTimeout(trailEndTimer)
-  clearDirty()
-  matched = false
-  points.length = 0
-  cancelAnimationFrame(raf)
-  raf = 0
-}
-
 function schedule() {
-  if (!raf) {
-    raf = requestAnimationFrame(() => {
-      raf = 0
-      repaint()
-    })
-  }
+  if (!raf) raf = requestAnimationFrame(repaint)
 }
 
-/** 画布只画锐利实线，辉光交给 CSS drop-shadow 由合成器出，不会逐段叠加也不吃 CPU */
-function applyStyle(lineScale: number) {
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.strokeStyle = matched ? style.color : style.missColor
-  ctx.lineWidth = style.width * lineScale
+/** 辉光交给 CSS drop-shadow 由合成器出，不会逐段叠加也不吃 CPU */
+function applyGlow(stroke: LiveStroke | undefined) {
+  const glow = stroke?.matched && stroke.trail.glowBlur > 0 ? stroke.trail : null
   // 每帧重设同样的 filter 也会触发样式重算
-  const filter =
-    matched && style.glowBlur > 0
-      ? `drop-shadow(0 0 ${style.glowBlur}px ${style.glowColor})`
-      : 'none'
+  const filter = glow ? `drop-shadow(0 0 ${glow.glowBlur}px ${glow.glowColor})` : 'none'
   if (filter !== appliedFilter) {
     canvas.style.filter = filter
     appliedFilter = filter
   }
 }
 
-function repaint() {
+function brushOf(trail: TrailStyle) {
+  return { brush: trail.brush, color: trail.color, accent: trail.accent, width: trail.width, lifetime: trail.lifetime }
+}
+
+/**
+ * 画出所有可见笔画。实线按住时只随新点重画；动态笔刷和消退中的笔画逐帧重画，
+ * 全部消退后停止，空闲时不占用帧。
+ */
+function repaint(now = performance.now()) {
+  raf = 0
+  const reduced = reducedMotion.matches
+  const strokes = trails.visible(now, reduced)
   clearDirty()
-  if (!baseStyle.showTrail) return
-  if (points.length < 2) return
+  applyGlow(strokes[strokes.length - 1])
+  if (!strokes.length) return
   resize()
   const dpr = window.devicePixelRatio || 1
-  const coordinateScale = coordinatesInScreenPoints ? dpr : 1
-  applyStyle(dpr / coordinateScale)
-  ctx.setTransform(coordinateScale, 0, 0, coordinateScale, 0, 0)
-  ctx.beginPath()
-  ctx.moveTo(points[0][0], points[0][1])
-  for (let i = 1; i < points.length - 1; i++) {
-    const [x0, y0] = points[i]
-    const [x1, y1] = points[i + 1]
-    ctx.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  for (const s of strokes) {
+    if (s.points.length < 2) continue
+    drawStroke(ctx, s, now, reduced, s.matched ? undefined : s.trail.missColor)
+    dirty = true
   }
-  const [ex, ey] = points[points.length - 1]
-  ctx.lineTo(ex, ey)
-  ctx.stroke()
   ctx.resetTransform()
-  dirty = true
+  const { active } = trails
+  if (trails.fading.length || (active && active.points.length > 1 && active.style.brush !== 'solid' && !reduced)) schedule()
 }
 
 window.addEventListener('resize', () => {
-  if (points.length) schedule()
+  if (trails.active || trails.fading.length) schedule()
   if (labelMode) placeLabel()
 })
+reducedMotion.addEventListener('change', () => schedule())
 
-/** 原点和轨迹使用相同的屏幕单位，Retina 缩放在绘制时应用。 */
-const toLocal = (p: [number, number]): [number, number] => [p[0] - origin[0], p[1] - origin[1]]
+/** 后端坐标以虚拟桌面左上角为原点；Windows 是物理像素，macOS 是屏幕点。统一换成 CSS 像素 */
+function toLocal(p: [number, number], t: number): TrailPoint {
+  const scale = coordinatesInScreenPoints ? 1 : window.devicePixelRatio || 1
+  return { x: (p[0] - origin[0]) / scale, y: (p[1] - origin[1]) / scale, t }
+}
 
 onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
-  clearTrail()
+  window.clearTimeout(trailEndTimer)
   if (labelMode !== 'settings') hideLabel(false)
   origin = payload.origin
   coordinatesInScreenPoints = payload.coordinates_in_screen_points
@@ -189,6 +185,7 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
     missColor: payload.miss_color,
   }
   style = resolveTrail(baseStyle, appearance)
+  trails.begin({ points: [], down: true, end: 0, style: brushOf(style), trail: style, matched: false }, performance.now(), reducedMotion.matches)
   if (labelMode !== 'settings') {
     setLabelStyle(
       payload.hint_font_size,
@@ -197,22 +194,26 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
       payload.hint_offset_y,
     )
   }
+  schedule()
 })
 
 /** 后端按 ~4ms 批量推送（见 engine::TRAIL_FLUSH），关闭轨迹显示时不会推送 */
 onOverlayEvent<[number, number][]>('trail:points', (payload) => {
   // 不显示轨迹时什么都不用画，也就不必每帧去碰全屏画布
-  if (!baseStyle.showTrail) return
-  for (const p of payload) points.push(toLocal(p))
+  const { active } = trails
+  if (!baseStyle.showTrail || !active) return
+  const now = performance.now()
+  for (const p of payload) active.points.push(toLocal(p, now))
   schedule()
 })
 
 onOverlayEvent<string | null>('trail:match', (name) => {
   if (labelMode === 'settings') return
   const hit = !!name
-  if (hit !== matched) {
-    matched = hit
-    repaint()
+  const { active } = trails
+  if (active && hit !== active.matched) {
+    active.matched = hit
+    schedule()
   }
   if (!name) {
     if (labelMode === 'preview') hideLabel(true)
@@ -222,7 +223,9 @@ onOverlayEvent<string | null>('trail:match', (name) => {
 })
 
 function endTrail() {
-  clearTrail()
+  window.clearTimeout(trailEndTimer)
+  trails.end(performance.now(), reducedMotion.matches)
+  schedule()
   if (labelMode === 'preview') hideLabel(true)
 }
 onOverlayEvent('trail:end', endTrail)
@@ -271,8 +274,9 @@ registrations.push(listen<PendingEvent[]>('overlay:replay', ({ payload }) => {
   }
   payload.forEach(({ event, payload: value }, index) => {
     // If a quick gesture already ended during WebView startup, render its final stroke
-    // briefly before clearing. A fresh trail cancels this delay.
-    if (event === 'trail:end' && index === lastTrailEvent && points.length > 1) {
+    // briefly before clearing. A fresh trail cancels this delay. Brushes with a lingering
+    // trail fade out on their own, so they end normally.
+    if (event === 'trail:end' && index === lastTrailEvent && trails.active && trails.active.points.length > 1 && trails.active.style.lifetime === 0) {
       schedule()
       trailEndTimer = window.setTimeout(endTrail, 120)
     } else {
@@ -320,8 +324,13 @@ window.addEventListener('storage', (event) => {
   if (event.key !== null && event.key !== APPEARANCE_KEY && event.key !== ENABLED_KEY) return
   appearance = readOverlayAppearance()
   style = resolveTrail(baseStyle, appearance)
+  // 正在画的一笔立即换成新外观；已松手消退中的笔画保持原样
+  if (trails.active) {
+    trails.active.trail = style
+    trails.active.style = brushOf(style)
+  }
   applyHintAppearance()
-  if (points.length) schedule()
+  schedule()
   if (labelMode) placeLabel()
 })
 
