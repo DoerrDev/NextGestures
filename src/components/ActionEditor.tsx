@@ -246,12 +246,12 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
               </div>
             </div>
 
-            <div className="http-tabs" role="tablist">
+            <div className="seg http-tabs" role="tablist">
               {(['headers', 'body', 'response'] as const).map((id) => (
                 <button key={id} type="button" role="tab" aria-selected={httpTab === id}
-                  className={httpTab === id ? 'http-tab on' : 'http-tab'} onClick={() => setHttpTab(id)}>
+                  className={httpTab === id ? 'on' : undefined} onClick={() => setHttpTab(id)}>
                   {t(id === 'headers' ? 'httpHeaders' : id === 'body' ? 'httpBody' : 'httpResponse')}
-                  {id === 'headers' && headers.length > 0 && <span className="http-count">{headers.length}</span>}
+                  {id === 'headers' && headers.length > 0 && <span className="n">{headers.length}</span>}
                 </button>
               ))}
             </div>

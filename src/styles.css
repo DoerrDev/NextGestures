@@ -3207,13 +3207,15 @@ body.resizing {
   font-size: 12px;
 }
 
-.p-field .seg {
+.p-field .seg,
+.http-tabs {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
 }
 
-.p-field .seg button {
+.p-field .seg button,
+.http-tabs button {
   justify-content: center;
   min-height: 26px;
   height: auto;
@@ -4423,38 +4425,7 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
 }
 
 .http-tabs {
-  display: flex;
-  gap: 4px;
   margin-bottom: var(--spacing-12);
-  border-bottom: 1px solid var(--line);
-}
-
-.http-tab {
-  margin-bottom: -2px;
-  padding: 5px 12px;
-  background: none;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  font-family: inherit;
-  font-size: var(--text-body);
-  color: var(--color-pencil-gray);
-  cursor: pointer;
-}
-
-.http-tab.on {
-  background: var(--color-frost-white);
-  border-color: var(--color-charcoal-ink);
-  color: var(--color-charcoal-ink);
-  font-weight: 700;
-}
-
-.http-count {
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--color-charcoal-ink);
-  font-size: 10px;
 }
 
 .http-panel {
