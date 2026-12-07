@@ -7,11 +7,12 @@ import { renderText } from './text'
 import './style.css'
 
 interface View { zoom: number; alpha: number; folded: boolean; shapes: Shape[] }
-interface Init { url?: string; text?: string; rtf?: number[]; view: View; rect: Rect; monitor: Monitor }
+interface Init { host?: Rect; url?: string; text?: string; rtf?: number[]; view: View; rect: Rect; monitor: Monitor }
 interface Update { view: View; rect?: Rect; toolbar?: Record<string, unknown> }
 
 const maxImagePixels = 32 * 1024 * 1024
 const win = getCurrentWebviewWindow()
+const picture = document.querySelector<HTMLElement>('#picture')!
 const editor = document.querySelector<HTMLElement>('#editor')!
 const clip = document.querySelector<HTMLElement>('#clip')!
 const badge = document.querySelector<HTMLOutputElement>('#zoom')!
@@ -34,6 +35,9 @@ async function run() {
     rect = await uploadImage<Rect>('pin_text_image', { action: 'text', w: source.width, h: source.height }, source.data)
   }
   let expanded = { w: rect.w, h: rect.h }
+  const baseWidth = rect.w / view.zoom
+  const baseHeight = rect.h / view.zoom
+  let zoomTimer: number | undefined
   const ink = new InkEditor()
   ink.mount(editor, source, { scale: density * monitor.css_scale, shapes: view.shapes })
   let editing = false
@@ -41,7 +45,7 @@ async function run() {
   let busy = false
   let closed = false
   let pointerId: number | undefined
-  let dragStart: { id: number; x: number; y: number } | undefined
+  let dragStart: { id: number; x: number; y: number; origin: Rect } | undefined
   let dragging = false
   let wheel = 0
   let control = false
@@ -55,15 +59,20 @@ async function run() {
   let stateDirty = false
 
   function draw() {
+    if (init.host) {
+      const unit = devicePixelRatio
+      position(picture, { x: (rect.x - init.host.x) / unit, y: (rect.y - init.host.y) / unit,
+        w: rect.w / unit, h: rect.h / unit })
+    }
     clip.style.opacity = String(view.alpha / 255 * (flash ? .5 : 1))
     document.body.classList.toggle('selected', selected)
     document.body.classList.toggle('folded', view.folded)
-    const unit = navigator.platform.startsWith("Win") ? devicePixelRatio : 1
-    const w = expanded.w / unit
-    const h = expanded.h / unit
-    const x = view.folded ? (innerWidth - w) / 2 : 0
-    const y = view.folded ? (innerHeight - h) / 2 : 0
-    position(editor, { x, y, w: view.folded ? w : innerWidth, h: view.folded ? h : innerHeight })
+    document.body.classList.toggle('editing', editing)
+    if (view.folded) {
+      const unit = navigator.platform.startsWith('Win') ? devicePixelRatio : 1
+      editor.style.setProperty('--expanded-width', expanded.w / unit + 'px')
+      editor.style.setProperty('--expanded-height', expanded.h / unit + 'px')
+    }
   }
 
   function update(next?: Rect) {
@@ -123,27 +132,85 @@ async function run() {
     update(next)
   }
 
-  function zoomBy(event: WheelEvent) {
-    const delta = wheelDelta(event)
-    wheel -= delta
-    const steps = Math.trunc(wheel / 120)
-    wheel %= 120
-    if (!steps) return
-    const longest = Math.max(source.width, source.height)
-    const min = clamp(32 / longest, .125, 1)
-    const max = Math.max(1, Math.min(16384 / longest, Math.sqrt(maxImagePixels / (source.width * source.height)), 4))
-    const next = clamp(view.zoom * 1.1 ** steps, min, max)
-    if (view.zoom === next) return
-    const factor = next / view.zoom
-    const w = Math.max(1, Math.round(rect.w * factor))
-    const h = Math.max(1, Math.round(rect.h * factor))
-    const x = rect.x + Math.round(event.clientX / Math.max(innerWidth, 1) * (rect.w - w))
-    const y = rect.y + Math.round(event.clientY / Math.max(innerHeight, 1) * (rect.h - h))
-    expanded = { w, h }
-    view.zoom = next
+  const longest = Math.max(source.width, source.height)
+  const minZoom = clamp(32 / longest, .125, 1)
+  const maxZoom = Math.max(1, Math.min(16384 / longest, Math.sqrt(maxImagePixels / (source.width * source.height)), 4))
+
+  function showZoom() {
     badge.value = Math.round(view.zoom * 100) + '%'
     badge.hidden = false
-    update({ x, y, w, h })
+    window.clearTimeout(zoomTimer)
+    zoomTimer = window.setTimeout(() => { badge.hidden = true }, 850)
+  }
+
+  function anchoredZoom(zoom: number, origin: Rect, ax: number, ay: number) {
+    const next = clamp(zoom, minZoom, maxZoom)
+    if (next !== view.zoom) {
+      const w = Math.max(1, Math.round(baseWidth * next))
+      const h = Math.max(1, Math.round(baseHeight * next))
+      expanded = { w, h }
+      view.zoom = next
+      update({ x: origin.x + Math.round(ax * (origin.w - w)), y: origin.y + Math.round(ay * (origin.h - h)), w, h })
+    }
+    showZoom()
+  }
+
+  function zoomBy(event: WheelEvent) {
+    wheel -= wheelDelta(event)
+    const steps = Math.trunc(wheel / 120)
+    wheel %= 120
+    if (!steps && badge.hidden) return
+    const box = picture.getBoundingClientRect()
+    anchoredZoom(view.zoom * 1.1 ** steps, rect, clamp((event.clientX - box.left) / box.width, 0, 1),
+      clamp((event.clientY - box.top) / box.height, 0, 1))
+  }
+
+  // A side pivots around the opposite side's midpoint. A corner pivots around the opposite corner.
+  const handles = document.createElement('div')
+  handles.id = 'resize-handles'
+  handles.setAttribute('aria-hidden', 'true')
+  picture.append(handles)
+  for (const [row, names] of [['nw', 'n', 'ne'], ['w', '', 'e'], ['sw', 's', 'se']].entries()) {
+    for (const [col, name] of names.entries()) {
+      if (!name) continue
+      const handle = document.createElement('div')
+      Object.assign(handle.style, { gridArea: `${row + 1} / ${col + 1}`, cursor: name + '-resize' })
+      handles.append(handle)
+      handle.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0 || busy || editing || view.folded || dragging) return
+        event.stopPropagation()
+        event.preventDefault()
+        control = false
+        const id = event.pointerId
+        const origin = rect
+        const zoom = view.zoom
+        const unit = init.host ? devicePixelRatio : 1
+        const startX = init.host ? event.clientX : event.screenX
+        const startY = init.host ? event.clientY : event.screenY
+        const vx = (col - 1) * origin.w
+        const vy = (row - 1) * origin.h
+        const move = (e: PointerEvent) => {
+          if (e.pointerId !== id) return
+          const dx = ((init.host ? e.clientX : e.screenX) - startX) * unit
+          const dy = ((init.host ? e.clientY : e.screenY) - startY) * unit
+          // Project the drag onto the resize direction to preserve the aspect ratio.
+          const factor = 1 + (dx * vx + dy * vy) / (vx * vx + vy * vy)
+          anchoredZoom(zoom * factor, origin, 1 - col / 2, 1 - row / 2)
+        }
+        const cleanup = () => {
+          dragging = false
+          handle.removeEventListener('pointermove', move)
+          window.removeEventListener('blur', cleanup)
+          if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id)
+          handle.removeEventListener('lostpointercapture', cleanup)
+        }
+        dragging = true
+        handle.setPointerCapture(id)
+        handle.addEventListener('pointermove', move)
+        handle.addEventListener('lostpointercapture', cleanup)
+        window.addEventListener('blur', cleanup)
+      })
+    }
   }
 
   async function close() {
@@ -187,9 +254,10 @@ async function run() {
   }
 
   function send(type: 'down' | 'move' | 'up' | 'leave' | 'right' | 'cancel', event: PointerEvent) {
+    const box = picture.getBoundingClientRect()
     ink.pointer({
-      type, x: event.clientX / Math.max(innerWidth, 1) * source.width,
-      y: event.clientY / Math.max(innerHeight, 1) * source.height, shiftKey: event.shiftKey,
+      type, x: (event.clientX - box.left) / box.width * source.width,
+      y: (event.clientY - box.top) / box.height * source.height, shiftKey: event.shiftKey,
     })
   }
 
@@ -215,13 +283,20 @@ async function run() {
       send('down', event)
       return
     }
-    dragStart = { id: event.pointerId, x: event.screenX, y: event.screenY }
+    dragStart = { id: event.pointerId, x: event.clientX, y: event.clientY, origin: rect }
+    if (init.host) document.body.setPointerCapture(event.pointerId)
   })
   document.addEventListener('pointermove', event => {
-    badge.hidden = true
     if (!(event.buttons & 1)) dragStart = undefined
     if (dragStart?.id === event.pointerId &&
-      Math.max(Math.abs(event.screenX - dragStart.x), Math.abs(event.screenY - dragStart.y)) >= 4) {
+      (dragging || Math.max(Math.abs(event.clientX - dragStart.x), Math.abs(event.clientY - dragStart.y)) >= 4)) {
+      if (init.host) {
+        dragging = true
+        update({ ...dragStart.origin,
+          x: dragStart.origin.x + Math.round((event.clientX - dragStart.x) * devicePixelRatio),
+          y: dragStart.origin.y + Math.round((event.clientY - dragStart.y) * devicePixelRatio) })
+        return
+      }
       dragStart = undefined
       dragging = true
       void win.startDragging().catch(showError).finally(() => { dragging = false })
@@ -236,8 +311,9 @@ async function run() {
     pointerId = undefined
     send('up', event)
   })
-  document.addEventListener('pointercancel', () => { dragStart = undefined })
+  document.addEventListener('pointercancel', () => { dragStart = undefined; dragging = false })
   document.addEventListener('lostpointercapture', event => {
+    if (dragStart?.id === event.pointerId) { dragStart = undefined; dragging = false }
     if (pointerId !== event.pointerId) return
     pointerId = undefined
     send('cancel', event)
@@ -281,11 +357,9 @@ async function run() {
     control = false
   })
   window.addEventListener('blur', () => { control = false; dragStart = undefined; dragging = false })
-  window.addEventListener('resize', draw)
 
   await win.listen<Rect>('pin:frame', ({ payload }) => {
     if (!pending?.rect && !inFlight) rect = payload
-    draw()
   })
   await win.listen<boolean>('pin:focus', ({ payload }) => { selected = payload; if (!payload) control = false; draw() })
   await win.listen<ToolbarCommandId>('toolbar:command', ({ payload }) => command(payload))

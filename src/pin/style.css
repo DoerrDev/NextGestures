@@ -1,8 +1,16 @@
 :root { color-scheme: light; font-family: system-ui, sans-serif; }
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; user-select: none; }
 .pin { touch-action: none; cursor: grab; }
+#picture { position: absolute; inset: 0; overflow: hidden; }
 #clip, #outline { position: absolute; inset: 0; overflow: hidden; border-radius: 4px; }
-#editor { position: absolute; }
+/* Size all visible layers in the same viewport layout pass during a native resize. */
+#editor { position: absolute; inset: 0; }
+.folded #editor {
+  inset: 50% auto auto 50%;
+  width: var(--expanded-width);
+  height: var(--expanded-height);
+  transform: translate(-50%, -50%);
+}
 /* The window equals the image rect, so the glow is drawn inward; #outline sits above the image. */
 #outline {
   pointer-events: none;
@@ -15,3 +23,14 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 #zoom { position: absolute; left: 6px; top: 6px; min-width: 52px; border-radius: 5px; line-height: 26px; text-align: center; color: white; background: #202832ee; font-size: 14px; pointer-events: none; }
 #error { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); background: #1e293b; color: white; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
 #toolbar { transform-origin: top left; }
+
+#resize-handles {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: min(7px, 25%) 1fr min(7px, 25%);
+  grid-template-rows: min(7px, 25%) 1fr min(7px, 25%);
+  pointer-events: none;
+}
+#resize-handles > div { pointer-events: auto; }
+.editing #resize-handles, .folded #resize-handles { display: none; }

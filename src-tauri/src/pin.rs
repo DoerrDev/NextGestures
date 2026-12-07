@@ -159,10 +159,7 @@ fn paste(app: &AppHandle) -> Result<()> {
     let ids = change(app, |pins| {
         Ok(pins.open.keys().copied().collect::<Vec<_>>())
     })?;
-    ensure!(
-        !ids.is_empty(),
-        i18n::t("b.pin.nothing")
-    );
+    ensure!(!ids.is_empty(), i18n::t("b.pin.nothing"));
     for id in ids {
         let _ = app.emit_to(label(id), "pin:flash", ());
     }
@@ -269,6 +266,47 @@ fn restore(app: &AppHandle, closed: &Closed) -> Result<()> {
     })
 }
 
+// Keep WebView2's drawing surface stationary. Win32 clips visible pixels and input
+// to the image, so a wheel step never moves an already-composited old image.
+#[cfg(windows)]
+fn desktop_frame() -> Rect {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    unsafe {
+        Rect {
+            x: GetSystemMetrics(SM_XVIRTUALSCREEN),
+            y: GetSystemMetrics(SM_YVIRTUALSCREEN),
+            w: GetSystemMetrics(SM_CXVIRTUALSCREEN) as u32,
+            h: GetSystemMetrics(SM_CYVIRTUALSCREEN) as u32,
+        }
+    }
+}
+
+fn set_picture_rect(window: &WebviewWindow, rect: Rect) -> Result<()> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, SetWindowRgn};
+        let host = native_window::frame(window)?;
+        let hwnd = windows::Win32::Foundation::HWND(window.hwnd()?.0);
+        unsafe {
+            let region = CreateRectRgn(
+                rect.x - host.x,
+                rect.y - host.y,
+                rect.right() - host.x,
+                rect.bottom() - host.y,
+            );
+            ensure!(!region.is_invalid(), "CreateRectRgn failed");
+            if SetWindowRgn(hwnd, Some(region), true) == 0 {
+                // Windows owns the region only after a successful call.
+                let _ = DeleteObject(region.into());
+                anyhow::bail!("SetWindowRgn failed");
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    native_window::set_frame(window, rect)
+}
+
 fn open(app: &AppHandle, picture: Picture, view: View, rect: Rect, monitor: Monitor) -> Result<()> {
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     change(app, |pins| {
@@ -300,7 +338,9 @@ fn open(app: &AppHandle, picture: Picture, view: View, rect: Rect, monitor: Moni
             .resizable(false)
             .build()?;
         native_window::configure(&window, Level::Floating)?;
-        native_window::set_frame(&window, rect)?;
+        #[cfg(windows)]
+        native_window::set_frame(&window, desktop_frame())?;
+        set_picture_rect(&window, rect)?;
         Ok(())
     })();
     if result.is_err() {
@@ -336,6 +376,7 @@ fn open(app: &AppHandle, picture: Picture, view: View, rect: Rect, monitor: Moni
 
 #[derive(Serialize)]
 pub struct Init {
+    host: Option<Rect>,
     url: Option<String>,
     text: Option<String>,
     rtf: Option<Vec<u8>>,
@@ -355,6 +396,11 @@ pub fn pin_init(window: WebviewWindow) -> Result<Init, String> {
                 Picture::Text { text, rtf } => (None, Some(text.clone()), rtf.clone()),
             };
             Ok(Init {
+                host: if cfg!(windows) {
+                    Some(native_window::frame(&window)?)
+                } else {
+                    None
+                },
                 url,
                 text,
                 rtf,
@@ -393,7 +439,10 @@ pub async fn pin_ready(window: WebviewWindow) -> Result<(), String> {
     let owner = app.clone();
     native_window::on_main(&app, move || {
         change(&owner, |pins| {
-            pins.open.get_mut(&id).context(i18n::t("b.pin.closed"))?.ready = true;
+            pins.open
+                .get_mut(&id)
+                .context(i18n::t("b.pin.closed"))?
+                .ready = true;
             pins.focused = Some(id);
             Ok(())
         })?;
@@ -431,7 +480,7 @@ pub async fn pin_text_image(
             pin.rect = near_cursor(pin.monitor, w, h, (pin.rect.x, pin.rect.y));
             Ok(pin.rect)
         })?;
-        native_window::set_frame(&window, rect)?;
+        set_picture_rect(&window, rect)?;
         Ok(rect)
     })
     .map_err(|e| e.to_string())
@@ -468,7 +517,7 @@ pub async fn pin_update(
             Ok(())
         })?;
         if let Some(rect) = rect {
-            native_window::set_frame(&window, rect)?;
+            set_picture_rect(&window, rect)?;
         }
         refresh(&owner)
     })
@@ -505,7 +554,10 @@ fn add_history(pins: &mut Pins, order: u64, closed: History) {
 pub fn pin_close(window: WebviewWindow) -> Result<(), String> {
     let id = id(&window).map_err(|e| e.to_string())?;
     change(window.app_handle(), |pins| {
-        pins.open.get_mut(&id).context(i18n::t("b.pin.closed"))?.closing = true;
+        pins.open
+            .get_mut(&id)
+            .context(i18n::t("b.pin.closed"))?
+            .closing = true;
         Ok(())
     })
     .map_err(|e| e.to_string())?;
@@ -619,6 +671,7 @@ pub fn on_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         return;
     };
     match event {
+        #[cfg(not(windows))]
         tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
             let Some(window) = app.get_webview_window(window.label()) else {
                 return;
