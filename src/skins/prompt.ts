@@ -1,4 +1,5 @@
 import { getLang } from '../i18n'
+import { SKIN_HOOKS } from './hooks'
 
 /** 可覆盖的变量：[变量, 简体说明, 繁体说明, 英文说明] */
 const VARS: [string, string, string, string][] = [
@@ -25,6 +26,7 @@ const VARS: [string, string, string, string][] = [
 ]
 
 const vars = (col: 1 | 2 | 3) => VARS.map((v) => `${v[0].padEnd(48)}${v[col]}`).join('\n')
+const hooks = (col: 1 | 2 | 3) => SKIN_HOOKS.map((v) => `${v[0].padEnd(40)}${v[col]}`).join('\n')
 
 const ZH_CN = (dir: string, style: string) => `你是一名 UI 设计师，请为桌面应用 NextGestures（鼠标手势工具，Tauri + React）设计一套皮肤。
 
@@ -35,7 +37,7 @@ ${style || '<在这里描述你想要的风格，例如：温暖的复古报纸�
 ${dir}
 
 在这个目录下新建一个文件夹（名字用英文小写加连字符，如 retro-paper），里面放：
-- skin.json  元信息
+- skin.json  元信息和特效
 - skin.css   样式
 - assets/    可选，放背景纹理或字体，CSS 里用相对路径 url("assets/xxx.png") 引用（单个文件不超过 2 MB）
 
@@ -44,19 +46,39 @@ skin.json 格式：
   "name": "显示名称",
   "author": "作者",
   "description": "一句话描述",
-  "base": "light"
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "background": { "type": "particles", "color": "#00e0d0", "count": 36, "speed": 1, "opacity": 0.5 },
+    "transition": "rise"
+  }
 }
-base 填 light 或 dark，决定这套皮肤的基础明暗。
+base 填 light 或 dark，决定这套皮肤的基础明暗。effects 可以整个省略，也可以只写其中几项。
 
 ## skin.css 规则
 1. 主要通过覆盖 CSS 变量改外观，写在 :root { } 里。
 2. 想同时支持另一种明暗，再写一段 :root[data-theme='dark'] { }（或 'light'），用户就能在设置里切换明暗。
-3. 可以少量微调组件（背景、边框、圆角、阴影），但不要改 width/height/display/position/margin/padding 等布局属性，也不要隐藏任何元素。
-4. 不要 @import 或引用网络资源。
-5. 正文和背景的对比度至少 4.5:1，--accent 上的 --on-accent 文字也要清晰。
+3. 可以给下面列出的组件加背景、边框、圆角、阴影、渐变、hover / :active 效果、transition 和 @keyframes 动画。
+   不要改 width/height/display/position/margin/padding 等布局属性，也不要隐藏任何元素。
+4. 动画只用 transform、opacity、filter、box-shadow、颜色这类属性；无限循环的动画最多一两处，而且要慢、要轻。
+   窗口看不见时程序会自动暂停动画，系统开启「减少动态效果」时会自动关掉动画，不用自己处理。
+5. 不支持 JavaScript。不要 @import，也不要引用网络地址或皮肤文件夹以外的文件，这些都会被程序自动去掉。
+6. 正文和背景的对比度至少 4.5:1，--accent 上的 --on-accent 文字也要清晰。
 
 ## 可覆盖的变量
 ${vars(1)}
+
+## 可以加样式的组件（这些选择器会长期保持不变）
+${hooks(1)}
+
+## 特效（写在 skin.json 的 effects 里，由程序实现，只能选种类和调参数）
+click        点击按钮时的涟漪。{ "type": "ripple", "color": 颜色 }，也可以简写成 "ripple"
+background   内容区的动态背景，画在卡片下面。
+             type: particles（漂浮的点和连线）| stars（闪烁的星点）| bubbles（上升的气泡）
+             color: 颜色；count: 5~80；speed: 0.1~3；opacity: 0.05~1
+transition   切换页面时的动画：fade（淡入）| rise（淡入并上浮）
+颜色只能写 #hex、rgb()、hsl()、颜色名或 var(--变量)。
+用户可以在设置里关掉特效，所以不要让皮肤依赖特效才能看清。
 
 ## 交付
 直接把文件写进上面的目录（或者把完整内容给我）。
@@ -71,7 +93,7 @@ ${style || '<在這裡描述你想要的風格，例如：溫暖的復古報紙�
 ${dir}
 
 在這個資料夾下新增一個資料夾（名稱用英文小寫加連字號，如 retro-paper），裡面放：
-- skin.json  中繼資料
+- skin.json  中繼資料和特效
 - skin.css   樣式
 - assets/    選用，放背景紋理或字型，CSS 裡用相對路徑 url("assets/xxx.png") 引用（單一檔案不超過 2 MB）
 
@@ -80,19 +102,39 @@ skin.json 格式：
   "name": "顯示名稱",
   "author": "作者",
   "description": "一句話描述",
-  "base": "light"
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "background": { "type": "particles", "color": "#00e0d0", "count": 36, "speed": 1, "opacity": 0.5 },
+    "transition": "rise"
+  }
 }
-base 填 light 或 dark，決定這套佈景主題的基礎明暗。
+base 填 light 或 dark，決定這套佈景主題的基礎明暗。effects 可以整個省略，也可以只寫其中幾項。
 
 ## skin.css 規則
 1. 主要透過覆寫 CSS 變數改變外觀，寫在 :root { } 裡。
 2. 想同時支援另一種明暗，再寫一段 :root[data-theme='dark'] { }（或 'light'），使用者就能在設定裡切換明暗。
-3. 可以少量微調元件（背景、邊框、圓角、陰影），但不要改 width/height/display/position/margin/padding 等版面屬性，也不要隱藏任何元素。
-4. 不要 @import 或引用網路資源。
-5. 內文與背景的對比度至少 4.5:1，--accent 上的 --on-accent 文字也要清楚。
+3. 可以為下面列出的元件加背景、邊框、圓角、陰影、漸層、hover / :active 效果、transition 和 @keyframes 動畫。
+   不要改 width/height/display/position/margin/padding 等版面屬性，也不要隱藏任何元素。
+4. 動畫只用 transform、opacity、filter、box-shadow、顏色這類屬性；無限循環的動畫最多一兩處，而且要慢、要輕。
+   視窗看不見時程式會自動暫停動畫，系統開啟「減少動態效果」時會自動關閉動畫，不用自己處理。
+5. 不支援 JavaScript。不要 @import，也不要引用網路位址或佈景主題資料夾以外的檔案，這些都會被程式自動移除。
+6. 內文與背景的對比度至少 4.5:1，--accent 上的 --on-accent 文字也要清楚。
 
 ## 可覆寫的變數
 ${vars(2)}
+
+## 可以加樣式的元件（這些選擇器會長期保持不變）
+${hooks(2)}
+
+## 特效（寫在 skin.json 的 effects 裡，由程式實作，只能選種類和調參數）
+click        點擊按鈕時的漣漪。{ "type": "ripple", "color": 顏色 }，也可以簡寫成 "ripple"
+background   內容區的動態背景，畫在卡片下面。
+             type: particles（漂浮的點和連線）| stars（閃爍的星點）| bubbles（上升的氣泡）
+             color: 顏色；count: 5~80；speed: 0.1~3；opacity: 0.05~1
+transition   換頁時的動畫：fade（淡入）| rise（淡入並上浮）
+顏色只能寫 #hex、rgb()、hsl()、顏色名稱或 var(--變數)。
+使用者可以在設定裡關閉特效，所以不要讓佈景主題依賴特效才能看清楚。
 
 ## 交付
 直接把檔案寫進上面的資料夾（或者把完整內容給我）。
@@ -107,7 +149,7 @@ ${style || '<describe the style you want here, e.g. a warm vintage newspaper loo
 ${dir}
 
 Create a new folder inside it (lowercase with hyphens, e.g. retro-paper) containing:
-- skin.json  metadata
+- skin.json  metadata and effects
 - skin.css   styles
 - assets/    optional textures or fonts, referenced from CSS with relative paths like url("assets/xxx.png") (max 2 MB per file)
 
@@ -116,19 +158,39 @@ skin.json format:
   "name": "Display name",
   "author": "Author",
   "description": "One-line description",
-  "base": "light"
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "background": { "type": "particles", "color": "#00e0d0", "count": 36, "speed": 1, "opacity": 0.5 },
+    "transition": "rise"
+  }
 }
-Set base to light or dark; it decides the skin's base appearance.
+Set base to light or dark; it decides the skin's base appearance. effects is optional, and any of its entries can be left out.
 
 ## skin.css rules
 1. Change the look mainly by overriding CSS variables inside :root { }.
 2. To also support the other appearance, add a :root[data-theme='dark'] { } (or 'light') block; users can then switch light/dark in settings.
-3. Small component tweaks (backgrounds, borders, radii, shadows) are fine, but do not change layout properties such as width/height/display/position/margin/padding, and do not hide any element.
-4. Do not @import or reference anything from the network.
-5. Body text must have at least 4.5:1 contrast with its background, and --on-accent text must be readable on --accent.
+3. You may give the components listed below backgrounds, borders, radii, shadows, gradients, hover / :active effects, transitions and @keyframes animations.
+   Do not change layout properties such as width/height/display/position/margin/padding, and do not hide any element.
+4. Animate only transform, opacity, filter, box-shadow and colors. Use at most one or two infinite animations, and keep them slow and subtle.
+   The app pauses animations automatically while the window is not visible, and turns them off when the system asks to reduce motion.
+5. JavaScript is not supported. Do not @import, and do not reference network URLs or files outside the skin folder; the app strips them out.
+6. Body text must have at least 4.5:1 contrast with its background, and --on-accent text must be readable on --accent.
 
 ## Variables you can override
 ${vars(3)}
+
+## Components you can style (these selectors are kept stable)
+${hooks(3)}
+
+## Effects (in "effects" in skin.json; built into the app, you only pick a type and tune it)
+click        ripple when a button is clicked. { "type": "ripple", "color": color }, or just "ripple"
+background   animated background of the content area, drawn under the cards.
+             type: particles (floating dots with links) | stars (twinkling dots) | bubbles (rising bubbles)
+             color: a color; count: 5-80; speed: 0.1-3; opacity: 0.05-1
+transition   page change animation: fade | rise (fade in while moving up)
+Colors must be #hex, rgb(), hsl(), a color name or var(--variable).
+Users can turn effects off in settings, so the skin must still look right without them.
 
 ## Delivery
 Write the files directly into the folder above (or give me their full contents).

@@ -2,7 +2,10 @@
  * 皮肤：覆盖 styles.css 里的设计令牌（CSS 变量）。
  * 预设写在 presets.ts；用户皮肤放在配置目录的 skins/ 下，由后端读出原文，这里解析元信息并校验。
  * 选中的皮肤注入到 <style id="ng-skin">，放在所有样式之后，切换时只替换内容，不用重启。
+ * 注入前一律经过 sanitizeCss：去掉外部资源引用和不支持的 @规则。
  */
+import { NO_EFFECTS, parseEffects, type SkinEffects } from './effects'
+import { sanitizeCss } from './sanitize'
 
 export type Tone = 'light' | 'dark'
 export type ThemeMode = 'system' | Tone
@@ -18,6 +21,10 @@ export interface Skin {
   tones: Tone[]
   css: string
   error: SkinError | null
+  /** 程序内置的特效（点击涟漪、动态背景、切页动画），皮肤只能选用 */
+  effects: SkinEffects
+  /** 被安全过滤去掉的外部引用和不支持的 @规则数，大于 0 时在皮肤卡片上提示 */
+  removed: number
 }
 
 export type SkinError =
@@ -96,6 +103,8 @@ export function parseUserSkin(raw: RawSkin): Skin {
     tones: ['light'],
     css: raw.css ?? '',
     error: null,
+    effects: NO_EFFECTS,
+    removed: 0,
   }
   if (raw.error) {
     skin.error = raw.error === 'read' ? { code: 'read', detail: raw.detail ?? '' } : { code: raw.error }
@@ -114,7 +123,9 @@ export function parseUserSkin(raw: RawSkin): Skin {
   skin.author = str(meta.author)
   skin.description = str(meta.description)
   skin.tones = tonesOf(skin.css, meta.base)
+  skin.effects = parseEffects(raw.kind === 'dir' ? meta.effects : meta)
   skin.error ??= validateCss(skin.css)
+  if (!skin.error) skin.removed = sanitizeCss(skin.css).removed
   return skin
 }
 
@@ -146,23 +157,39 @@ export function thumbColors(css: string, tone: Tone): Record<string, string> {
 }
 
 const STYLE_ID = 'ng-skin'
+const GUARD_ID = 'ng-skin-guard'
 const CACHE = 'ng-skin-applied'
+
+/**
+ * 放在皮肤之后的保底规则：窗口看不见时暂停动画、系统要求减少动态效果时关掉动画。
+ * styles.css 里也有同样的规则，但皮肤在它之后注入，可以用 !important 盖掉，这里再压一层。
+ */
+const GUARD = `:root[data-inactive] *, :root[data-inactive] *::before, :root[data-inactive] *::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { :root *, :root *::before, :root *::after { animation: none !important; transition: none !important; } }`
+
+function styleEl(id: string): HTMLStyleElement {
+  let el = document.getElementById(id) as HTMLStyleElement | null
+  if (!el) {
+    el = document.createElement('style')
+    el.id = id
+  }
+  // 始终放在 head 末尾，保证覆盖之后才插入的样式
+  document.head.appendChild(el)
+  return el
+}
 
 /** 应用皮肤，并缓存一份，下次启动在 React 渲染前先套上，避免闪一下默认皮肤 */
 export function applySkin(skinId: string, css: string, tone: Tone) {
   const root = document.documentElement
   root.dataset.theme = tone
   root.dataset.skin = skinId
-  let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null
-  if (!el) {
-    el = document.createElement('style')
-    el.id = STYLE_ID
-  }
-  // 始终放在 head 末尾，保证覆盖之后才插入的样式
-  document.head.appendChild(el)
-  if (el.textContent !== css) el.textContent = css
+  const safe = sanitizeCss(css).css
+  const el = styleEl(STYLE_ID)
+  if (el.textContent !== safe) el.textContent = safe
+  const guard = styleEl(GUARD_ID)
+  if (guard.textContent !== GUARD) guard.textContent = GUARD
   try {
-    localStorage.setItem(CACHE, JSON.stringify({ skinId, css, tone }))
+    localStorage.setItem(CACHE, JSON.stringify({ skinId, css: safe, tone }))
   } catch {
     // 存储不可用时只是启动时少了缓存
   }

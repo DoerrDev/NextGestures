@@ -36,6 +36,7 @@ import { SettingsPage } from './components/settings/SettingsPage'
 import { Sidebar, type Page } from './components/Sidebar'
 import { VersionDialog } from './components/VersionDialog'
 import { useSkins } from './skins/useSkins'
+import { EffectsLayer } from './skins/EffectsLayer'
 
 type Filter = 'all' | 'draw' | 'edge' | 'hot' | 'conf'
 type View = 'list' | 'map'
@@ -796,6 +797,7 @@ export function App() {
           onClose={() => setVersionOpen(false)}
         />
       )}
+      <EffectsLayer effects={skins.active.effects} enabled={skins.effectsOn} page={page} />
     </div>
   )
 }

@@ -5303,6 +5303,63 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
   white-space: normal;
 }
 
+.sp-skin-name {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.sp-skin-name em {
+  white-space: nowrap;
+}
+
+.sp-skin-name em.fx {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.sp-skin-sub.warn {
+  align-items: flex-start;
+  color: var(--warn);
+  white-space: normal;
+}
+
+.sp-skin-sub.warn svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ---------- 皮肤特效（skins/EffectsLayer.tsx） ---------- */
+/* 动态背景画在内容区下面：内容区背景改透明，由画布自己铺 --bg 再画粒子 */
+:root[data-fx-bg] .content {
+  background: transparent;
+}
+
+.ng-fx-bg {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.ng-fx-click {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+}
+
+.ng-fx-click > div {
+  position: fixed;
+  overflow: hidden;
+}
+
+.ng-fx-click span {
+  position: absolute;
+  border-radius: 50%;
+}
+
 .sp-skin-add {
   display: flex;
   flex-direction: column;

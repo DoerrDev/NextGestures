@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, FolderOpen, Moon, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react'
+import { Check, Copy, FolderOpen, Moon, RefreshCw, ShieldCheck, Sparkles, TriangleAlert, Wand2 } from 'lucide-react'
 import { api } from '../../api'
 import { t } from '../../i18n'
 import { buildSkinPrompt } from '../../skins/prompt'
@@ -33,6 +33,7 @@ function SkinCard({ skin, selected, tone, onPick }: { skin: Skin; selected: bool
     : [skin.source === 'preset' ? '' : skin.id.slice(5), skin.tones.length > 1 ? t('setSkinBoth') : t(skin.tones[0] === 'dark' ? 'setModeDark' : 'setModeLight')]
         .filter(Boolean)
         .join(' · ')
+  const hasFx = !!(skin.effects.click || skin.effects.background || skin.effects.transition)
   return (
     <button
       type="button"
@@ -64,11 +65,23 @@ function SkinCard({ skin, selected, tone, onPick }: { skin: Skin; selected: bool
       <span className="sp-skin-name">
         {skin.name}
         {skin.source === 'file' && <em>{t('setSkinSingle')}</em>}
+        {hasFx && !skin.error && (
+          <em className="fx">
+            <Wand2 size={10} strokeWidth={2.2} />
+            {t('setSkinFx')}
+          </em>
+        )}
       </span>
       <span className={skin.error ? 'sp-skin-sub err' : 'sp-skin-sub'}>
         {skin.error && <TriangleAlert size={11} strokeWidth={2} />}
         {sub}
       </span>
+      {!skin.error && skin.removed > 0 && (
+        <span className="sp-skin-sub warn" title={t('setSkinRemoved', { n: skin.removed })}>
+          <ShieldCheck size={11} strokeWidth={2} />
+          {t('setSkinRemoved', { n: skin.removed })}
+        </span>
+      )}
     </button>
   )
 }
@@ -86,7 +99,8 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
   })
   const [spinning, setSpinning] = useState(false)
   const styleRef = useRef<HTMLTextAreaElement>(null)
-  const { mode, setMode, skinId, setSkin, presets, userSkins, active, tone, dir, reload } = skins
+  const { mode, setMode, skinId, setSkin, presets, userSkins, active, tone, dir, reload, effectsOn, setEffectsOn } = skins
+  const activeFx = !!(active.effects.click || active.effects.background || active.effects.transition)
 
   const pick = (s: Skin) => {
     if (s.error) return onToast(t('setSkinBroken', { msg: skinErrorText(s.error) }))
@@ -168,6 +182,9 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
               </button>
             ))}
           </div>
+        </Row>
+        <Row icon={Wand2} label={t('setFxTitle')} desc={activeFx ? t('setFxDesc') : `${t('setFxNone')} · ${t('setFxDesc')}`}>
+          <Switch on={effectsOn} onChange={setEffectsOn} label={t('setFxTitle')} />
         </Row>
       </Group>
 

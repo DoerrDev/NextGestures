@@ -1,4 +1,5 @@
 import { t, type Key } from '../i18n'
+import { NO_EFFECTS, parseEffects } from './effects'
 import type { Skin, Tone } from './skins'
 
 /** 预设皮肤：和用户皮肤同一种格式（只覆盖 CSS 变量），可以直接当示例看 */
@@ -7,6 +8,8 @@ interface Preset {
   name: Key
   tones: Tone[]
   css: string
+  /** 和 skin.json 里的 "effects" 同一种写法 */
+  effects?: unknown
 }
 
 const PRESETS: Preset[] = [
@@ -23,6 +26,7 @@ const PRESETS: Preset[] = [
   --mica: #ece4d4; --mica-a: rgba(214, 170, 120, 0.35); --mica-b: rgba(190, 150, 110, 0.28);
   --r: 4px; --r-lg: 6px;
 }`,
+    effects: { transition: 'fade' },
   },
   {
     id: 'sakura',
@@ -36,6 +40,7 @@ const PRESETS: Preset[] = [
   --mica: #f6e8ed; --mica-a: rgba(244, 170, 196, 0.45); --mica-b: rgba(210, 180, 240, 0.35);
   --r: 10px; --r-lg: 16px;
 }`,
+    effects: { background: { type: 'bubbles', color: '#f4a6c0', count: 22, speed: 0.6, opacity: 0.45 }, transition: 'rise' },
   },
   {
     id: 'forest',
@@ -49,6 +54,7 @@ const PRESETS: Preset[] = [
   --ok: #6fdc9b;
   --mica: #0d1410; --mica-a: rgba(40, 110, 70, 0.3); --mica-b: rgba(30, 80, 90, 0.26);
 }`,
+    effects: { background: { type: 'stars', color: '#b6f5c8', count: 40, speed: 0.6, opacity: 0.7 } },
   },
   {
     id: 'neon',
@@ -61,7 +67,18 @@ const PRESETS: Preset[] = [
   --accent: #00e0d0; --accent-soft: #0f2c35; --accent-line: #145a60; --on-accent: #05121a;
   --c-ai: #ff4fd8; --c-key: #7c6cff; --ok: #3cffa0;
   --mica: #07060e; --mica-a: rgba(0, 200, 210, 0.2); --mica-b: rgba(255, 60, 200, 0.18);
+}
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--accent), 0 0 18px rgba(0, 224, 208, 0.45);
+}
+.nv.on {
+  box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 14px rgba(0, 224, 208, 0.18);
 }`,
+    effects: {
+      click: { type: 'ripple', color: 'var(--accent)' },
+      background: { type: 'particles', color: '#00e0d0', count: 36, speed: 0.8, opacity: 0.55 },
+      transition: 'rise',
+    },
   },
 ]
 
@@ -75,5 +92,7 @@ export function presetSkins(): Skin[] {
     tones: p.tones,
     css: p.css,
     error: null,
+    effects: p.effects ? parseEffects(p.effects) : NO_EFFECTS,
+    removed: 0,
   }))
 }
