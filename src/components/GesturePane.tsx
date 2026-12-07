@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import {
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
   Copy,
   Eraser,
   Info,
@@ -71,6 +72,9 @@ interface Props {
 type Mode = 'draw' | 'edge' | 'hot'
 type EdgeKind = 'wheel' | 'click' | 'dwell'
 type MouseFields = Pick<Gesture, 'trigger' | 'region' | 'wheel' | 'left_click' | 'dwell_ms' | 'points' | 'times'>
+/** 可就地标出错误的字段，顺序即保存失败时的定位优先级 */
+type FieldKey = 'name' | 'trigger' | 'action'
+const FIELD_ORDER: FieldKey[] = ['name', 'trigger', 'action']
 
 const DEFAULT_DWELL_MS = 600
 const EMPTY_MOUSE: MouseFields = { trigger: null, region: null, wheel: [], left_click: false, dwell_ms: 0, points: [], times: [] }
@@ -286,11 +290,22 @@ export function GesturePane(props: Props) {
   const [keyRecording, setKeyRecording] = useState(false)
   const [saving, setSaving] = useState(false)
   const [live, setLive] = useState<LivePayload | null>(null)
+  /** 运行时错误（保存失败、录制异常等），字段校验错误见 issues */
   const [error, setError] = useState('')
+  /** 点过一次保存后才显示字段错误，之后随编辑实时更新 */
+  const [showIssues, setShowIssues] = useState(false)
   const [menu, setMenu] = useState(false)
   const [replay, setReplay] = useState(0)
   const liveRef = useRef<LivePayload | null>(null)
   const rafRef = useRef(0)
+  const titleRef = useRef<HTMLInputElement>(null)
+  const heroRef = useRef<HTMLDivElement>(null)
+  const actionRef = useRef<HTMLElement>(null)
+  const errRef = useRef<HTMLParagraphElement>(null)
+
+  useEffect(() => {
+    if (error) errRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [error])
 
   const enabled = isNew ? draft.enabled : initial.enabled
   const dirty = isNew || norm(draft) !== norm({ ...initial, hotkey: initial.hotkey ?? [] })
@@ -421,18 +436,53 @@ export function GesturePane(props: Props) {
     else setDraft({ ...base, trigger: draft.trigger ?? 'Right', wheel: [], dwell_ms: 0 })
   }
 
+  const issues: Partial<Record<FieldKey, string>> = {}
+  if (!draft.name.trim()) issues.name = t('needName')
+  if (!mouseSet && !hotkeySet) issues.trigger = mode === 'edge' ? t('gpPickCorner') : t('needAnyTrigger')
+  else if (mouseSet) {
+    if (!draft.trigger && !draft.region) issues.trigger = t('needTrigger')
+    else if (draft.region && draft.points.length > 0) issues.trigger = t('regionWheelOnly')
+    else if (draft.region && edgeKind === 'dwell' && !(draft.dwell_ms >= 100 && draft.dwell_ms <= 10000)) issues.trigger = t('dwellRange')
+  }
+  if (draft.action.kind === 'launch_app' && !draft.action.app_id) issues.action = t('needInstalledApp')
+  const shown = showIssues ? issues : {}
+
+  /** 把出错字段带进视野并轻抖一下，名称框直接获得焦点 */
+  const revealField = (k: FieldKey) => {
+    const el = k === 'name' ? titleRef.current : k === 'trigger' ? heroRef.current : actionRef.current
+    if (!el) return
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (k === 'name') titleRef.current?.focus()
+    else el.scrollIntoView({ block: k === 'trigger' ? 'center' : 'start', behavior: reduce ? 'auto' : 'smooth' })
+    if (!reduce) {
+      el.animate(
+        [{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }],
+        { duration: 320, easing: 'ease-out' },
+      )
+    }
+  }
+
+  const fieldErr = (k: FieldKey) =>
+    shown[k] && (
+      <p className="field-err" id={`gp-err-${k}`} role="alert">
+        <CircleAlert size={13} strokeWidth={2.2} />
+        {shown[k]}
+      </p>
+    )
+
   const submit = async () => {
     if (busy || saving) return
+    const first = FIELD_ORDER.find((k) => issues[k])
+    if (first) {
+      setShowIssues(true)
+      setError('')
+      revealField(first)
+      return
+    }
     const name = draft.name.trim()
-    if (!name) return setError(t('needName'))
-    if (draft.action.kind === 'launch_app' && !draft.action.app_id) return setError(t('needInstalledApp'))
-    if (!mouseSet && !hotkeySet) return setError(mode === 'edge' ? t('gpPickCorner') : t('needAnyTrigger'))
 
     let out: Gesture
     if (mouseSet) {
-      if (!draft.trigger && !draft.region) return setError(t('needTrigger'))
-      if (draft.region && draft.points.length > 0) return setError(t('regionWheelOnly'))
-      if (draft.region && edgeKind === 'dwell' && !(draft.dwell_ms >= 100 && draft.dwell_ms <= 10000)) return setError(t('dwellRange'))
       out = { ...draft, name, hotkey, dwell_ms: draft.region ? draft.dwell_ms : 0 }
     } else {
       // 只有快捷键：清空鼠标触发，与后端约定一致
@@ -716,13 +766,19 @@ export function GesturePane(props: Props) {
           <Icon size={18} strokeWidth={2} />
         </span>
         <div className="dh-t">
-          <input className="d-title" type="text" value={draft.name} spellCheck={false} aria-label={t('name')}
+          <input ref={titleRef} className={shown.name ? 'd-title invalid' : 'd-title'} type="text" value={draft.name}
+            spellCheck={false} aria-label={t('name')} aria-invalid={!!shown.name}
+            aria-describedby={shown.name ? 'gp-err-name' : undefined}
             placeholder={isNew ? t('untitled') : t('namePlaceholder')} autoFocus={isNew}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             onKeyDown={(e) => e.key === 'Enter' && void submit()} />
-          <div className="dh-sub">
-            {isNew ? t('gpNewGesture') : CAT_LABEL[cat]} · {props.profileName}
-          </div>
+          {shown.name ? (
+            fieldErr('name')
+          ) : (
+            <div className="dh-sub">
+              {isNew ? t('gpNewGesture') : CAT_LABEL[cat]} · {props.profileName}
+            </div>
+          )}
         </div>
         <button type="button" role="switch" aria-checked={enabled}
           className={enabled ? 'switch on' : 'switch'}
@@ -797,7 +853,8 @@ export function GesturePane(props: Props) {
             <b>{t('gpTriggerMode')}</b>
             {seg(mode, [['draw', t('gpModeDraw')], ['edge', t('screenEdge')], ['hot', t('hotkeyOnly')]], switchMode, (m) => busy && m !== mode)}
           </div>
-          <div className={`hero mode-${mode}${recording ? ' rec' : ''}`}>{hero()}</div>
+          <div ref={heroRef} className={`hero mode-${mode}${recording ? ' rec' : ''}${shown.trigger ? ' invalid' : ''}`}>{hero()}</div>
+          {fieldErr('trigger')}
           {heroBelow()}
           <div className="hotbox">
             <div className="hl">
@@ -813,18 +870,19 @@ export function GesturePane(props: Props) {
           </div>
         </section>
 
-        <section className="sec">
+        <section className="sec" ref={actionRef}>
           <div className="sec-h">
             <span className="step">2</span>
             <b>{t('gpExecAction')}</b>
             <span className="muted">{kLabel}</span>
           </div>
+          {fieldErr('action')}
           <ActionEditor aiActions={aiActions} action={draft.action}
             onChange={(action) => setDraft((d) => ({ ...d, action }))}
             onError={setError} onRecordingChange={setSequenceRecording} recordDisabled={busy} />
         </section>
 
-        {error && <p className="error d-err">{error}</p>}
+        {error && <p ref={errRef} className="error d-err" role="alert">{error}</p>}
       </div>
 
       <footer className="d-foot">

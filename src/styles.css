@@ -3453,6 +3453,44 @@ body.resizing {
   margin: 12px 0 0;
 }
 
+/* 字段级校验错误：就地显示在出错字段旁 */
+.field-err {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.field-err svg {
+  flex: none;
+}
+
+.dh-t .field-err {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.sec-h + .field-err {
+  margin: -2px 0 10px;
+}
+
+.pane .d-title.invalid {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.pane .d-title.invalid:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
+}
+
+.hero.invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
 .d-empty {
   margin: auto;
   padding: 24px;
