@@ -76,6 +76,9 @@ function SkinCard({ skin, selected, tone, onPick }: { skin: Skin; selected: bool
         {skin.error && <TriangleAlert size={11} strokeWidth={2} />}
         {sub}
       </span>
+      {skin.warnings.length > 0 && <span className="sp-skin-sub warn" title={skin.warnings.join('\n')}>
+        {t('setSkinInvalidFields', { fields: skin.warnings.join(', ') })}
+      </span>}
       {!skin.error && skin.removed > 0 && (
         <span className="sp-skin-sub warn" title={t('setSkinRemoved', { n: skin.removed })}>
           <ShieldCheck size={11} strokeWidth={2} />
@@ -99,8 +102,7 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
   })
   const [spinning, setSpinning] = useState(false)
   const styleRef = useRef<HTMLTextAreaElement>(null)
-  const { mode, setMode, skinId, setSkin, presets, userSkins, active, tone, dir, reload, effectsOn, setEffectsOn } = skins
-  const activeFx = !!(active.effects.click || active.effects.background || active.effects.transition)
+  const { mode, setMode, skinId, setSkin, presets, userSkins, active, tone, dir, reload, enabled, setEnabled } = skins
 
   const pick = (s: Skin) => {
     if (s.error) return onToast(t('setSkinBroken', { msg: skinErrorText(s.error) }))
@@ -183,8 +185,8 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
             ))}
           </div>
         </Row>
-        <Row icon={Wand2} label={t('setFxTitle')} desc={activeFx ? t('setFxDesc') : `${t('setFxNone')} · ${t('setFxDesc')}`}>
-          <Switch on={effectsOn} onChange={setEffectsOn} label={t('setFxTitle')} />
+        <Row icon={Wand2} label={t('setSkinEnable')} desc={t('setSkinEnableDesc')}>
+          <Switch on={enabled} onChange={setEnabled} label={t('setSkinEnable')} />
         </Row>
       </Group>
 
@@ -192,7 +194,7 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
         <Row full>
           <div className="sp-skins">
             {presets.map((s) => (
-              <SkinCard key={s.id} skin={s} tone={tone} selected={s.id === active.id} onPick={() => pick(s)} />
+              <SkinCard key={s.id} skin={s} tone={tone} selected={s.id === skinId} onPick={() => pick(s)} />
             ))}
           </div>
         </Row>
@@ -203,7 +205,7 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
           {userSkins.length === 0 && <p className="sp-empty">{t('setSkinsEmpty')}</p>}
           <div className="sp-skins">
             {userSkins.map((s) => (
-              <SkinCard key={s.id} skin={s} tone={tone} selected={s.id === active.id} onPick={() => pick(s)} />
+              <SkinCard key={s.id} skin={s} tone={tone} selected={s.id === skinId} onPick={() => pick(s)} />
             ))}
             <button type="button" className="sp-skin-add" onClick={() => styleRef.current?.focus()}>
               <Sparkles size={18} strokeWidth={1.8} />

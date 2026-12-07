@@ -1,0 +1,85 @@
+const hex = '#RGB / #RGBA / #RRGGBB / #RRGGBBAA'
+const fields = {
+  trailColor: hex, missColor: hex, glowColor: hex, trailWidth: [1, 16], glowBlur: [0, 40],
+  hintColor: hex, hintBackground: hex, hintBorder: hex, hintRadius: [0, 32], hintShadow: [0, 40],
+  hintFont: ['sans-serif', 'serif', 'monospace', 'system-ui'], hintSize: [12, 48],
+  hintMotion: ['slide', 'fade', 'none'],
+  canvasBackground: hex, gridColor: hex, gridSize: [8, 48], strokeColor: hex,
+  strokeWidth: [1, 16], glyphColor: hex, rowHeight: [40, 80], cardPadding: [0, 20],
+} as const
+
+type Field = keyof typeof fields
+type Value<T> = T extends readonly number[] ? number : T extends readonly string[] ? T[number] : string
+export type Appearance = { [K in Field]?: Value<typeof fields[K]> }
+export const APPEARANCE_KEY = 'ng-skin-appearance'
+export const ENABLED_KEY = 'skinEnabled'
+
+export function parseAppearance(raw: unknown) {
+  const appearance: Appearance = {}
+  const warnings: string[] = []
+  if (raw === undefined) return { appearance, warnings }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { appearance, warnings: ['appearance (JSON object)'] }
+  for (const [name, value] of Object.entries(raw)) {
+    if (!Object.hasOwn(fields, name)) {
+      warnings.push(name)
+      continue
+    }
+    const rule = fields[name as Field]
+    let valid: boolean
+    if (rule === hex) valid = typeof value === 'string' && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
+    else if (typeof rule[0] === 'number') valid = typeof value === 'number' && Number.isFinite(value) && value >= rule[0] && value <= Number(rule[1])
+    else valid = (rule as readonly unknown[]).includes(value)
+    if (valid) Object.assign(appearance, { [name]: value })
+    else warnings.push(name + ' (' + (typeof rule === 'string' ? rule : rule.join(typeof rule[0] === 'number' ? '–' : ' / ')) + ')')
+  }
+  return { appearance, warnings }
+}
+
+export function appearanceGuide() {
+  return Object.entries(fields).map(([key, rule]) => key + '  ' + (typeof rule === 'string' ? rule : rule.join(typeof rule[0] === 'number' ? '–' : ' | '))).join('\n')
+}
+
+export function readOverlayAppearance(): Appearance {
+  try {
+    if (localStorage.getItem(ENABLED_KEY) === '0') return {}
+    return parseAppearance(JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? '{}')).appearance
+  } catch {
+    return {}
+  }
+}
+
+export interface TrailStyle {
+  color: string
+  missColor: string
+  width: number
+  glowColor: string
+  glowBlur: number
+}
+
+export function resolveTrail(base: TrailStyle, a: Appearance): TrailStyle {
+  return {
+    color: a.trailColor ?? base.color, missColor: a.missColor ?? base.missColor,
+    width: a.trailWidth ?? base.width, glowColor: a.glowColor ?? base.glowColor,
+    glowBlur: a.glowBlur ?? base.glowBlur,
+  }
+}
+
+export function hintDecoration(a: Appearance) {
+  return {
+    backgroundColor: a.hintBackground, borderColor: a.hintBorder, fontFamily: a.hintFont,
+    borderRadius: a.hintRadius === undefined ? undefined : a.hintRadius + 'px',
+    boxShadow: a.hintShadow === undefined ? undefined : '0 4px ' + a.hintShadow + 'px #0005',
+  }
+}
+
+/** Values come exclusively from the validated manifest. */
+export function appearanceCss(a: Appearance) {
+  const vars = {
+    'canvas-bg': a.canvasBackground, 'grid-color': a.gridColor, 'grid-size': a.gridSize,
+    'stroke-color': a.strokeColor ?? a.trailColor, 'stroke-width': a.strokeWidth ?? a.trailWidth,
+    'glyph-color': a.glyphColor ?? a.trailColor, 'row-height': a.rowHeight, 'card-padding': a.cardPadding,
+  }
+  const declarations = Object.entries(vars).filter(([, v]) => v !== undefined)
+    .map(([key, value]) => '--skin-' + key + ':' + value + (typeof value === 'number' ? 'px' : '')).join(';')
+  return declarations ? '\n:root{' + declarations + '}' : ''
+}

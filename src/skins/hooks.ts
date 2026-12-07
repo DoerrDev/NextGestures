@@ -5,6 +5,9 @@
 
 /** [选择器, 简体说明, 繁体说明, 英文说明] */
 export const SKIN_HOOKS: [string, string, string, string][] = [
+  ['.hero / .hero.rec', '录制画布 / 录制中', '錄製畫布 / 錄製中', 'gesture canvas / recording'],
+  ['.cv-live / .cv-main', '实时笔迹 / 回放笔迹', '即時筆跡 / 回放筆跡', 'live / replay stroke'],
+  ['.p-main / .p-head', '列表笔迹 / 方向箭头', '清單筆跡 / 方向箭頭', 'list stroke / arrowhead'],
   ['.app', '整个窗口', '整個視窗', 'the whole window'],
   ['.nav', '左侧导航栏', '左側導覽列', 'left navigation bar'],
   ['.nav .nv / .nv.on', '导航项 / 当前页', '導覽項目 / 目前頁面', 'navigation item / current page'],

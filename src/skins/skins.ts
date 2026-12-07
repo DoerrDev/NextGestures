@@ -4,6 +4,7 @@
  * 选中的皮肤注入到 <style id="ng-skin">，放在所有样式之后，切换时只替换内容，不用重启。
  * 注入前一律经过 sanitizeCss：去掉外部资源引用和不支持的 @规则。
  */
+import { appearanceCss, parseAppearance, ENABLED_KEY, type Appearance } from './appearance'
 import { NO_EFFECTS, parseEffects, type SkinEffects } from './effects'
 import { sanitizeCss } from './sanitize'
 
@@ -24,6 +25,8 @@ export interface Skin {
   /** 程序内置的特效（点击涟漪、动态背景、切页动画），皮肤只能选用 */
   effects: SkinEffects
   /** 被安全过滤去掉的外部引用和不支持的 @规则数，大于 0 时在皮肤卡片上提示 */
+  appearance: Appearance
+  warnings: string[]
   removed: number
 }
 
@@ -104,7 +107,7 @@ export function parseUserSkin(raw: RawSkin): Skin {
     css: raw.css ?? '',
     error: null,
     effects: NO_EFFECTS,
-    removed: 0,
+    appearance: {}, warnings: [], removed: 0,
   }
   if (raw.error) {
     skin.error = raw.error === 'read' ? { code: 'read', detail: raw.detail ?? '' } : { code: raw.error }
@@ -124,6 +127,8 @@ export function parseUserSkin(raw: RawSkin): Skin {
   skin.description = str(meta.description)
   skin.tones = tonesOf(skin.css, meta.base)
   skin.effects = parseEffects(raw.kind === 'dir' ? meta.effects : meta)
+  Object.assign(skin, parseAppearance(meta.appearance))
+  skin.css += appearanceCss(skin.appearance)
   skin.error ??= validateCss(skin.css)
   if (!skin.error) skin.removed = sanitizeCss(skin.css).removed
   return skin
@@ -197,6 +202,7 @@ export function applySkin(skinId: string, css: string, tone: Tone) {
 
 export function applyCachedSkin() {
   try {
+    if ((localStorage.getItem(ENABLED_KEY) ?? localStorage.getItem('skinEffects')) === '0') return
     const v = JSON.parse(localStorage.getItem(CACHE) ?? 'null') as { skinId: string; css: string; tone: Tone } | null
     if (v && typeof v.css === 'string') applySkin(v.skinId, v.css, v.tone === 'dark' ? 'dark' : 'light')
   } catch {

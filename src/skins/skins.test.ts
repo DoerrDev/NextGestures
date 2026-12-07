@@ -1,3 +1,4 @@
+import { parseAppearance, resolveTrail } from './appearance'
 import { describe, expect, it } from 'vitest'
 import { parseHeader, parseUserSkin, resolveTone, thumbColors, validateCss, type RawSkin } from './skins'
 
@@ -45,6 +46,23 @@ describe('parseUserSkin', () => {
   })
   it('passes through backend errors', () => {
     expect(parseUserSkin(raw({ css: null, error: 'missing_css' })).error).toEqual({ code: 'missing_css' })
+  })
+})
+
+describe('appearance overrides', () => {
+  const base = { color: '#00f', width: 4, glowBlur: 8, glowColor: '#fff', missColor: '#aaa' }
+
+  it('keeps personal fields and honors zero when the skin disables glow', () => {
+    const skin = parseUserSkin(raw({ manifest: '{"appearance":{"trailColor":"#f00","glowBlur":0}}' }))
+    expect(resolveTrail(base, skin.appearance)).toEqual({ ...base, color: '#f00', glowBlur: 0 })
+    expect(resolveTrail(base, {})).toEqual(base)
+  })
+
+  it('ignores malformed or unrecognized fields individually', () => {
+    const result = parseAppearance({ hintFont: 'url(x)', trailWidth: 17, hintMotion: 'fade',
+      hintColor: '#ff', showTrail: false, canvasBackground: '#abcd' })
+    expect(result.appearance).toEqual({ hintMotion: 'fade', canvasBackground: '#abcd' })
+    expect(result.warnings).toHaveLength(4)
   })
 })
 

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
+import { APPEARANCE_KEY, ENABLED_KEY } from './appearance'
 import { presetSkins } from './presets'
 import { applySkin, DEFAULT_SKIN, parseUserSkin, resolveTone, type Skin, type ThemeMode, type Tone } from './skins'
 
 const MODE_KEY = 'theme'
 const SKIN_KEY = 'skin'
-const EFFECTS_KEY = 'skinEffects'
 
 function read(key: string): string | null {
   try {
@@ -36,9 +36,9 @@ export interface SkinsState {
   dir: string
   loaded: boolean
   reload: () => Promise<Skin[]>
-  /** 是否启用皮肤自带的特效（动态背景、点击涟漪、切页动画） */
-  effectsOn: boolean
-  setEffectsOn: (on: boolean) => void
+  /** 总开关，关闭时保留选中的皮肤 */
+  enabled: boolean
+  setEnabled: (on: boolean) => void
 }
 
 /** 明暗模式 + 皮肤选择。选择存在 localStorage，皮肤文件每次从皮肤目录读取 */
@@ -48,7 +48,7 @@ export function useSkins(): SkinsState {
     return v === 'light' || v === 'dark' ? v : 'system'
   })
   const [skinId, setSkinId] = useState(() => read(SKIN_KEY) || DEFAULT_SKIN)
-  const [effectsOn, setEffectsState] = useState(() => read(EFFECTS_KEY) !== '0')
+  const [enabled, setEnabledState] = useState(() => (read(ENABLED_KEY) ?? read('skinEffects')) !== '0')
   const [userSkins, setUserSkins] = useState<Skin[]>([])
   const [loaded, setLoaded] = useState(false)
   const [dir, setDir] = useState('')
@@ -78,14 +78,19 @@ export function useSkins(): SkinsState {
 
   const presets = presetSkins()
   const chosen = [...presets, ...userSkins].find((s) => s.id === skinId)
-  const active = chosen && !chosen.error ? chosen : presets[0]
+  const active = enabled && chosen && !chosen.error ? chosen : presets[0]
   const tone = resolveTone(active, mode, systemDark)
   // 用户皮肤还没读出来时先保留启动时套上的缓存，免得闪回默认皮肤
-  const waiting = !loaded && skinId.startsWith('user:')
+  const waiting = enabled && !loaded && skinId.startsWith('user:')
 
   useEffect(() => {
     if (!waiting) applySkin(active.id, active.css, tone)
   }, [waiting, active.id, active.css, tone])
+
+  const appearance = JSON.stringify(active.appearance)
+  useEffect(() => {
+    if (!waiting) write(APPEARANCE_KEY, appearance)
+  }, [waiting, appearance])
 
   return {
     mode,
@@ -105,10 +110,10 @@ export function useSkins(): SkinsState {
     dir,
     loaded,
     reload,
-    effectsOn,
-    setEffectsOn: (on) => {
-      write(EFFECTS_KEY, on ? '1' : '0')
-      setEffectsState(on)
+    enabled,
+    setEnabled: (on) => {
+      write(ENABLED_KEY, on ? '1' : '0')
+      setEnabledState(on)
     },
   }
 }

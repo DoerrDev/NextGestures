@@ -1,3 +1,4 @@
+import { appearanceGuide } from './appearance'
 import { getLang } from '../i18n'
 import { SKIN_HOOKS } from './hooks'
 
@@ -199,5 +200,9 @@ I will then click "Reload" in NextGestures under Settings → Appearance. If som
 export function buildSkinPrompt(dir: string, style: string): string {
   const s = style.trim()
   const lang = getLang()
-  return lang === 'en' ? EN(dir, s) : lang === 'zh-TW' ? ZH_TW(dir, s) : ZH_CN(dir, s)
+  const intro = lang === 'en' ? 'Optional skin.json appearance fields. Omit fields to inherit user settings. Example'
+    : lang === 'zh-TW' ? 'skin.json 可選的 appearance 欄位。省略欄位即可沿用使用者設定。範例'
+    : 'skin.json 可选的 appearance 字段。省略字段即可沿用用户设置。示例'
+  const prompt = lang === 'en' ? EN(dir, s) : lang === 'zh-TW' ? ZH_TW(dir, s) : ZH_CN(dir, s)
+  return prompt + '\n\n' + intro + '\n{"appearance":{"trailColor":"#c83936","hintRadius":10}}\n' + appearanceGuide()
 }

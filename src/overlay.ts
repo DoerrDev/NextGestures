@@ -4,6 +4,8 @@ import { t } from './i18n'
 import { invoke } from '@tauri-apps/api/core'
 import type { Rect } from './common/image'
 
+import { APPEARANCE_KEY, ENABLED_KEY, hintDecoration, readOverlayAppearance, resolveTrail } from './skins/appearance'
+
 interface HintPlacement {
   bounds: Rect
   coordinates_in_screen_points: boolean
@@ -47,7 +49,7 @@ const ctx = canvas.getContext('2d')!
 
 let origin: [number, number] = [0, 0]
 let coordinatesInScreenPoints = false
-let style = {
+let baseStyle = {
   color: '#4d4dff',
   width: 3,
   showTrail: true,
@@ -55,6 +57,9 @@ let style = {
   glowBlur: 8,
   missColor: '#a1a1a1',
 }
+let appearance = readOverlayAppearance()
+let style = resolveTrail(baseStyle, appearance)
+let baseHint = { fontSize: 18, color: '#fff' }
 let matched = false
 let labelMode: 'preview' | 'toast' | 'settings' | null = null
 let labelTimer = 0
@@ -140,7 +145,7 @@ function applyStyle(lineScale: number) {
 
 function repaint() {
   clearDirty()
-  if (!style.showTrail) return
+  if (!baseStyle.showTrail) return
   if (points.length < 2) return
   resize()
   const dpr = window.devicePixelRatio || 1
@@ -175,7 +180,7 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
   origin = payload.origin
   coordinatesInScreenPoints = payload.coordinates_in_screen_points
   trailHintPlacement = payload.hint_placement
-  style = {
+  baseStyle = {
     color: payload.color,
     width: payload.width,
     showTrail: payload.show_trail,
@@ -183,6 +188,7 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
     glowBlur: payload.glow_blur,
     missColor: payload.miss_color,
   }
+  style = resolveTrail(baseStyle, appearance)
   if (labelMode !== 'settings') {
     setLabelStyle(
       payload.hint_font_size,
@@ -196,7 +202,7 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
 /** 后端按 ~4ms 批量推送（见 engine::TRAIL_FLUSH），关闭轨迹显示时不会推送 */
 onOverlayEvent<[number, number][]>('trail:points', (payload) => {
   // 不显示轨迹时什么都不用画，也就不必每帧去碰全屏画布
-  if (!style.showTrail) return
+  if (!baseStyle.showTrail) return
   for (const p of payload) points.push(toLocal(p))
   schedule()
 })
@@ -281,8 +287,8 @@ void Promise.all(registrations).then(() => {
 }).catch((error) => console.error('Overlay initialization failed', error))
 
 function setLabelStyle(fontSize: number, color: string, offsetX: number, offsetY: number) {
-  label.style.fontSize = `${fontSize}px`
-  label.style.color = color
+  baseHint = { fontSize, color }
+  applyHintAppearance()
   labelOffset = [offsetX, offsetY]
 }
 
@@ -297,6 +303,27 @@ function placeLabel() {
   label.style.left = `${Math.round((bounds?.x ?? 0) / scale + x)}px`
   label.style.top = `${Math.round((bounds?.y ?? 0) / scale + y)}px`
 }
+
+function applyHintAppearance() {
+  const decoration = hintDecoration(appearance)
+  label.style.backgroundColor = decoration.backgroundColor ?? ''
+  label.style.borderColor = decoration.borderColor ?? ''
+  label.style.fontFamily = decoration.fontFamily ?? ''
+  label.style.boxShadow = decoration.boxShadow ?? ''
+  label.style.borderRadius = decoration.borderRadius ?? ''
+  label.style.fontSize = (appearance.hintSize ?? baseHint.fontSize) + 'px'
+  label.style.color = appearance.hintColor ?? baseHint.color
+  label.dataset.motion = appearance.hintMotion ?? 'slide'
+}
+
+window.addEventListener('storage', (event) => {
+  if (event.key !== null && event.key !== APPEARANCE_KEY && event.key !== ENABLED_KEY) return
+  appearance = readOverlayAppearance()
+  style = resolveTrail(baseStyle, appearance)
+  applyHintAppearance()
+  if (points.length) schedule()
+  if (labelMode) placeLabel()
+})
 
 function labelPosition(space: number, offset: number) {
   const centered = space / 2 + offset

@@ -189,6 +189,7 @@ export function SettingsPage(props: Props) {
     if (tab === 'look') {
       skins.setMode('system')
       skins.setSkin(DEFAULT_SKIN)
+      skins.setEnabled(true)
     } else {
       const d = DEFAULTS[tab]
       if (!d) return
@@ -273,7 +274,7 @@ export function SettingsPage(props: Props) {
       )
       preview = (
         <>
-          <TrailPreview s={s} />
+          <TrailPreview appearance={skins.active.appearance} s={s} />
           <p className="sp-pv-note">{t('setPvTrailTip')}</p>
         </>
       )
@@ -306,7 +307,7 @@ export function SettingsPage(props: Props) {
       )
       preview = (
         <>
-          <HintScreen s={s} screen={screen} onMove={(x, y) => setS((prev) => ({ ...prev, gesture_hint_offset_x: x, gesture_hint_offset_y: y }))} />
+          <HintScreen appearance={skins.active.appearance} s={s} screen={screen} onMove={(x, y) => setS((prev) => ({ ...prev, gesture_hint_offset_x: x, gesture_hint_offset_y: y }))} />
           <p className="sp-pv-note">
             {t('setPvHint')}
             <br />

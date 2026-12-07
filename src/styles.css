@@ -1602,6 +1602,7 @@ body.resizing {
 .g-row {
   position: relative;
   display: grid;
+  min-height: var(--skin-row-height, auto);
   grid-template-columns: 44px minmax(110px, 1.1fr) minmax(140px, 1fr) minmax(130px, 1.3fr) 88px;
   align-items: center;
   gap: 14px;
@@ -1822,7 +1823,7 @@ body.resizing {
 /* 列表字形动画：悬停时重画轨迹 */
 .p-ghost {
   fill: none;
-  stroke: currentColor;
+  stroke: var(--skin-glyph-color, currentColor);
   stroke-opacity: 0.16;
   stroke-width: 6;
   stroke-linecap: round;
@@ -1831,7 +1832,7 @@ body.resizing {
 
 .p-main {
   fill: none;
-  stroke: currentColor;
+  stroke: var(--skin-glyph-color, currentColor);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1840,12 +1841,12 @@ body.resizing {
 }
 
 .p-start {
-  fill: currentColor;
+  fill: var(--skin-glyph-color, currentColor);
 }
 
 .p-head {
   fill: none;
-  stroke: currentColor;
+  stroke: var(--skin-glyph-color, currentColor);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -2735,9 +2736,8 @@ body.resizing {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--k) 22%, var(--line));
   border-radius: var(--r-lg);
-  background: radial-gradient(circle, color-mix(in srgb, var(--k) 24%, transparent) 1px, transparent 1.4px) 0 0 / 18px
-      18px,
-    linear-gradient(155deg, color-mix(in srgb, var(--k) 4%, var(--surface)), color-mix(in srgb, var(--k) 11%, var(--surface)));
+  background: radial-gradient(circle, var(--skin-grid-color, color-mix(in srgb, var(--k) 24%, transparent)) 1px, transparent 1.4px) 0 0 / var(--skin-grid-size, 18px) var(--skin-grid-size, 18px),
+    linear-gradient(155deg, var(--skin-canvas-bg, color-mix(in srgb, var(--k) 4%, var(--surface))), var(--skin-canvas-bg, color-mix(in srgb, var(--k) 11%, var(--surface))));
   user-select: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -2932,7 +2932,7 @@ body.resizing {
 
 .cv-ghost {
   fill: none;
-  stroke: var(--k);
+  stroke: var(--skin-stroke-color, var(--k));
   stroke-opacity: 0.12;
   stroke-width: 16;
   stroke-linecap: round;
@@ -2941,8 +2941,8 @@ body.resizing {
 
 .cv-main {
   fill: none;
-  stroke: var(--k);
-  stroke-width: 5;
+  stroke: var(--skin-stroke-color, var(--k));
+  stroke-width: var(--skin-stroke-width, 5);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1 2;
@@ -2950,8 +2950,8 @@ body.resizing {
 
 .cv-live {
   fill: none;
-  stroke: var(--danger);
-  stroke-width: 5;
+  stroke: var(--skin-stroke-color, var(--danger));
+  stroke-width: var(--skin-stroke-width, 5);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -2979,7 +2979,7 @@ body.resizing {
 
 .cv-start {
   fill: var(--surface);
-  stroke: var(--k);
+  stroke: var(--skin-stroke-color, var(--k));
   stroke-width: 3;
 }
 
@@ -4680,6 +4680,7 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
 }
 
 .sp-card {
+  padding: var(--skin-card-padding, 0);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--surface);

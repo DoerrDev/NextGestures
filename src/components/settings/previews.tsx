@@ -4,6 +4,8 @@ import { TRIGGER_SHORT } from '../../gestureMeta'
 import { t } from '../../i18n'
 import { StrokeCanvas } from '../StrokeCanvas'
 
+import { hintDecoration, resolveTrail, type Appearance } from '../../skins/appearance'
+
 /** 预览用的「2」字轨迹 */
 const PREVIEW_STROKE: Point[] = (() => {
   const pts: Point[] = []
@@ -15,17 +17,18 @@ const PREVIEW_STROKE: Point[] = (() => {
   return pts
 })()
 
-export function TrailPreview({ s }: { s: Settings }) {
+export function TrailPreview({ s, appearance }: { s: Settings; appearance: Appearance }) {
+  const trail = resolveTrail({ color: s.trail_color, missColor: s.miss_color, width: s.trail_width, glowColor: s.glow_color, glowBlur: s.glow_blur }, appearance)
   const [miss, setMiss] = useState(false)
   return (
     <div className="sp-desk">
       {s.show_trail && !s.quiet_mode && (
         <StrokeCanvas
           points={PREVIEW_STROKE}
-          color={miss ? s.miss_color : s.trail_color}
-          width={s.trail_width}
-          glowColor={miss ? s.miss_color : s.glow_color}
-          glowBlur={s.glow_blur}
+          color={miss ? trail.missColor : trail.color}
+          width={trail.width}
+          glowColor={trail.glowColor}
+          glowBlur={miss ? 0 : trail.glowBlur}
         />
       )}
       <div className="seg sp-desk-seg">
@@ -45,9 +48,11 @@ export function TrailPreview({ s }: { s: Settings }) {
 export function HintScreen({
   s,
   screen,
+  appearance,
   onMove,
 }: {
   s: Settings
+  appearance: Appearance
   screen: VirtualScreenSize
   onMove: (x: number, y: number) => void
 }) {
@@ -95,9 +100,10 @@ export function HintScreen({
         style={{
           left: `${50 + (Math.max(-halfW, Math.min(halfW, s.gesture_hint_offset_x)) / screen.width) * 100}%`,
           top: `${50 + (Math.max(-halfH, Math.min(halfH, s.gesture_hint_offset_y)) / screen.height) * 100}%`,
-          color: s.gesture_hint_color,
+          ...hintDecoration(appearance),
+          color: appearance.hintColor ?? s.gesture_hint_color,
           // 缩略图里的字号按屏幕比例缩小，太小会看不清，给个下限
-          fontSize: Math.max(9, s.gesture_hint_font_size * scale * 1.6),
+          fontSize: Math.max(9, (appearance.hintSize ?? s.gesture_hint_font_size) * scale * 1.6),
           zIndex: s.gesture_hint_topmost ? 2 : 0,
         }}
       >

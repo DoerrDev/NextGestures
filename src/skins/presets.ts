@@ -1,3 +1,4 @@
+import { appearanceCss, type Appearance } from './appearance'
 import { t, type Key } from '../i18n'
 import { NO_EFFECTS, parseEffects } from './effects'
 import type { Skin, Tone } from './skins'
@@ -9,6 +10,7 @@ interface Preset {
   tones: Tone[]
   css: string
   /** 和 skin.json 里的 "effects" 同一种写法 */
+  appearance?: Appearance
   effects?: unknown
 }
 
@@ -16,6 +18,7 @@ const PRESETS: Preset[] = [
   { id: 'default', name: 'skinDefault', tones: ['light', 'dark'], css: '' },
   {
     id: 'paper',
+    appearance: { trailColor: '#934b33', glowBlur: 0, hintColor: '#30251b', hintBackground: '#fff8e9', hintBorder: '#cdbda6', hintFont: 'serif', gridColor: '#d8c5a9' },
     name: 'skinPaper',
     tones: ['light'],
     css: `:root {
@@ -58,6 +61,7 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'neon',
+    appearance: { trailColor: '#00e0d0', glowColor: '#00e0d0', glowBlur: 12, hintBackground: '#141024', hintBorder: '#00e0d0', gridColor: '#483766' },
     name: 'skinNeon',
     tones: ['dark'],
     css: `:root {
@@ -90,7 +94,8 @@ export function presetSkins(): Skin[] {
     description: '',
     source: 'preset',
     tones: p.tones,
-    css: p.css,
+    appearance: p.appearance ?? {}, warnings: [],
+    css: p.css + appearanceCss(p.appearance ?? {}),
     error: null,
     effects: p.effects ? parseEffects(p.effects) : NO_EFFECTS,
     removed: 0,
