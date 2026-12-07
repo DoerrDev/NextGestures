@@ -188,6 +188,29 @@ fn walk(dir: &Path, depth: u8, h: &mut DefaultHasher) {
     }
 }
 
+/// 删除一套用户皮肤：id 是 skins/ 下的目录名或 .css 文件名，不接受路径
+#[tauri::command]
+pub fn delete_skin(state: State<AppState>, id: String) -> R<()> {
+    let dir = ensure_dir(&state)?;
+    remove_skin(&dir, &id)
+}
+
+fn remove_skin(dir: &Path, id: &str) -> R<()> {
+    let plain = !id.is_empty() && id != ".." && !id.starts_with(['.', '_']) && !id.contains(['/', '\\', ':']);
+    if !plain {
+        return Err(format!("invalid skin id: {id}"));
+    }
+    let path = dir.join(id);
+    let meta = std::fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
+    if meta.is_dir() {
+        std::fs::remove_dir_all(&path).map_err(|e| e.to_string())
+    } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("css")) {
+        std::fs::remove_file(&path).map_err(|e| e.to_string())
+    } else {
+        Err(format!("not a skin: {id}"))
+    }
+}
+
 #[tauri::command]
 pub fn open_skins_folder(state: State<AppState>) -> R<()> {
     let dir = ensure_dir(&state)?;
@@ -209,6 +232,23 @@ mod tests {
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn removes_skins_but_not_outside_paths() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("skins");
+        std::fs::create_dir_all(dir.join("a")).unwrap();
+        std::fs::write(dir.join("a/skin.css"), "x").unwrap();
+        std::fs::write(dir.join("b.css"), "x").unwrap();
+        std::fs::write(dir.join("note.txt"), "x").unwrap();
+        std::fs::write(tmp.path().join("secret.css"), "x").unwrap();
+        assert!(remove_skin(&dir, "a").is_ok() && !dir.join("a").exists());
+        assert!(remove_skin(&dir, "b.css").is_ok() && !dir.join("b.css").exists());
+        assert!(remove_skin(&dir, "note.txt").is_err());
+        assert!(remove_skin(&dir, "../secret.css").is_err());
+        assert!(remove_skin(&dir, "..").is_err());
+        assert!(tmp.path().join("secret.css").exists());
     }
 
     #[test]

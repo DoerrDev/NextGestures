@@ -5252,6 +5252,46 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
   height: 7px;
 }
 
+.sp-skin-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.sp-skin-wrap > .sp-skin {
+  flex: 1;
+}
+
+.sp-skin-del {
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text-2);
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s, color 0.12s;
+}
+
+.sp-skin-wrap:hover .sp-skin-del,
+.sp-skin-del:focus-visible,
+.sp-skin-del.confirm {
+  opacity: 1;
+}
+
+.sp-skin-del:hover,
+.sp-skin-del.confirm {
+  background: #d13438;
+  color: #fff;
+}
+
 .sp-skin-check {
   position: absolute;
   top: 11px;

@@ -191,6 +191,8 @@ export function installDevMock() {
           ]
         case 'skins_stamp':
           return 1
+        case 'delete_skin':
+          return undefined
         case 'open_skins_folder':
           return undefined
         case 'is_enabled':

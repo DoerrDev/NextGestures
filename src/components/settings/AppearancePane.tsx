@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, FolderOpen, Moon, RefreshCw, ShieldCheck, Sparkles, TriangleAlert, Wand2 } from 'lucide-react'
+import { Check, Copy, FolderOpen, Moon, RefreshCw, ShieldCheck, Sparkles, Trash2, TriangleAlert, Wand2 } from 'lucide-react'
 import { api } from '../../api'
 import { t } from '../../i18n'
 import { buildSkinPrompt } from '../../skins/prompt'
@@ -101,12 +101,26 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
     }
   })
   const [spinning, setSpinning] = useState(false)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
   const styleRef = useRef<HTMLTextAreaElement>(null)
   const { mode, setMode, skinId, setSkin, presets, userSkins, active, tone, dir, reload, enabled, setEnabled } = skins
 
   const pick = (s: Skin) => {
     if (s.error) return onToast(t('setSkinBroken', { msg: skinErrorText(s.error) }))
     setSkin(s.id)
+  }
+
+  const remove = async (s: Skin) => {
+    if (confirmId !== s.id) return setConfirmId(s.id)
+    setConfirmId(null)
+    try {
+      await api.deleteSkin(s.id.slice(5))
+      if (s.id === skinId) setSkin(presets[0].id)
+      await reload()
+      onToast(t('setSkinDeleted', { name: s.name }))
+    } catch (e) {
+      onToast(String(e))
+    }
   }
 
   const doReload = async (quiet = false) => {
@@ -205,7 +219,20 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
           {userSkins.length === 0 && <p className="sp-empty">{t('setSkinsEmpty')}</p>}
           <div className="sp-skins">
             {userSkins.map((s) => (
-              <SkinCard key={s.id} skin={s} tone={tone} selected={s.id === skinId} onPick={() => pick(s)} />
+              <div key={s.id} className="sp-skin-wrap">
+                <SkinCard skin={s} tone={tone} selected={s.id === skinId} onPick={() => pick(s)} />
+                <button
+                  type="button"
+                  className={confirmId === s.id ? 'sp-skin-del confirm' : 'sp-skin-del'}
+                  title={confirmId === s.id ? t('setSkinDeleteConfirm') : t('setSkinDelete')}
+                  aria-label={t('setSkinDelete')}
+                  onBlur={() => setConfirmId((c) => (c === s.id ? null : c))}
+                  onClick={() => void remove(s)}
+                >
+                  <Trash2 size={12} strokeWidth={2} />
+                  {confirmId === s.id && t('setSkinDeleteConfirm')}
+                </button>
+              </div>
             ))}
             <button type="button" className="sp-skin-add" onClick={() => styleRef.current?.focus()}>
               <Sparkles size={18} strokeWidth={1.8} />
