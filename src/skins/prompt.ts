@@ -84,7 +84,7 @@ transition   切换页面时的动画：fade（淡入）| rise（淡入并上浮
 
 ## 交付
 直接把文件写进上面的目录（或者把完整内容给我）。
-写完后我会在 NextGestures「设置 → 外观」里点「重新加载」查看效果；如果出错，界面会提示是哪一行，我会把报错发给你。`
+写完后，NextGestures「设置 → 外观」会自动刷新皮肤列表，我会在那里查看效果；如果出错，界面会提示是哪一行，我会把报错发给你。`
 
 const ZH_TW = (dir: string, style: string) => `你是一名 UI 設計師，請為桌面應用程式 NextGestures（滑鼠手勢工具，Tauri + React）設計一套佈景主題。
 
@@ -140,7 +140,7 @@ transition   換頁時的動畫：fade（淡入）| rise（淡入並上浮）
 
 ## 交付
 直接把檔案寫進上面的資料夾（或者把完整內容給我）。
-完成後我會在 NextGestures「設定 → 外觀」裡點「重新載入」查看效果；如果出錯，介面會提示是哪一行，我會把錯誤訊息傳給你。`
+完成後，NextGestures「設定 → 外觀」會自動更新佈景主題清單，我會在那裡查看效果；如果出錯，介面會提示是哪一行，我會把錯誤訊息傳給你。`
 
 const EN = (dir: string, style: string) => `You are a UI designer. Please design a skin for the desktop app NextGestures (a mouse gesture tool built with Tauri + React).
 
@@ -196,7 +196,7 @@ Users can turn effects off in settings, so the skin must still look right withou
 
 ## Delivery
 Write the files directly into the folder above (or give me their full contents).
-I will then click "Reload" in NextGestures under Settings → Appearance. If something is wrong, the app shows which line failed and I will send you the error.`
+The skin list in NextGestures under Settings → Appearance refreshes automatically, and I will preview the skin there. If something is wrong, the app shows which line failed and I will send you the error.`
 
 /** 笔刷目录：[简体, 繁体, 英文]，写明点缀色的用途，方便 AI 搭配颜色 */
 const BRUSH_INFO: Record<BrushId, [string, string, string]> = {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, FolderOpen, Moon, RefreshCw, ShieldCheck, Sparkles, Trash2, TriangleAlert, Wand2 } from 'lucide-react'
+import { Check, Copy, FolderOpen, Moon, ShieldCheck, Sparkles, Trash2, TriangleAlert, Wand2 } from 'lucide-react'
 import { api } from '../../api'
 import { t } from '../../i18n'
+import { isPageActive } from '../../pageActive'
 import { buildSkinPrompt } from '../../skins/prompt'
 import { thumbColors, type Skin, type SkinError, type ThemeMode } from '../../skins/skins'
 import type { SkinsState } from '../../skins/useSkins'
@@ -89,18 +90,8 @@ function SkinCard({ skin, selected, tone, onPick }: { skin: Skin; selected: bool
   )
 }
 
-const WATCH_KEY = 'skinWatch'
-
 export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast: (msg: string) => void }) {
   const [style, setStyle] = useState('')
-  const [watch, setWatch] = useState(() => {
-    try {
-      return localStorage.getItem(WATCH_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
-  const [spinning, setSpinning] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const styleRef = useRef<HTMLTextAreaElement>(null)
   const { mode, setMode, skinId, setSkin, presets, userSkins, active, tone, dir, reload, enabled, setEnabled } = skins
@@ -123,29 +114,25 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
     }
   }
 
-  const doReload = async (quiet = false) => {
-    setSpinning(true)
-    try {
-      const list = await reload()
-      const bad = list.filter((s) => s.error).length
-      if (!quiet) onToast(t('setSkinReloaded', { ok: list.length - bad, bad }))
-    } catch (e) {
-      onToast(String(e))
-    } finally {
-      setSpinning(false)
-    }
-  }
-
   // 自动重新加载：只在这一页打开时轮询目录指纹
   useEffect(() => {
-    if (!watch) return
     let last: number | null = null
     let alive = true
+    let checking = false
     const tick = async () => {
-      const stamp = await api.skinsStamp().catch(() => null)
-      if (!alive || stamp == null) return
-      if (last != null && stamp !== last) await reload().catch((e) => console.error('自动重新加载皮肤失败', e))
-      last = stamp
+      if (!isPageActive() || checking) return
+      checking = true
+      try {
+        const stamp = await api.skinsStamp()
+        if (!alive || !isPageActive() || stamp === last) return
+        // 首次也读取，补上离开外观页期间的变动。
+        await reload()
+        last = stamp
+      } catch (e) {
+        console.error('自动重新加载皮肤失败', e)
+      } finally {
+        checking = false
+      }
     }
     void tick()
     const id = window.setInterval(() => void tick(), 1500)
@@ -153,16 +140,7 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
       alive = false
       window.clearInterval(id)
     }
-  }, [watch, reload])
-
-  const toggleWatch = (on: boolean) => {
-    setWatch(on)
-    try {
-      localStorage.setItem(WATCH_KEY, on ? '1' : '0')
-    } catch {
-      // 忽略
-    }
-  }
+  }, [reload])
 
   const prompt = buildSkinPrompt(dir, style)
   const copyPrompt = () =>
@@ -247,14 +225,7 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
               <FolderOpen size={13} strokeWidth={2} />
               {t('setOpenFolder')}
             </button>
-            <button type="button" className="btn-outline btn-xs" disabled={spinning} onClick={() => void doReload()}>
-              <RefreshCw size={13} strokeWidth={2} className={spinning ? 'spin' : ''} />
-              {t('setSkinReload')}
-            </button>
           </div>
-        </Row>
-        <Row icon={RefreshCw} label={t('setSkinWatch')} desc={t('setSkinWatchDesc')}>
-          <Switch on={watch} onChange={toggleWatch} label={t('setSkinWatch')} />
         </Row>
       </Group>
 

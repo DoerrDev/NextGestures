@@ -160,7 +160,7 @@ fn base64(data: &[u8]) -> String {
     s
 }
 
-/// 皮肤目录的变化指纹（文件名、大小、修改时间），前端开启自动重新加载时轮询它
+/// 皮肤目录的变化指纹（文件名、大小、修改时间），外观页用它检测文件变化
 #[tauri::command]
 pub fn skins_stamp(state: State<AppState>) -> u64 {
     let mut h = DefaultHasher::new();
