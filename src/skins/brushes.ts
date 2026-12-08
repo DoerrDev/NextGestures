@@ -7,13 +7,16 @@
  */
 
 export const BRUSH_IDS = [
-  'solid', 'comet', 'blade', 'ink', 'petal', 'ember', 'lightning', 'pearl', 'echo', 'ripple', 'stars',
+  'solid', 'comet', 'blade', 'branch', 'petalstorm', 'brush', 'wash', 'nib', 'ember', 'lightning', 'pearl', 'echo', 'ripple', 'stars',
   'neon', 'flow', 'laser', 'pixel', 'ribbon', 'lightpaint', 'inkbleed', 'sketch', 'dust',
-  'vine', 'firefly', 'flame', 'smoke', 'bubble',
+  'vine', 'firefly', 'flame', 'smoke', 'bubble', 'raindrop', 'waterfilm',
 ] as const
 export type BrushId = (typeof BRUSH_IDS)[number]
 
 export const isBrush = (v: unknown): v is BrushId => typeof v === 'string' && (BRUSH_IDS as readonly string[]).includes(v)
+
+/** 已下线的笔刷改用替代品，旧皮肤不会因此退回实线 */
+export const RETIRED_BRUSHES: Record<string, BrushId> = { petal: 'branch', ink: 'brush' }
 
 /** 留痕时长上限；0 表示松手立即清除（实线的默认行为） */
 export const MAX_LIFETIME = 3000
@@ -29,8 +32,11 @@ export const BRUSH_DEFAULTS: Record<BrushId, { accent: string; lifetime: number 
   solid: { accent: '#ffffff', lifetime: 0 },
   comet: { accent: '#ffffff', lifetime: 650 },
   blade: { accent: '#f4f8ff', lifetime: 900 },
-  ink: { accent: '#ffffff', lifetime: 1100 },
-  petal: { accent: '#ffe3a4', lifetime: 1400 },
+  branch: { accent: '#ffe3a4', lifetime: 2200 },
+  petalstorm: { accent: '#ffe3a4', lifetime: 1600 },
+  brush: { accent: '#ffffff', lifetime: 1600 },
+  wash: { accent: '#ffffff', lifetime: 2000 },
+  nib: { accent: '#ffffff', lifetime: 1400 },
   ember: { accent: '#ffd36b', lifetime: 1300 },
   lightning: { accent: '#ffffff', lifetime: 700 },
   pearl: { accent: '#ffffff', lifetime: 1100 },
@@ -51,6 +57,8 @@ export const BRUSH_DEFAULTS: Record<BrushId, { accent: string; lifetime: number 
   flame: { accent: '#ffd36b', lifetime: 1100 },
   smoke: { accent: '#ffffff', lifetime: 1800 },
   bubble: { accent: '#ffffff', lifetime: 1600 },
+  raindrop: { accent: '#ffffff', lifetime: 2400 },
+  waterfilm: { accent: '#ffffff', lifetime: 2800 },
 }
 
 export interface BrushStyle {
@@ -153,6 +161,13 @@ const hash = (n: number) => {
   return s - Math.floor(s)
 }
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+/** 一维值噪声，0..1 */
+const noise = (x: number) => {
+  const i = Math.floor(x)
+  const u = (x - i) * (x - i) * (3 - 2 * (x - i))
+  return hash(i) * (1 - u) + hash(i + 1) * u
+}
+const easeOutBack = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
 
 /* ================= 采样 ================= */
 
@@ -215,6 +230,10 @@ interface Frame {
   A: (s: Sample) => number
   /** 采样点画下后经过的毫秒；减少动态效果时为 0 */
   age: (s: Sample) => number
+  /** 每个采样点附近的手速，像素/毫秒 */
+  v: Float32Array
+  /** 笔画总长 */
+  D: number
 }
 
 type Ctx = CanvasRenderingContext2D
@@ -318,6 +337,223 @@ function segments(ctx: Ctx, f: Frame, fn: (s: Sample, n: number, wave: number, s
   ctx.globalAlpha = 1
 }
 
+/** 透明度随采样点变化的折线 */
+function poly(ctx: Ctx, f: Frame, opt: { w: number; col: string; alpha: (s: Sample) => number; off?: (s: Sample, i: number) => number; chunk?: number }) {
+  const { S } = f
+  const chunk = opt.chunk ?? 4
+  const cap = ctx.lineCap
+  ctx.lineCap = 'butt'
+  ctx.lineWidth = opt.w
+  ctx.strokeStyle = opt.col
+  for (let i = 0; i < S.length - 1; i += chunk) {
+    const e = Math.min(S.length - 1, i + chunk)
+    const al = opt.alpha(S[(i + e) >> 1])
+    if (al <= 0.003) continue
+    ctx.globalAlpha = al
+    ctx.beginPath()
+    for (let j = i; j <= e; j++) {
+      const s = S[j]
+      const o = opt.off ? opt.off(s, j) : 0
+      j === i ? ctx.moveTo(s.x + s.nx * o, s.y + s.ny * o) : ctx.lineTo(s.x + s.nx * o, s.y + s.ny * o)
+    }
+    ctx.stroke()
+  }
+  ctx.globalAlpha = 1
+  ctx.lineCap = cap
+}
+
+/** 变宽色带：整块多边形一次填充，没有分段接缝。消退靠收窄宽度而不是降低透明度 */
+function ribbon(ctx: Ctx, S: Sample[], w: (s: Sample, i: number) => number, col: string, off?: (s: Sample, i: number) => number) {
+  const n = S.length
+  if (n < 2) return
+  ctx.beginPath()
+  for (let i = 0; i < n; i++) {
+    const s = S[i]
+    const h = w(s, i) / 2
+    const o = off ? off(s, i) : 0
+    i ? ctx.lineTo(s.x + s.nx * (o + h), s.y + s.ny * (o + h)) : ctx.moveTo(s.x + s.nx * (o + h), s.y + s.ny * (o + h))
+  }
+  for (let i = n - 1; i >= 0; i--) {
+    const s = S[i]
+    const h = w(s, i) / 2
+    const o = off ? off(s, i) : 0
+    ctx.lineTo(s.x + s.nx * (o - h), s.y + s.ny * (o - h))
+  }
+  ctx.closePath()
+  ctx.fillStyle = col
+  ctx.fill()
+}
+
+/* ---- 樱花 ---- */
+
+/** 樱花瓣：根部在原点，沿 +x 伸出，尖端有缺口 */
+function petalShape(ctx: Ctx, len: number) {
+  const W = len * 0.46
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.bezierCurveTo(len * 0.28, -W * 1.1, len * 0.78, -W * 1.05, len, -W * 0.36)
+  ctx.quadraticCurveTo(len * 0.92, -W * 0.06, len * 0.83, 0)
+  ctx.quadraticCurveTo(len * 0.92, W * 0.06, len, W * 0.36)
+  ctx.bezierCurveTo(len * 0.78, W * 1.05, len * 0.28, W * 1.1, 0, 0)
+  ctx.closePath()
+}
+
+/** flip 是绕花瓣长轴翻转的余弦，负数时看到背面 */
+function petal(ctx: Ctx, x: number, y: number, len: number, rot: number, flip: number, C: RGB, a: number) {
+  if (a <= 0.01 || len <= 0.5) return
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(rot)
+  ctx.scale(1, flip)
+  const back = flip < 0
+  const g = ctx.createLinearGradient(0, 0, len, 0)
+  g.addColorStop(0, rgb(lerp(C, BLACK, back ? 0.14 : 0.02), a))
+  g.addColorStop(0.5, rgb(lerp(C, WHITE, back ? 0.25 : 0.42), a))
+  g.addColorStop(1, rgb(lerp(C, WHITE, back ? 0.45 : 0.74), a))
+  petalShape(ctx, len)
+  ctx.fillStyle = g
+  ctx.fill()
+  ctx.strokeStyle = rgb(lerp(C, BLACK, 0.1), 0.22 * a)
+  ctx.lineWidth = 0.5
+  line(ctx, len * 0.05, 0, len * 0.6, 0)
+  ctx.restore()
+}
+
+/** 飘落花瓣的翻转量 */
+function tumble(seed: number, age: number, rate = 1) {
+  const c = Math.cos(age * (2 + 2.4 * hash(seed + 6)) * rate + seed * 7)
+  return (c < 0 ? -1 : 1) * (0.18 + 0.82 * Math.abs(c))
+}
+
+/** 五瓣樱花；attached 返回 false 的花瓣已经脱落，不画在花上 */
+function flower(ctx: Ctx, x: number, y: number, r: number, rot: number, f: Frame, a: number, attached: (k: number) => boolean) {
+  const { C, Ac, m } = f
+  for (let k = 0; k < 5; k++) if (attached(k)) petal(ctx, x, y, r, rot + (k * TAU) / 5, 1, C, a)
+  ctx.strokeStyle = rgb(lerp(C, BLACK, 0.3), 0.7 * a)
+  ctx.lineWidth = 0.6
+  for (let k = 0; k < 7; k++) {
+    const an = rot + k * 0.9 + 0.3
+    const ex = x + Math.cos(an) * r * 0.42
+    const ey = y + Math.sin(an) * r * 0.42
+    line(ctx, x, y, ex, ey)
+    dot(ctx, ex, ey, 0.8 * Math.max(0.8, m * 0.7), rgb(Ac, a))
+  }
+  dot(ctx, x, y, r * 0.14, rgb(lerp(C, BLACK, 0.3), a))
+}
+
+/* ---- 墨 ---- */
+
+/** 毛笔宽度：慢处饱满、快处变细；起笔顿一下，笔尖收锋 */
+function inkWidths(f: Frame, base = 2.2, gain = 6, press = 3, taper = 16) {
+  const { S, v, m, D } = f
+  const n = S.length
+  let W = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const s = S[i]
+    const w = base + gain * Math.exp(-v[i] * 0.9) + press * Math.exp(-s.d / (7 * m))
+    W[i] = w * m * (0.2 + 0.8 * Math.sqrt(clamp01((D - s.d) / (taper * m))))
+  }
+  for (let p = 0; p < 3; p++) {
+    const X = new Float32Array(n)
+    for (let i = 0; i < n; i++) X[i] = (W[Math.max(0, i - 1)] + 2 * W[i] + W[Math.min(n - 1, i + 1)]) / 4
+    W = X
+  }
+  return W
+}
+
+/* ---- 水 ---- */
+
+function dropShape(ctx: Ctx, r: number, ry: number) {
+  ctx.beginPath()
+  if (ry <= r * 1.05) {
+    ctx.ellipse(0, 0, r, ry, 0, 0, TAU)
+    return
+  }
+  ctx.moveTo(0, -ry)
+  ctx.bezierCurveTo(r * 0.55, -ry * 0.6, r, -r * 0.5, r, 0)
+  ctx.arc(0, 0, r, 0, Math.PI)
+  ctx.bezierCurveTo(-r, -r * 0.5, -r * 0.55, -ry * 0.6, 0, -ry)
+  ctx.closePath()
+}
+
+/**
+ * 玻璃上的水珠。浮层看不到背后的桌面，没法做真折射，
+ * 用边缘偏暗、底部亮斑、左上镜面高光来表现：水珠把背后的光折走、再倒折到下方。
+ * dir 是运动方向，stretch > 1 时拉成水滴，尾巴朝反方向；光照始终按屏幕左上方算。
+ */
+function waterDrop(ctx: Ctx, x: number, y: number, r: number, C: RGB, a: number, dir = Math.PI / 2, stretch = 1) {
+  if (r <= 0.25 || a <= 0.01) return
+  if (r < 1.5 && stretch <= 1.05) {
+    dot(ctx, x, y + r * 0.25, r, `rgba(0,0,0,${0.3 * a})`)
+    dot(ctx, x, y + r * 0.12, r * 0.72, rgb(lerp(C, WHITE, 0.45), 0.6 * a))
+    dot(ctx, x - r * 0.3, y - r * 0.3, r * 0.34, `rgba(255,255,255,${0.9 * a})`)
+    return
+  }
+  const th = dir - Math.PI / 2
+  const c = Math.cos(th)
+  const sn = Math.sin(th)
+  // 屏幕方向换算到旋转后的局部坐标
+  const local = (px: number, py: number): [number, number] => [px * c + py * sn, -px * sn + py * c]
+  const ry = r * stretch
+  ctx.save()
+  ctx.translate(x, y + r * 0.16)
+  ctx.rotate(th)
+  dropShape(ctx, r * 1.07, ry * 1.07)
+  ctx.fillStyle = `rgba(0,0,0,${0.3 * a})`
+  ctx.fill()
+  ctx.restore()
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(th)
+  dropShape(ctx, r, ry)
+  const [ux, uy] = local(0, -1)
+  const g = ctx.createLinearGradient(ux * ry, uy * ry, -ux * r, -uy * r)
+  g.addColorStop(0, `rgba(0,0,0,${0.3 * a})`)
+  g.addColorStop(0.5, rgb(C, 0.12 * a))
+  g.addColorStop(1, rgb(lerp(C, WHITE, 0.55), 0.8 * a))
+  ctx.fillStyle = g
+  ctx.fill()
+  ctx.lineWidth = 0.6
+  ctx.strokeStyle = `rgba(255,255,255,${0.22 * a})`
+  ctx.stroke()
+  const [hx, hy] = local(-r * 0.34, -r * 0.38)
+  ctx.fillStyle = `rgba(255,255,255,${0.92 * a})`
+  ctx.beginPath()
+  ctx.ellipse(hx, hy, r * 0.27, r * 0.17, -0.6 - th, 0, TAU)
+  ctx.fill()
+  const [bx, by] = local(r * 0.1, r * 0.62)
+  ctx.fillStyle = rgb(lerp(C, WHITE, 0.8), 0.45 * a)
+  ctx.beginPath()
+  ctx.ellipse(bx, by, r * 0.38, r * 0.13, -th, 0, TAU)
+  ctx.fill()
+  ctx.restore()
+}
+
+/** 水痕：暗边、水体、背光侧亮带、迎光侧高光四层，W 是每个采样点的宽度 */
+function rivulet(ctx: Ctx, S: Sample[], W: ArrayLike<number>, C: RGB) {
+  if (S.length < 2) return
+  // 法线偏向右下（背光侧）的程度
+  const k = (s: Sample) => s.nx * 0.6 + s.ny * 0.8
+  ribbon(ctx, S, (_s, i) => W[i] * 1.3, 'rgba(0,0,0,0.24)', (s, i) => W[i] * 0.14 * k(s))
+  ribbon(ctx, S, (_s, i) => W[i], rgb(lerp(C, WHITE, 0.25), 0.3))
+  ribbon(ctx, S, (_s, i) => W[i] * 0.26, rgb(lerp(C, WHITE, 0.7), 0.55), (s, i) => W[i] * 0.3 * k(s))
+  ribbon(ctx, S, (_s, i) => W[i] * 0.24, 'rgba(255,255,255,0.85)', (s, i) => -W[i] * 0.28 * k(s))
+}
+
+/** 顺玻璃滑下的水珠留下的细水痕 */
+function dripTrail(ctx: Ctx, pts: [number, number][], C: RGB, w: number, a: number) {
+  ctx.globalAlpha = a
+  ctx.lineWidth = w
+  ctx.strokeStyle = rgb(lerp(C, WHITE, 0.3), 0.35)
+  ctx.beginPath()
+  pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+  ctx.stroke()
+  ctx.lineWidth = w * 0.35
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)'
+  ctx.stroke()
+  ctx.globalAlpha = 1
+}
+
 /* ================= 笔刷 ================= */
 
 const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
@@ -342,26 +578,6 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
     })
   },
 
-  ink(ctx, f) {
-    segments(ctx, f, (s, _n, wave, seg) => {
-      const spread = 2 + 4 * Math.sin(s.u * Math.PI) ** 2
-      for (const j of [-1, -0.5, 0.2, 1]) seg(j === 0.2 ? 2.6 : 1.4, rgb(f.C), j * spread + wave * 0.6)
-    })
-  },
-
-  petal(ctx, f) {
-    const { m } = f
-    segments(ctx, f, (s, n, _w, seg) => {
-      seg(0.8, rgb(f.C))
-      if (n % 8) return
-      const drop = f.age(s) * 0.019
-      for (let k = 0; k < 5; k++) {
-        const a = k * 1.256 + n + drop * 0.06
-        dot(ctx, s.x + 3 * Math.cos(a) * m, s.y + drop + 3 * Math.sin(a) * m, 2.4 * m, rgb(f.C))
-      }
-      dot(ctx, s.x, s.y + drop, 1.5 * m, rgb(f.Ac))
-    })
-  },
 
   ember(ctx, f) {
     const { m } = f
@@ -921,6 +1137,313 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
     }
     ctx.globalAlpha = 1
   },
+
+  /** 樱枝：笔迹长成有节的枝条，枝头开花或长花苞，松手后花瓣一片片脱落 */
+  branch(ctx, f) {
+    const { S, C, m, L } = f
+    const bark = lerp([92, 58, 52], C, 0.12)
+    const wob = (s: Sample) => (noise(s.d / 38) - 0.5) * 5 * m
+    // 先画的部分随时间长粗；消退时变细而不是变透明，避免分段接缝
+    ribbon(ctx, S, (s) => {
+      const g = f.reduced ? 1 : clamp01(f.age(s) / 700)
+      return (0.9 + 2.4 * (0.35 + 0.65 * g) * (1 - 0.55 * s.u)) * m * f.A(s) ** 0.7
+    }, rgb(bark), wob)
+    for (let i = 6; i < S.length - 2; i += 9) {
+      const s = S[i]
+      const al = f.A(s)
+      if (al <= 0) continue
+      const seed = i * 2.17
+      const age = f.age(s)
+      const grown = f.reduced ? 1 : clamp01(age / 500)
+      const side = hash(seed) < 0.5 ? -1 : 1
+      const o = wob(s)
+      const bx = s.x + s.nx * o
+      const by = s.y + s.ny * o
+      const ang = Math.atan2(s.ny * side + s.ty * 0.9, s.nx * side + s.tx * 0.9)
+      const len = (6 + 9 * hash(seed + 1)) * m * (1 - (1 - grown) ** 3)
+      const ex = bx + Math.cos(ang) * len
+      const ey = by + Math.sin(ang) * len
+      ctx.globalAlpha = al
+      ctx.strokeStyle = rgb(bark)
+      ctx.lineWidth = 1.1 * m * al ** 0.7
+      line(ctx, bx, by, ex, ey)
+      ctx.globalAlpha = 1
+      const bloom = f.reduced ? 1 : clamp01((age - 160) / 520)
+      if (bloom <= 0) continue
+      const open = Math.max(0, easeOutBack(bloom))
+      if (hash(seed + 2) < 0.7) {
+        const r = (5.5 + 2.5 * hash(seed + 3)) * m
+        const rot = hash(seed + 4) * TAU
+        const detach = (k: number) => L * (0.05 + 0.5 * hash(seed + k * 3.3))
+        const fallen = (k: number) => f.released >= 0 && f.released > detach(k)
+        flower(ctx, ex, ey, r * open, rot, f, al, (k) => !fallen(k))
+        for (let k = 0; k < 5; k++) {
+          if (!fallen(k)) continue
+          const t = (f.released - detach(k)) / 1000
+          const pa = rot + (k * TAU) / 5
+          const ps = seed + k * 5.1
+          const x = ex + Math.cos(pa) * r * 0.4 + Math.sin(t * 2.5 + ps) * 7 * m * Math.min(1, t * 2) + t * 10 * m
+          const y = ey + Math.sin(pa) * r * 0.4 + (16 * t * t + 6 * t) * m
+          petal(ctx, x, y, r, pa + t * (hash(ps) < 0.5 ? -2 : 2), tumble(ps, t, 1.4), C, Math.sqrt(al))
+        }
+      } else {
+        ctx.save()
+        ctx.translate(ex, ey)
+        ctx.rotate(ang)
+        ctx.scale(open, open)
+        ctx.fillStyle = rgb(lerp(C, BLACK, 0.06), al)
+        ctx.beginPath()
+        ctx.ellipse(2 * m, 0, 2.8 * m, 1.9 * m, 0, 0, TAU)
+        ctx.fill()
+        ctx.fillStyle = rgb(lerp(bark, [90, 120, 60], 0.4), al)
+        ctx.beginPath()
+        ctx.ellipse(0, 0, 1.4 * m, 1.6 * m, 0, 0, TAU)
+        ctx.fill()
+        ctx.restore()
+      }
+    }
+  },
+
+  /** 花吹雪：手势带起一阵风，花瓣顺着划动方向被吹散 */
+  petalstorm(ctx, f) {
+    const { S, C, Ac, m, clock } = f
+    poly(ctx, f, { w: 9 * m, col: rgb(C, 0.09), alpha: f.A })
+    poly(ctx, f, { w: 2.2 * m, col: rgb(lerp(C, WHITE, 0.25), 0.65), alpha: f.A })
+    for (let i = 0; i < S.length; i += 2) {
+      const seed = i * 1.37
+      if (hash(seed) < 0.45) continue
+      const s = S[i]
+      // 花瓣比风痕消失得晚
+      const al = Math.sqrt(f.A(s))
+      if (al <= 0) continue
+      const age = f.age(s) / 1000
+      const go = (1 - Math.exp(-age * 2.4)) * (18 + 40 * hash(seed + 1)) * m
+      const spread = (hash(seed + 2) - 0.5) * (4 + 36 * (1 - Math.exp(-age * 1.6))) * m
+      const x = s.x + s.tx * go + s.nx * spread + Math.sin(age * 3 + seed) * 3 * m * age
+      const y = s.y + s.ty * go + s.ny * spread + 9 * age * age * m
+      const spin = (hash(seed + 6) < 0.5 ? -1 : 1) * (2 + 2 * hash(seed + 7))
+      const rot = Math.atan2(s.ty, s.tx) + (hash(seed + 3) - 0.5) * 1.6 + spin * age
+      const pop = f.reduced ? 1 : clamp01(age / 0.12)
+      petal(ctx, x, y, (4 + 3.5 * hash(seed + 4)) * m * pop, rot, tumble(seed, age, 1.6), C, al)
+      if (hash(seed + 5) > 0.86) {
+        const twinkle = f.reduced ? 1 : 0.5 + 0.5 * Math.sin(clock * 0.012 + seed * 9)
+        dot(ctx, x + 6 * m, y - 4 * m, 1.1 * m, rgb(Ac, al * twinkle))
+      }
+    }
+  },
+
+  /** 毛笔：慢处饱满、快处飞白，起笔顿、收笔出锋；消退时边上的笔毛先干掉 */
+  brush(ctx, f) {
+    const { S, C, m } = f
+    const W = inkWidths(f)
+    const A = S.map(f.A)
+    const fade = (a: number) => (a <= 0 ? 0 : a ** 0.6)
+    const dry = S.map((_s, i) => clamp01((f.v[i] - 1.1) * 0.45))
+    ribbon(ctx, S, (_s, i) => W[i] * 0.62 * (1 - dry[i] * 0.55) * fade(A[i]), rgb(C))
+    // 笔毛各自成线，快处断开形成飞白；笔毛不透明，重叠处没有接缝
+    const N = 9
+    for (let k = 0; k < N; k++) {
+      const off = k / (N - 1) - 0.5
+      const edge = Math.abs(off) * 2
+      ctx.strokeStyle = rgb(lerp(C, WHITE, 0.05 + 0.28 * edge * hash(k * 1.7 + 2)))
+      ctx.lineWidth = (0.8 + 0.6 * hash(k * 3.1)) * m
+      ctx.beginPath()
+      let pen = false
+      for (let i = 0; i < S.length; i++) {
+        const s = S[i]
+        const q = Math.floor(s.d / (4 * m))
+        const keep = A[i] > 0 && hash(k * 13.7 + q * 0.71) > dry[i] * (0.3 + 1.1 * edge) + (1 - A[i]) * (0.4 + edge)
+        if (!keep) {
+          pen = false
+          continue
+        }
+        const o = off * W[i] * fade(A[i]) + (noise(s.d / 9 + k * 7) - 0.5) * 0.9 * m
+        pen ? ctx.lineTo(s.x + s.nx * o, s.y + s.ny * o) : ctx.moveTo(s.x + s.nx * o, s.y + s.ny * o)
+        pen = true
+      }
+      ctx.stroke()
+    }
+  },
+
+  /** 晕染：墨线落在宣纸上，墨晕向外渗开，边缘被纸纤维吸出细丝 */
+  wash(ctx, f) {
+    const { S, C, m } = f
+    const W = inkWidths(f, 1.6, 4.5, 2.5, 12)
+    ctx.fillStyle = rgb(lerp(C, WHITE, 0.15))
+    for (let i = 0; i < S.length; i += 2) {
+      const s = S[i]
+      const al = f.A(s)
+      if (al <= 0) continue
+      const spread = f.reduced ? 1 : 1 - Math.exp(-f.age(s) / 650)
+      const seed = i * 1.37
+      const r = (W[i] * 0.7 + (3 + 5 * hash(seed)) * m * spread) * (0.8 + 0.4 * hash(seed + 1))
+      const j = (hash(seed + 0.5) - 0.5) * 3 * m * spread
+      const ox = s.x + s.nx * j
+      const oy = s.y + s.ny * j
+      // 慢的地方墨更多
+      ctx.globalAlpha = al * 0.075 * (0.5 + 0.9 * Math.exp(-f.v[i] * 1.2))
+      ctx.beginPath()
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * TAU
+        const rr = r * (0.72 + 0.56 * hash(seed + k * 3.1))
+        k ? ctx.lineTo(ox + Math.cos(a) * rr, oy + Math.sin(a) * rr) : ctx.moveTo(ox + Math.cos(a) * rr, oy + Math.sin(a) * rr)
+      }
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.strokeStyle = rgb(C)
+    ctx.lineWidth = 0.5
+    for (let i = 1; i < S.length; i += 2) {
+      const seed = i * 2.71
+      if (hash(seed) > 0.4) continue
+      const s = S[i]
+      const al = f.A(s)
+      if (al <= 0) continue
+      const spread = f.reduced ? 1 : 1 - Math.exp(-f.age(s) / 500)
+      const side = hash(seed + 1) < 0.5 ? -1 : 1
+      const ang = Math.atan2(s.ny * side, s.nx * side) + (hash(seed + 2) - 0.5) * 1.4
+      const sx = s.x + s.nx * side * W[i] * 0.3
+      const sy = s.y + s.ny * side * W[i] * 0.3
+      const l = (2 + 7 * hash(seed + 3)) * m * spread + W[i] * 0.3
+      ctx.globalAlpha = al * 0.28
+      line(ctx, sx, sy, sx + Math.cos(ang) * l, sy + Math.sin(ang) * l)
+    }
+    ctx.globalAlpha = 1
+    ribbon(ctx, S, (s, i) => W[i] * 0.55 * (f.A(s) > 0 ? f.A(s) ** 0.6 : 0), rgb(C))
+  },
+
+  /** 硬笔：斜切笔尖，横细竖粗；新墨有湿润反光，急转处甩出墨点 */
+  nib(ctx, f) {
+    const { S, C, m, D } = f
+    const n = S.length
+    const bx = Math.cos(-0.75)
+    const by = Math.sin(-0.75)
+    const H = S.map((s, i) => {
+      const a = f.A(s)
+      if (a <= 0) return 0
+      return (2.3 + 1.2 * Math.exp(-f.v[i])) * m * a ** 0.6 * (0.45 + 0.55 * clamp01(s.d / (5 * m))) * (0.35 + 0.65 * clamp01((D - s.d) / (5 * m)))
+    })
+    // 两侧沿固定的笔尖方向偏移，而不是沿法线：横向走笔细、纵向走笔粗
+    ctx.beginPath()
+    for (let i = 0; i < n; i++) i ? ctx.lineTo(S[i].x + bx * H[i], S[i].y + by * H[i]) : ctx.moveTo(S[i].x + bx * H[i], S[i].y + by * H[i])
+    for (let i = n - 1; i >= 0; i--) ctx.lineTo(S[i].x - bx * H[i], S[i].y - by * H[i])
+    ctx.closePath()
+    ctx.fillStyle = rgb(C)
+    ctx.fill()
+    poly(ctx, f, { w: 0.8 * m, col: rgb(C), alpha: f.A })
+    dot(ctx, S[0].x, S[0].y, H[0] * 0.75, rgb(C))
+    if (!f.down) dot(ctx, S[n - 1].x + 0.5 * m, S[n - 1].y + 0.6 * m, H[n - 1] * 0.9, rgb(C))
+    if (!f.reduced) {
+      poly(ctx, f, {
+        w: 0.9 * m, col: 'rgba(255,255,255,0.5)',
+        off: (s, i) => -H[i] * 0.4 * Math.abs(s.nx * bx + s.ny * by),
+        alpha: (s) => f.A(s) * clamp01(1 - f.age(s) / 650),
+      })
+    }
+    for (let i = 3; i < n - 3; i += 3) {
+      const a = S[i - 3]
+      const b = S[i + 3]
+      const cross = a.tx * b.ty - a.ty * b.tx
+      if (Math.abs(cross) < 0.55 || f.v[i] < 0.7 || hash(i * 0.9) > 0.6) continue
+      const s = S[i]
+      const al = f.A(s)
+      if (al <= 0) continue
+      const out = cross > 0 ? -1 : 1
+      for (let k = 0; k < 3; k++) {
+        const d = H[i] + (3 + 9 * hash(i + k * 3.7)) * m
+        const sp = (hash(i + k * 1.3) - 0.5) * 6 * m
+        dot(ctx, s.x + s.nx * out * d + s.tx * sp, s.y + s.ny * out * d + s.ty * sp, (0.5 + 0.9 * hash(i + k)) * m, rgb(C, al))
+      }
+    }
+  },
+
+  /** 流珠：笔尖一颗水珠拖出水痕，水痕断成小水珠；松手后水珠顺玻璃滑下 */
+  raindrop(ctx, f) {
+    const { S, C, m } = f
+    const n = S.length
+    const W = S.map((s) => {
+      const wet = f.reduced ? 1 : 0.25 + 0.75 * Math.exp(-f.age(s) / 650)
+      return m * (1.5 + 1.7 * noise(s.d / 22 + 3)) * wet * Math.min(1, f.A(s) * 1.4) * clamp01(s.d / (6 * m))
+    })
+    rivulet(ctx, S, W, C)
+    for (let i = 0; i < n; i += 2) {
+      const seed = i * 1.913
+      if (hash(seed) < 0.5) continue
+      const s = S[i]
+      const al = f.A(s)
+      if (al <= 0) continue
+      const age = f.age(s)
+      const g = f.reduced ? 1 : clamp01((age - 120 - 380 * hash(seed + 1)) / 260)
+      if (g <= 0) continue
+      const big = hash(seed + 2) > 0.9
+      const r = (big ? 2 + 1.2 * hash(seed + 3) : 0.6 + 1.1 * hash(seed + 3) ** 2) * m * g
+      const lat = (hash(seed + 4) - 0.5) * 4.5 * m
+      const x = s.x + s.nx * lat
+      const y0 = s.y + s.ny * lat
+      const t = big && !f.reduced ? Math.max(0, (age - 900 - 700 * hash(seed + 5)) / 1000) : 0
+      const y = y0 + 30 * t * t * m
+      if (t > 0) {
+        ctx.strokeStyle = `rgba(255,255,255,${0.28 * al})`
+        ctx.lineWidth = 0.8 * m
+        line(ctx, x, y0, x, y - r)
+      }
+      waterDrop(ctx, x, y, r, C, al, Math.PI / 2, 1 + Math.min(0.7, t * 2))
+    }
+    const tip = S[n - 1]
+    if (f.down) {
+      waterDrop(ctx, tip.x, tip.y, 3.4 * m, C, 1, Math.atan2(tip.ty, tip.tx), 1.5)
+      return
+    }
+    const al = f.A(tip)
+    if (al <= 0) return
+    const t = f.reduced ? 0 : f.released / 1000
+    const pts: [number, number][] = []
+    for (let k = 0; k <= 10; k++) {
+      const q = (t * k) / 10
+      pts.push([tip.x + Math.sin(q * 7) * 1.2 * m, tip.y + (26 * q * q + 10 * q) * m])
+    }
+    dripTrail(ctx, pts, C, 1.5 * m, al)
+    const [hx, hy] = pts[pts.length - 1]
+    waterDrop(ctx, hx, hy, 3.1 * m, C, al, Math.PI / 2, 1.2 + Math.min(0.5, t))
+  },
+
+  /** 水膜：手指擦过沾水的玻璃，水膜收缩成大小不一的水珠，最大的几颗滑落 */
+  waterfilm(ctx, f) {
+    const { S, C, m } = f
+    const BW = 13 * m
+    const film = S.map((s) => f.A(s) * (f.reduced ? 1 : Math.max(0, 1 - f.age(s) / 1300)))
+    const Wf = (s: Sample, i: number) => BW * Math.sqrt(film[i]) * clamp01(s.d / (8 * m) + 0.3)
+    const lightSide = (s: Sample) => Math.sign(s.nx * 0.6 + s.ny * 0.8 || 1)
+    ribbon(ctx, S, Wf, rgb(lerp(C, WHITE, 0.2), 0.13))
+    ribbon(ctx, S, (_s, i) => 1.8 * m * film[i], 'rgba(0,0,0,0.22)', (s, i) => Wf(s, i) * 0.48 * lightSide(s))
+    ribbon(ctx, S, (_s, i) => 1.1 * m * film[i], 'rgba(255,255,255,0.5)', (s, i) => -Wf(s, i) * 0.46 * lightSide(s))
+    for (let i = 0; i < S.length; i++) {
+      for (let j = 0; j < 2; j++) {
+        const seed = i * 3.17 + j * 1.11
+        if (hash(seed + 4) < 0.4) continue
+        const s = S[i]
+        const al = f.A(s)
+        if (al <= 0) continue
+        const age = f.age(s)
+        const g = f.reduced ? 1 : clamp01((age - 80 - 900 * hash(seed + 1)) / 350)
+        if (g <= 0) continue
+        const h = hash(seed + 3)
+        const big = h > 0.95
+        const r = (big ? 2.4 + 1.2 * hash(seed + 5) : 0.5 + 2 * h ** 3) * m * g
+        const lat = (hash(seed + 2) - 0.5) * BW * 0.9
+        const x = s.x + s.nx * lat
+        const y0 = s.y + s.ny * lat
+        const t = big && !f.reduced ? Math.max(0, (age - 1200 - 800 * hash(seed + 6)) / 1000) : 0
+        const y = y0 + (34 * t * t + 4 * t) * m
+        if (t > 0) {
+          ctx.strokeStyle = `rgba(255,255,255,${0.3 * al})`
+          ctx.lineWidth = 0.9 * m
+          line(ctx, x, y0, x, y - r)
+        }
+        waterDrop(ctx, x, y, r, C, al, Math.PI / 2, 1 + Math.min(0.8, t * 2))
+      }
+    }
+  },
 }
 
 /**
@@ -931,6 +1454,31 @@ export function drawStroke(ctx: Ctx, stroke: Stroke, now: number, reduced = fals
   const { style } = stroke
   const S = resample(stroke.points, 3)
   if (S.length < 2) return
+  const n = S.length
+  // 平滑切线：resample 的切线按原始折线逐段取，转角处会突变，变宽色带在那里会出现缺口
+  const T = S.map((s) => [s.tx, s.ty])
+  for (let i = 0; i < n; i++) {
+    let tx = 0
+    let ty = 0
+    for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) {
+      tx += T[j][0]
+      ty += T[j][1]
+    }
+    const l = Math.hypot(tx, ty)
+    if (l > 1e-6) {
+      const s = S[i]
+      s.tx = tx / l
+      s.ty = ty / l
+      s.nx = -s.ty
+      s.ny = s.tx
+    }
+  }
+  const v = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const a = S[Math.max(0, i - 4)]
+    const b = S[Math.min(n - 1, i + 4)]
+    v[i] = b.t > a.t ? (b.d - a.d) / (b.t - a.t) : 0
+  }
   const L = effectiveLifetime(style, reduced)
   const C = parseHex(colorOverride ?? style.color)
   const Ac = colorOverride ? lerp(C, WHITE, 0.45) : parseHex(style.accent, WHITE)
@@ -947,6 +1495,8 @@ export function drawStroke(ctx: Ctx, stroke: Stroke, now: number, reduced = fals
     reduced,
     A: (s) => fadeAlpha(down, end, now, L, s.u),
     age: (s) => (reduced ? 0 : Math.max(0, now - s.t)),
+    v,
+    D: S[n - 1].d,
   }
   ctx.save()
   ctx.lineCap = 'round'

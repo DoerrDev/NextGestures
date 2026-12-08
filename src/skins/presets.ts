@@ -29,38 +29,49 @@ interface Preset {
   effects?: unknown
 }
 
-const PRESETS: Preset[] = [
-  { id: 'default', name: 'skinDefault', tones: ['light', 'dark'], css: '' },
-  {
-    id: 'paper',
-    appearance: { trailBrush: 'ink', trailColor: '#934b33', glowBlur: 0, hintColor: '#30251b', hintBackground: '#fff8e9', hintBorder: '#cdbda6', hintFont: 'serif', gridColor: '#d8c5a9' },
-    name: 'skinPaper',
-    tones: ['light'],
-    css: `:root {
+/** 同一套界面配不同笔刷的几款预设共用这些 CSS */
+const PAPER_CSS = `:root {
   --bg: #f6f1e7; --surface: #fffcf5; --surface-2: #f9f4ea; --hover: #f1e9da;
   --line: #e6dccb; --line-strong: #d6c8b0;
   --text: #2b2620; --text-2: #6b5f50; --text-3: #a39684; --text-4: #cfc4b2;
   --accent: #b5532f; --accent-soft: #f6e4d8; --accent-line: #e5b9a0;
   --mica: #ece4d4; --mica-a: rgba(214, 170, 120, 0.35); --mica-b: rgba(190, 150, 110, 0.28);
   --r: 4px; --r-lg: 6px;
-}`,
-    effects: { transition: 'fade' },
-  },
-  {
-    id: 'sakura',
-    appearance: { trailBrush: 'petal', trailColor: '#e0577f', trailAccent: '#ffe3a4' },
-    name: 'skinSakura',
-    tones: ['light'],
-    css: `:root {
+}`
+const PAPER_HINT = { glowBlur: 0, hintColor: '#30251b', hintBackground: '#fff8e9', hintBorder: '#cdbda6', hintFont: 'serif', gridColor: '#d8c5a9' } as const
+
+const SAKURA_CSS = `:root {
   --bg: #fbf3f5; --surface: #ffffff; --surface-2: #fdf7f9; --hover: #fbeaf0;
   --line: #f1dde4; --line-strong: #e6c4d0;
   --text: #2d1f25; --text-2: #7a5866; --text-3: #b394a1; --text-4: #dcc6cf;
   --accent: #e0577f; --accent-soft: #fde6ee; --accent-line: #f4b5c9;
   --mica: #f6e8ed; --mica-a: rgba(244, 170, 196, 0.45); --mica-b: rgba(210, 180, 240, 0.35);
   --r: 10px; --r-lg: 16px;
-}`,
-    effects: { background: { type: 'bubbles', color: '#f4a6c0', count: 22, speed: 0.6, opacity: 0.45 }, transition: 'rise' },
-  },
+}`
+const SAKURA_EFFECTS = { background: { type: 'bubbles', color: '#f4a6c0', count: 22, speed: 0.6, opacity: 0.45 }, transition: 'rise' }
+
+/** 雨夜车窗：深蓝灰的玻璃，远处是暖色街灯 */
+const RAIN_CSS = `:root {
+  --bg: #0f141b; --surface: #151c25; --surface-2: #1a232e; --hover: #202b38;
+  --line: #263240; --line-strong: #33424f;
+  --text: #e4ecf4; --text-2: #9fb0c2; --text-3: #6a7c8f; --text-4: #3b4856;
+  --accent: #7cc4ff; --accent-soft: #16304a; --accent-line: #2a5478; --on-accent: #071420;
+  --ok: #6fdcb0;
+  --mica: #0b1016; --mica-a: rgba(80, 140, 220, 0.22); --mica-b: rgba(255, 170, 90, 0.12);
+  --r: 10px; --r-lg: 14px;
+}`
+const RAIN_HINT = { trailColor: '#bfe3ff', trailAccent: '#ffffff', hintColor: '#e4ecf4', hintBackground: '#101820ee', hintBorder: '#7cc4ff', hintRadius: 12, gridColor: '#2a3644' } as const
+const RAIN_EFFECTS = { background: { type: 'stars', color: '#9cc8f2', count: 20, speed: 0.3, opacity: 0.35 }, transition: 'fade' }
+
+const PRESETS: Preset[] = [
+  { id: 'default', name: 'skinDefault', tones: ['light', 'dark'], css: '' },
+  { id: 'paper', name: 'skinPaper', tones: ['light'], css: PAPER_CSS, appearance: { trailBrush: 'brush', trailColor: '#2b2620', ...PAPER_HINT }, effects: { transition: 'fade' } },
+  { id: 'paper-wash', name: 'skinPaperWash', tones: ['light'], css: PAPER_CSS, appearance: { trailBrush: 'wash', trailColor: '#2b2620', ...PAPER_HINT }, effects: { transition: 'fade' } },
+  { id: 'paper-nib', name: 'skinPaperNib', tones: ['light'], css: PAPER_CSS, appearance: { trailBrush: 'nib', trailColor: '#1f3a5f', ...PAPER_HINT }, effects: { transition: 'fade' } },
+  { id: 'sakura', name: 'skinSakura', tones: ['light'], css: SAKURA_CSS, appearance: { trailBrush: 'branch', trailColor: '#e0577f', trailAccent: '#ffe3a4' }, effects: SAKURA_EFFECTS },
+  { id: 'sakura-storm', name: 'skinSakuraStorm', tones: ['light'], css: SAKURA_CSS, appearance: { trailBrush: 'petalstorm', trailColor: '#e0577f', trailAccent: '#ffe3a4' }, effects: SAKURA_EFFECTS },
+  { id: 'rain', name: 'skinRain', tones: ['dark'], css: RAIN_CSS, appearance: { trailBrush: 'raindrop', ...RAIN_HINT }, effects: RAIN_EFFECTS },
+  { id: 'rain-film', name: 'skinRainFilm', tones: ['dark'], css: RAIN_CSS, appearance: { trailBrush: 'waterfilm', ...RAIN_HINT }, effects: RAIN_EFFECTS },
   {
     id: 'forest',
     appearance: { trailBrush: 'firefly', trailColor: '#9be37a', trailAccent: '#fffbe0' },

@@ -203,8 +203,11 @@ const BRUSH_INFO: Record<BrushId, [string, string, string]> = {
   solid: ['普通实线（默认）', '普通實線（預設）', 'plain solid line (default)'],
   comet: ['彗星拖尾：尾部随时间收细，点缀色亮点追随笔尖', '彗星拖尾：尾部隨時間收細，點綴色亮點追隨筆尖', 'comet: the tail thins over time, accent sparks follow the tip'],
   blade: ['银刃划痕：中段宽两端收尖，点缀色是内侧锋线', '銀刃劃痕：中段寬兩端收尖，點綴色是內側鋒線', 'blade: wide in the middle, sharp ends, accent is the inner edge line'],
-  ink: ['飞白墨迹：几道墨丝随转折起伏，留出飞白', '飛白墨跡：幾道墨絲隨轉折起伏，留出飛白', 'dry-brush ink: several ink strands that swell and leave gaps'],
-  petal: ['落樱：五瓣小花沿轨迹绽开并缓缓飘落，点缀色是花心', '落櫻：五瓣小花沿軌跡綻開並緩緩飄落，點綴色是花心', 'petals: five-petal blossoms that drift down, accent is the flower center'],
+  branch: ['樱枝：笔迹长成由粗到细的枝条，枝头开出樱花和花苞，松手后花瓣一片片脱落飘走；主色是花瓣，点缀色是花蕊', '櫻枝：筆跡長成由粗到細的枝條，枝頭開出櫻花和花苞，放開後花瓣一片片脫落飄走；主色是花瓣，點綴色是花蕊', 'cherry branch: the stroke grows into a branch with blossoms and buds, petals fall off after release; main is the petals, accent is the stamens'],
+  petalstorm: ['花吹雪：手势带起一阵风，樱花瓣顺着划动方向翻飞吹散，轨迹是一道淡色风痕，点缀色是闪光', '花吹雪：手勢帶起一陣風，櫻花瓣順著劃動方向翻飛吹散，軌跡是一道淡色風痕，點綴色是閃光', 'petal storm: a gust that blows tumbling cherry petals along the stroke over a faint wind streak, accent is the sparkles'],
+  brush: ['毛笔：按手速变粗细，慢处饱满、快处飞白，起笔顿、收笔出锋；只用主色，适合深色墨', '毛筆：按手速變粗細，慢處飽滿、快處飛白，起筆頓、收筆出鋒；只用主色，適合深色墨', 'calligraphy brush: width follows hand speed, full when slow and dry-brushed when fast, pressed start and pointed finish; main color only, suits dark ink'],
+  wash: ['晕染：墨线落在宣纸上，墨晕慢慢向外渗开，边缘被纸纤维吸出细丝；只用主色', '暈染：墨線落在宣紙上，墨暈慢慢向外滲開，邊緣被紙纖維吸出細絲；只用主色', 'ink wash: an ink line that slowly bleeds into the paper with fibrous edges; main color only'],
+  nib: ['硬笔：斜切笔尖的钢笔书法，横细竖粗，新墨有湿润反光，急转处甩出墨点；只用主色', '硬筆：斜切筆尖的鋼筆書法，橫細豎粗，新墨有濕潤反光，急轉處甩出墨點；只用主色', 'broad nib: italic pen calligraphy, thin across and thick down, wet sheen on fresh ink and splatter on sharp turns; main color only'],
   ember: ['余烬：火线带出上浮的火星，点缀色是火星', '餘燼：火線帶出上浮的火星，點綴色是火星', 'embers: a fire line with rising sparks, accent is the sparks'],
   lightning: ['电弧：不断重新放电的闪烁电弧，随机分叉，笔尖迸火花，点缀色是白芯', '電弧：不斷重新放電的閃爍電弧，隨機分叉，筆尖迸火花，點綴色是白芯', 'lightning: a flickering, re-striking arc with random forks and tip sparks, accent is the hot core'],
   pearl: ['珠链：大小珍珠交替串起，点缀色是高光', '珠鏈：大小珍珠交替串起，點綴色是高光', 'pearls: alternating large and small pearls, accent is the highlight'],
@@ -225,6 +228,8 @@ const BRUSH_INFO: Record<BrushId, [string, string, string]> = {
   flame: ['火焰：一路燃起摇曳的火舌，主色是外焰，点缀色是焰心', '火焰：一路燃起搖曳的火舌，主色是外焰，點綴色是焰心', 'flame: flickering flame tongues, main is the outer flame, accent is the core'],
   smoke: ['烟雾：一缕缕上升膨胀的轻烟', '煙霧：一縷縷上升膨脹的輕煙', 'smoke: wisps that rise, swell and drift apart'],
   bubble: ['气泡：上浮摇摆并破裂的泡泡，点缀色是高光', '氣泡：上浮搖擺並破裂的泡泡，點綴色是高光', 'bubbles: wobbling bubbles that rise and pop, accent is the highlight'],
+  raindrop: ['流珠：像雨天车窗，笔尖一颗水珠拖出水痕，水痕断成小水珠，松手后水珠顺玻璃滑下；主色是水的色调，浅色最好', '流珠：像雨天車窗，筆尖一顆水珠拖出水痕，水痕斷成小水珠，放開後水珠順玻璃滑下；主色是水的色調，淺色最好', 'raindrop: like a rainy car window, a drop at the tip leaves a wet trail that beads up and slides down after release; main is the water tint, light colors work best'],
+  waterfilm: ['水膜：手指擦过沾水的玻璃留下一片水膜，随后收缩成大小不一的水珠，大的会滑落；主色是水的色调，浅色最好', '水膜：手指擦過沾水的玻璃留下一片水膜，隨後收縮成大小不一的水珠，大的會滑落；主色是水的色調，淺色最好', 'water film: a finger wiped across wet glass leaves a film that shrinks into droplets, big ones slide down; main is the water tint, light colors work best'],
 }
 
 const BRUSH_HEAD: [string, string, string] = [
@@ -267,6 +272,6 @@ export function buildSkinPrompt(dir: string, style: string): string {
   const prompt = lang === 'en' ? EN(dir, s) : lang === 'zh-TW' ? ZH_TW(dir, s) : ZH_CN(dir, s)
   const col = lang === 'en' ? 2 : lang === 'zh-TW' ? 1 : 0
   return prompt + '\n\n' + intro
-    + '\n{"appearance":{"trailBrush":"petal","trailColor":"#e0577f","trailAccent":"#ffe3a4","trailWidth":3,"hintRadius":10}}\n'
+    + '\n{"appearance":{"trailBrush":"branch","trailColor":"#e0577f","trailAccent":"#ffe3a4","trailWidth":3,"hintRadius":10}}\n'
     + appearanceGuide() + '\n\n' + brushGuide(col)
 }

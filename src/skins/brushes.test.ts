@@ -17,9 +17,14 @@ describe('brush fields in skin.json', () => {
   })
 
   it('keeps valid fields when another one is out of range', () => {
-    const { appearance, warnings } = parseAppearance({ trailBrush: 'petal', trailLifetime: 9999, trailAccent: 'gold' })
-    expect(appearance).toEqual({ trailBrush: 'petal' })
+    const { appearance, warnings } = parseAppearance({ trailBrush: 'branch', trailLifetime: 9999, trailAccent: 'gold' })
+    expect(appearance).toEqual({ trailBrush: 'branch' })
     expect(warnings).toHaveLength(2)
+  })
+
+  it('maps retired brushes to their replacements instead of dropping to a solid line', () => {
+    expect(parseAppearance({ trailBrush: 'petal' })).toEqual({ appearance: { trailBrush: 'branch' }, warnings: [] })
+    expect(parseAppearance({ trailBrush: 'ink' })).toEqual({ appearance: { trailBrush: 'brush' }, warnings: [] })
   })
 })
 
@@ -34,8 +39,8 @@ describe('resolveTrail', () => {
   })
 
   it('uses brush defaults and drops the personal glow for non-solid brushes', () => {
-    const style = resolveTrail(personal, { trailBrush: 'petal' })
-    expect(style).toMatchObject({ brush: 'petal', color: '#0000ff', width: 4, glowBlur: 0, accent: '#ffe3a4', lifetime: 1400 })
+    const style = resolveTrail(personal, { trailBrush: 'branch' })
+    expect(style).toMatchObject({ brush: 'branch', color: '#0000ff', width: 4, glowBlur: 0, accent: '#ffe3a4', lifetime: 2200 })
     expect(resolveTrail(personal, { trailBrush: 'neon', glowBlur: 6, trailLifetime: 300 })).toMatchObject({ glowBlur: 6, lifetime: 300 })
   })
 })

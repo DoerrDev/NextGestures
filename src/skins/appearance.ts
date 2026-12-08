@@ -1,4 +1,4 @@
-import { BRUSH_DEFAULTS, BRUSH_IDS, MAX_LIFETIME, type BrushId } from './brushes'
+import { BRUSH_DEFAULTS, BRUSH_IDS, MAX_LIFETIME, RETIRED_BRUSHES, type BrushId } from './brushes'
 
 const hex = '#RGB / #RGBA / #RRGGBB / #RRGGBBAA'
 const fields = {
@@ -22,7 +22,9 @@ export function parseAppearance(raw: unknown) {
   const warnings: string[] = []
   if (raw === undefined) return { appearance, warnings }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { appearance, warnings: ['appearance (JSON object)'] }
-  for (const [name, value] of Object.entries(raw)) {
+  for (const [name, given] of Object.entries(raw)) {
+    const retired = name === 'trailBrush' && typeof given === 'string' && Object.hasOwn(RETIRED_BRUSHES, given)
+    const value = retired ? RETIRED_BRUSHES[given] : given
     if (!Object.hasOwn(fields, name)) {
       warnings.push(name)
       continue
