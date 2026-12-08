@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NextGestures · 语言入口预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#1b2433;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif}main{max-width:1120px;margin:auto;padding:36px 24px}header{display:flex;align-items:center;gap:10px;font-weight:650}header b{background:#2867de;color:white;border-radius:7px;padding:2px 8px;font-style:italic}h1{font-size:clamp(27px,4vw,40px);letter-spacing:-.05em;margin:26px 0 4px}p{color:#586779;margin:0 0 20px}button,select{font:inherit;cursor:pointer;color:inherit}button:focus-visible,select:focus-visible{outline:3px solid #387ce9;outline-offset:2px}.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}.choices button{display:flex;align-items:center;gap:15px;text-align:left;padding:15px;background:white;border:1px solid #d7dfe9;border-radius:12px}.choices button[aria-pressed=true]{border-color:#3274e6;background:#edf4ff;box-shadow:inset 0 0 0 1px #3274e6}.choices strong,.choices small{display:block}.choices small{color:#59687c}.mini{position:relative;width:64px;height:42px;flex:none;border:1px solid #9eafc4;border-radius:5px;background:linear-gradient(90deg,#dce4ef 28%,white 28%)}.mini:after{content:"";position:absolute;background:#3274e6;border-radius:2px;width:12px;height:5px}.a:after{bottom:5px;left:2px}.b:after{top:4px;right:4px}.c:after{inset:12px auto auto 20px;width:23px;height:15px;border:2px solid #3274e6;background:#ecf4ff}.frame{background:white;border:1px solid #cdd5df;border-radius:14px;overflow:hidden;box-shadow:0 12px 32px -17px #657997}.bar{display:flex;justify-content:space-between;padding:9px 16px;border-bottom:1px solid #dce2eb;font-size:12px;color:#566476;background:#fafbfd}.app{display:grid;grid-template-columns:205px minmax(0,1fr);min-height:410px;position:relative}aside{background:linear-gradient(155deg,#e6effb,#f0edf5);padding:18px 12px;display:flex;flex-direction:column;gap:4px}.row{padding:7px 10px;display:flex;gap:10px;align-items:center}.selected{background:white;border-radius:6px;box-shadow:inset 3px 0 #3478e8}.push{flex:1}.rule{border-top:1px solid #d1d8e1;margin:6px}.gear{border:0;background:transparent;text-align:left}.gear:hover{background:white}.work{padding:23px;min-width:0}.tools,.field{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h2{font-size:20px;margin:0}small{color:#627086}.search{color:#718093;background:#f6f8fb;border:1px solid #e0e6ee;padding:5px 10px;border-radius:6px}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}.card{border:1px solid #e1e5ec;border-radius:9px;overflow:hidden}.stroke{display:grid;place-items:center;height:92px;font:48px "Segoe UI Symbol",sans-serif;color:#528df2;background-color:#f9fbff;background-image:radial-gradient(#dbe2ec 1px,transparent 1px);background-size:10px 10px}.info{padding:10px}.info b,.info small{display:block}.picker{display:inline-flex;align-items:center;gap:5px;border:1px solid #bdd1ef;background:#f5f9ff;color:#235eae;border-radius:7px;padding:4px 7px}.picker select{border:0;background:transparent;max-width:100%;padding:3px}.veil{position:absolute;inset:0;background:#26344740;display:grid;place-items:center;padding:14px}.dialog{width:min(430px,100%);background:white;border-radius:12px;box-shadow:0 14px 45px #18263540;padding:20px}.close{background:#f3f5f8;border:0;border-radius:6px;font-size:19px;width:32px}.tabs{display:flex;gap:14px;flex-wrap:wrap;color:#616c7a;font-size:12px;border-bottom:1px solid #dde3e9;margin:18px 0}.tabs span{padding-bottom:8px}.tabs b{color:#2e6fce;border-bottom:2px solid}.field{min-height:78px}.caption{margin:15px 2px;color:#526177}.caption b{color:#203147}
+@media(max-width:730px){main{padding:20px 12px}.choices{gap:5px}.choices button{flex-direction:column;align-items:flex-start;padding:9px;gap:5px}.choices small{display:none}.app{grid-template-columns:minmax(108px,31%) 1fr}aside{padding:10px 4px}.work{padding:12px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.search{display:none}.row{padding:6px 4px;gap:4px}.stroke{height:64px}.info{padding:6px}.picker{padding:2px;font-size:12px}}
+</style>
+<main>
+<header><b>N</b> NextGestures</header>
+<h1>语言切换放在哪里？</h1>
+<p>选一个位置，再切换预览窗口中的语言，感受实际操作路径。</p>
+<div class="choices" aria-label="候选位置">
+<button data-mode="side"><i class="mini a"></i><span><strong>侧栏底部</strong><small>与深色模式放在一起</small></span></button>
+<button data-mode="top"><i class="mini b"></i><span><strong>工具栏右侧</strong><small>在手势列表上方直接切换</small></span></button>
+<button data-mode="prefs"><i class="mini c"></i><span><strong>设置弹窗</strong><small>在通用偏好中选择语言</small></span></button>
+</div>
+<div class="frame"><div class="bar"><b>NextGestures</b><span aria-hidden="true">─　 □　 ×</span></div><div class="app" id="app"></div></div>
+<p class="caption" id="caption"></p>
+</main>
+<script>
+const words={
+ 'zh-CN':{gestures:'手势',global:'全局手势',ai:'AI 动作',docs:'文档',settings:'设置',dark:'深色模式',on:'手势识别',about:'关于',search:'搜索手势…',count:'6 个 · 6 个已启用',names:['后退','前进','新建标签页','关闭标签页','刷新页面','重新打开标签页'],tabs:['通用','触发','轨迹','提示','反馈','关于'],language:'界面语言',close:'关闭'},
+ en:{gestures:'Gestures',global:'Global gestures',ai:'AI actions',docs:'Docs',settings:'Settings',dark:'Dark mode',on:'Recognition',about:'About',search:'Search gestures…',count:'6 gestures · 6 enabled',names:['Back','Forward','New tab','Close tab','Refresh page','Reopen tab'],tabs:['General','Trigger','Trail','Hints','Feedback','About'],language:'Display language',close:'Close'}
+}
+const notes={side:'从手势页和 AI 动作页都能找到，侧栏底部会多占一行。',top:'打开手势页就能看到，窗口变窄时会占用搜索框旁的空间。',prefs:'适合初次配置后很少更换语言的情况。关闭弹窗，再点侧栏「设置」可体验完整路径。'}
+let mode='side',lang='zh-CN',opened=false
+const app=document.querySelector('#app')
+function draw(){
+ const t=words[lang]
+ const picker='<label class="picker"><span aria-hidden="true">文/A</span><select aria-label="'+t.language+'"><option value="zh-CN">简体中文</option><option value="en">English</option></select></label>'
+ const arrows=['←','→','↗','↘','↻','↖']
+ const keys=['Alt + ←','Alt + →','Ctrl + T','Ctrl + W','Ctrl + R','Ctrl + Shift + T']
+ app.lang=lang
+ app.innerHTML=`<aside ${opened?'inert':''}><strong class="row">☰　NextGestures</strong><div class="row">⌁　${t.gestures}</div><div class="row selected">◎　Global</div><div class="row">✧　${t.ai}</div><div class="rule"></div><div class="row">▤　${t.docs} ↗</div>${mode==='prefs'?`<button class="row gear" id="settings">⚙　${t.settings}</button>`:`<div class="row">⚙　${t.settings}</div>`}<div class="push"></div><div class="row">⏻　${t.on}</div><div class="row">☾　${t.dark}</div>${mode==='side'?picker:''}<div class="row">ⓘ　${t.about}</div></aside>
+ <section class="work" ${opened?'inert':''}><div class="tools"><div><h2>${t.global}</h2><small>${t.count}</small></div><div class="search">${t.search}</div>${mode==='top'?picker:''}</div>
+ <div class="cards">${t.names.map((name,i)=>`<div class="card"><div class="stroke">${arrows[i]}</div><div class="info"><b>${name}</b><small>${keys[i]}</small></div></div>`).join('')}</div></section>
+ ${opened?`<div class="veil"><section class="dialog" role="dialog" aria-labelledby="dialogTitle"><div class="tools"><h2 id="dialogTitle">${t.settings}</h2><button id="close" class="close" aria-label="${t.close}">×</button></div><div class="tabs"><b>${t.tabs[0]}</b>${t.tabs.slice(1).map(x=>'<span>'+x+'</span>').join('')}</div><div class="field"><strong>${t.language}</strong>${picker}</div></section></div>`:''}`
+ const select=app.querySelector('select')
+ if(select){select.value=lang;select.onchange=()=>{lang=select.value;draw();app.querySelector('select').focus()}}
+ const settings=document.querySelector('#settings')
+ if(settings)settings.onclick=()=>{opened=true;draw();document.querySelector('#close').focus()}
+ const close=document.querySelector('#close')
+ if(close)close.onclick=()=>{opened=false;draw();document.querySelector('#settings').focus()}
+ for(const choice of document.querySelectorAll('[data-mode]'))choice.setAttribute('aria-pressed',choice.dataset.mode===mode)
+ document.querySelector('#caption').textContent=notes[mode]
+}
+for(const choice of document.querySelectorAll('[data-mode]'))choice.onclick=()=>{mode=choice.dataset.mode;opened=mode==='prefs';draw()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened)document.querySelector('#close').click()})
+draw()
+</script>
+</html>

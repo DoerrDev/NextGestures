@@ -1,6 +1,22 @@
+import { appearanceCss, type Appearance } from './appearance'
 import { t, type Key } from '../i18n'
 import { NO_EFFECTS, parseEffects } from './effects'
 import type { Skin, Tone } from './skins'
+
+/**
+ * 带素材的预设放在 presets/<id>/ 下，和用户皮肤文件夹同一种结构（skin.css + assets/*.svg）。
+ * 打包时读成文本，把 url("assets/x.svg") 换成 data URI —— 和后端 inline_assets 对用户皮肤做的事一样。
+ */
+const BUNDLED_CSS = import.meta.glob<string>('./presets/*/skin.css', { query: '?raw', import: 'default', eager: true })
+const BUNDLED_SVG = import.meta.glob<string>('./presets/*/assets/*.svg', { query: '?raw', import: 'default', eager: true })
+
+function bundled(id: string): string {
+  const dir = `./presets/${id}/`
+  return (BUNDLED_CSS[dir + 'skin.css'] ?? '').replace(/url\(\s*["']?(assets\/[\w.-]+\.svg)["']?\s*\)/g, (all, path: string) => {
+    const svg = BUNDLED_SVG[dir + path]
+    return svg ? `url("data:image/svg+xml;base64,${btoa(svg)}")` : all
+  })
+}
 
 /** 预设皮肤：和用户皮肤同一种格式（只覆盖 CSS 变量），可以直接当示例看 */
 interface Preset {
@@ -9,6 +25,7 @@ interface Preset {
   tones: Tone[]
   css: string
   /** 和 skin.json 里的 "effects" 同一种写法 */
+  appearance?: Appearance
   effects?: unknown
 }
 
@@ -16,6 +33,7 @@ const PRESETS: Preset[] = [
   { id: 'default', name: 'skinDefault', tones: ['light', 'dark'], css: '' },
   {
     id: 'paper',
+    appearance: { trailBrush: 'ink', trailColor: '#934b33', glowBlur: 0, hintColor: '#30251b', hintBackground: '#fff8e9', hintBorder: '#cdbda6', hintFont: 'serif', gridColor: '#d8c5a9' },
     name: 'skinPaper',
     tones: ['light'],
     css: `:root {
@@ -30,6 +48,7 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'sakura',
+    appearance: { trailBrush: 'petal', trailColor: '#e0577f', trailAccent: '#ffe3a4' },
     name: 'skinSakura',
     tones: ['light'],
     css: `:root {
@@ -44,6 +63,7 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'forest',
+    appearance: { trailBrush: 'firefly', trailColor: '#9be37a', trailAccent: '#fffbe0' },
     name: 'skinForest',
     tones: ['dark'],
     css: `:root {
@@ -58,6 +78,7 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'neon',
+    appearance: { trailBrush: 'neon', trailColor: '#00e0d0', trailAccent: '#ffffff', hintBackground: '#141024', hintBorder: '#00e0d0', gridColor: '#483766' },
     name: 'skinNeon',
     tones: ['dark'],
     css: `:root {
@@ -80,6 +101,52 @@ const PRESETS: Preset[] = [
       transition: 'rise',
     },
   },
+  {
+    id: 'kintsugi',
+    appearance: {
+      trailBrush: 'flow', trailColor: '#b8891a', trailAccent: '#fff0bd', trailWidth: 3, trailLifetime: 900, missColor: '#8d9488',
+      hintColor: '#f3e6bd', hintBackground: '#1c1d1aee', hintBorder: '#b8891a', hintRadius: 8, hintShadow: 20, hintFont: 'serif', hintMotion: 'fade',
+    },
+    name: 'skinKintsugi',
+    tones: ['light', 'dark'],
+    css: bundled('kintsugi'),
+    effects: {
+      click: { type: 'ripple', color: '#c9992e' },
+      background: { type: 'stars', color: '#c9992e', count: 14, speed: 0.3, opacity: 0.45 },
+      transition: 'fade',
+    },
+  },
+  {
+    id: 'cyanotype',
+    appearance: {
+      trailBrush: 'vine', trailColor: '#3f8fe0', trailAccent: '#f4fbff', trailWidth: 3, trailLifetime: 1200, missColor: '#7d93ab',
+      hintColor: '#eaf3fc', hintBackground: '#0b2545f0', hintBorder: '#a8d4ff', hintRadius: 3, hintShadow: 16, hintFont: 'serif', hintMotion: 'fade',
+    },
+    name: 'skinCyanotype',
+    tones: ['light', 'dark'],
+    css: bundled('cyanotype'),
+    effects: {
+      click: { type: 'ripple', color: 'var(--accent)' },
+      background: { type: 'bubbles', color: '#9cc8f2', count: 12, speed: 0.35, opacity: 0.22 },
+      transition: 'fade',
+    },
+  },
+  {
+    // 基础是深色：:root 里写深色，[data-theme='light'] 里写浅色
+    id: 'darkroom',
+    appearance: {
+      trailBrush: 'lightpaint', trailColor: '#ff4b33', trailAccent: '#ffd9a0', trailWidth: 4, trailLifetime: 1400, missColor: '#8a8d8f',
+      hintColor: '#f2ddd6', hintBackground: '#160a09f0', hintBorder: '#ff4b33', hintRadius: 2, hintShadow: 24, hintFont: 'monospace', hintMotion: 'fade',
+    },
+    name: 'skinDarkroom',
+    tones: ['light', 'dark'],
+    css: bundled('darkroom'),
+    effects: {
+      click: { type: 'ripple', color: 'var(--accent)' },
+      background: { type: 'stars', color: '#ff8a70', count: 16, speed: 0.25, opacity: 0.28 },
+      transition: 'fade',
+    },
+  },
 ]
 
 export function presetSkins(): Skin[] {
@@ -90,7 +157,8 @@ export function presetSkins(): Skin[] {
     description: '',
     source: 'preset',
     tones: p.tones,
-    css: p.css,
+    appearance: p.appearance ?? {}, warnings: [],
+    css: p.css + appearanceCss(p.appearance ?? {}),
     error: null,
     effects: p.effects ? parseEffects(p.effects) : NO_EFFECTS,
     removed: 0,

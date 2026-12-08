@@ -204,6 +204,7 @@ fn main() {
             skins::skins_dir,
             skins::list_skins,
             skins::skins_stamp,
+            skins::delete_skin,
             skins::open_skins_folder,
         ])
         .setup(move |app| {

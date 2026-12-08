@@ -1,4 +1,6 @@
+import { parseAppearance, resolveTrail } from './appearance'
 import { describe, expect, it } from 'vitest'
+import { presetSkins } from './presets'
 import { parseHeader, parseUserSkin, resolveTone, thumbColors, validateCss, type RawSkin } from './skins'
 
 const raw = (over: Partial<RawSkin>): RawSkin => ({ id: 'x', kind: 'dir', css: ':root{}', manifest: null, error: null, detail: null, ...over })
@@ -48,6 +50,23 @@ describe('parseUserSkin', () => {
   })
 })
 
+describe('appearance overrides', () => {
+  const base = { color: '#00f', width: 4, glowBlur: 8, glowColor: '#fff', missColor: '#aaa' }
+
+  it('keeps personal fields and honors zero when the skin disables glow', () => {
+    const skin = parseUserSkin(raw({ manifest: '{"appearance":{"trailColor":"#f00","glowBlur":0}}' }))
+    expect(resolveTrail(base, skin.appearance)).toMatchObject({ ...base, color: '#f00', glowBlur: 0, brush: 'solid', lifetime: 0 })
+    expect(resolveTrail(base, {})).toMatchObject(base)
+  })
+
+  it('ignores malformed or unrecognized fields individually', () => {
+    const result = parseAppearance({ hintFont: 'url(x)', trailWidth: 17, hintMotion: 'fade',
+      hintColor: '#ff', showTrail: false, canvasBackground: '#abcd' })
+    expect(result.appearance).toEqual({ hintMotion: 'fade', canvasBackground: '#abcd' })
+    expect(result.warnings).toHaveLength(4)
+  })
+})
+
 describe('resolveTone', () => {
   const both = parseUserSkin(raw({ css: ':root{} [data-theme=dark]{}' }))
   const darkOnly = parseUserSkin(raw({ manifest: '{"base":"dark"}' }))
@@ -65,5 +84,19 @@ describe('thumbColors', () => {
     const css = ":root{--bg:#111;--accent:#f00} :root[data-theme='dark']{--bg:#222}"
     expect(thumbColors(css, 'dark')).toMatchObject({ bg: '#222', accent: '#f00' })
     expect(thumbColors(css, 'light')).toMatchObject({ bg: '#111' })
+  })
+})
+
+describe('bundled presets', () => {
+  const presets = presetSkins()
+  it('inlines every asset and keeps the css well-formed', () => {
+    for (const id of ['kintsugi', 'cyanotype', 'darkroom']) {
+      const skin = presets.find((p) => p.id === `preset:${id}`)
+      expect(skin, id).toBeDefined()
+      expect(skin!.css, id).toContain('url("data:image/svg+xml;base64,')
+      expect(skin!.css, id).not.toMatch(/url\(\s*["']?assets\//)
+      expect(validateCss(skin!.css), id).toBeNull()
+      expect(skin!.tones, id).toEqual(['light', 'dark'])
+    }
   })
 })

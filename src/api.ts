@@ -204,6 +204,7 @@ export const api = {
   listSkins: () => invoke<RawSkin[]>('list_skins'),
   /** 皮肤目录的变化指纹，用于自动重新加载 */
   skinsStamp: () => invoke<number>('skins_stamp'),
+  deleteSkin: (id: string) => invoke<void>('delete_skin', { id }),
   openSkinsFolder: () => invoke<void>('open_skins_folder'),
 }
 

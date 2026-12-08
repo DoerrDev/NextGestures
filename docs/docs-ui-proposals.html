@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NextGestures 文档站 · UI 方案</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* =========================================================
+   与应用 src/styles.css 一致的设计令牌
+   ========================================================= */
+:root {
+  color-scheme: light;
+  --bg: #f5f6f8; --surface: #fff; --surface-2: #fafbfc; --hover: #f2f5fa;
+  --line: #e6e8ec; --line-strong: #d4d8df;
+  --text: #1b1f27; --text-2: #5b6472; --text-3: #9aa2ae; --text-4: #c5cad2;
+  --accent: #2f6fec; --accent-soft: #eaf1fe; --accent-line: #bcd2fb; --on-accent: #fff;
+  --ok: #16a34a; --warn: #d97706; --danger: #dc2626; --warn-soft: #fff6e6;
+  --c-key: #2f6fec; --c-url: #0891b2; --c-app: #7c3aed; --c-ai: #db2777; --c-tool: #ea580c;
+  --r: 8px; --r-lg: 12px;
+  --shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+  --shadow-lg: 0 12px 32px -8px rgba(16,24,40,.18);
+  --mica: #eef0f4; --mica-a: rgba(166,196,242,.5); --mica-b: rgba(218,204,238,.42);
+  --subtle: rgba(16,24,40,.05); --subtle-2: rgba(16,24,40,.085);
+  --grid: rgba(16,24,40,.035); --grid-2: rgba(16,24,40,.06);
+  --glass: rgba(255,255,255,.72);
+  --sans: 'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Microsoft YaHei UI','PingFang SC',system-ui,sans-serif;
+  --display: 'Segoe UI Variable Display','Segoe UI Variable Text','Segoe UI',-apple-system,'Microsoft YaHei UI',sans-serif;
+  --mono: 'Cascadia Code','JetBrains Mono',ui-monospace,Consolas,'Microsoft YaHei',monospace;
+  --hand: Caveat,'Ma Shan Zheng',cursive;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1115; --surface: #16191f; --surface-2: #1b1f26; --hover: #1f242c;
+  --line: #262b34; --line-strong: #333a45;
+  --text: #e7eaf0; --text-2: #a3abb8; --text-3: #6b7380; --text-4: #3e4550;
+  --accent: #5b8ff9; --accent-soft: #1a2740; --accent-line: #2c4677;
+  --ok: #3ccf74; --warn: #f0a43a; --danger: #f26b6b; --warn-soft: #2f2412;
+  --c-key: #6f9bff; --c-url: #2cc4dc; --c-app: #a78bfa; --c-ai: #f472b6; --c-tool: #fb923c;
+  --shadow: none; --shadow-lg: 0 12px 32px -8px rgba(0,0,0,.6);
+  --mica: #0b0d11; --mica-a: rgba(44,74,128,.34); --mica-b: rgba(86,50,108,.26);
+  --subtle: rgba(255,255,255,.055); --subtle-2: rgba(255,255,255,.095);
+  --grid: rgba(255,255,255,.025); --grid-2: rgba(255,255,255,.05);
+  --glass: rgba(22,25,31,.72);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 14px/1.6 var(--sans); color: var(--text); background: var(--mica); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+svg { display: block; }
+
+/* ---------- 方案切换条（不属于任何方案） ---------- */
+.switcher {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 20px; background: #111318; color: #e7eaf0; font-size: 13px;
+}
+.switcher b { font-weight: 600; margin-right: 6px; }
+.switcher .tabs { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: #22262e; }
+.switcher button {
+  height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: none;
+  color: #a3abb8; font: inherit; cursor: pointer;
+}
+.switcher button.on { background: #e7eaf0; color: #111318; font-weight: 600; }
+.switcher .desc { color: #8a93a2; flex: 1; min-width: 240px; }
+.switcher .theme { border: 1px solid #333a45; }
+
+.scheme { display: none; }
+.scheme.on { display: block; }
+.part-label {
+  margin: 0; padding: 10px 20px; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-3); background: var(--bg); border-block: 1px dashed var(--line-strong);
+}
+
+/* =========================================================
+   共享小组件（取自应用）
+   ========================================================= */
+kbd, .kbd {
+  display: inline-block; min-width: 20px; padding: 0 6px; height: 20px; line-height: 18px;
+  border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px;
+  background: var(--surface); color: var(--text); font: 500 11px var(--mono); text-align: center; vertical-align: 1px;
+}
+.keys { display: inline-flex; align-items: center; gap: 2px; }
+.keys i { font-style: normal; font-size: 10px; color: var(--text-3); margin: 0 1px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px;
+  border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface);
+  color: var(--text); font: 600 14px var(--sans); cursor: pointer; transition: filter .12s, background .12s, transform .12s;
+}
+.btn:hover { background: var(--hover); }
+.btn.pri { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.btn.pri:hover { filter: brightness(1.08); }
+.btn.lg { height: 44px; padding: 0 20px; font-size: 15px; }
+.ico {
+  --c: var(--accent);
+  width: 32px; height: 32px; display: grid; place-items: center; flex: none; border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--c);
+}
+.ico svg { width: 17px; height: 17px; }
+.ico.sm { width: 24px; height: 24px; border-radius: 6px; }
+.ico.sm svg { width: 14px; height: 14px; }
+.logo { font: 700 23px/1 var(--hand); letter-spacing: .2px; display: inline-flex; align-items: center; gap: 8px; }
+.logo .mark {
+  width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center;
+  background: var(--accent); color: #fff; font: 700 14px var(--display);
+}
+.state { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 10px; background: var(--subtle); color: var(--text-2); font-size: 11.5px; }
+.state i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+.search {
+  display: flex; align-items: center; gap: 8px; height: 32px; width: 220px; padding: 0 6px 0 10px;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text-3); font-size: 12.5px;
+}
+.search span { flex: 1; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg); }
+.seg span { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 6px; color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.seg span.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
+
+/* ---------- 应用窗口缩略（模板里复用） ---------- */
+.win {
+  display: grid; grid-template-columns: 150px 1fr; overflow: hidden;
+  border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
+  background: radial-gradient(500px 300px at -10% -20%, var(--mica-a), transparent 65%), var(--mica);
+  font-size: 12px; text-align: left; user-select: none;
+}
+.win-nav { padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
+.win-nav .logo { font-size: 18px; padding: 2px 6px 10px; }
+.win-nav .nv { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; color: var(--text-2); position: relative; }
+.win-nav .nv.on { background: var(--subtle-2); color: var(--text); font-weight: 600; }
+.win-nav .nv.on::before { content: ''; position: absolute; left: -4px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--accent); }
+.win-nav .nv em { margin-left: auto; font: 10px var(--mono); font-style: normal; color: var(--text-3); }
+.win-nav .cap { font-size: 10.5px; color: var(--text-3); padding: 8px 8px 2px; }
+.win-main { background: var(--bg); border-left: 1px solid var(--line); border-radius: 10px 0 0 0; margin-top: 6px; padding: 10px; min-width: 0; }
+.win-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.win-bar h4 { margin: 0; font-size: 14px; font-weight: 650; }
+.win-bar small { color: var(--text-3); font-size: 11px; }
+.win-bar .pri-mini { margin-left: auto; height: 24px; padding: 0 10px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 11px; display: inline-flex; align-items: center; font-weight: 600; }
+.row { display: grid; grid-template-columns: 34px minmax(70px, 1fr) minmax(70px, .9fr) minmax(80px, 1.1fr); align-items: center; gap: 10px; padding: 5px 6px; border-radius: 8px; }
+.row.on { background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--accent-line); }
+.glyph { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); color: var(--accent); }
+.row.on .glyph { background: var(--accent-soft); border-color: var(--accent-line); }
+.glyph svg { width: 20px; height: 20px; }
+.row b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--text-2); font-size: 10.5px; white-space: nowrap; }
+.tag .dir { font: 600 11px var(--mono); color: var(--text); letter-spacing: 1px; }
+.act { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-2); white-space: nowrap; overflow: hidden; }
+.act .ico.sm { width: 20px; height: 20px; border-radius: 5px; }
+.act .ico.sm svg { width: 12px; height: 12px; }
+.act .kbd { height: 17px; line-height: 15px; font-size: 10px; padding: 0 4px; min-width: 0; }
+.grp { font-size: 10.5px; color: var(--text-3); padding: 6px 6px 2px; }
+
+/* ---------- 轨迹回放（应用里的轨迹画布） ---------- */
+.trail-path { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: trail 4.8s infinite cubic-bezier(.45,.05,.4,1); }
+.trail-node { fill: var(--surface); stroke: var(--accent); stroke-width: 2.5; opacity: 0; animation: node 4.8s infinite; }
+.trail-halo { fill: color-mix(in srgb, var(--accent) 14%, transparent); opacity: 0; animation: node 4.8s infinite; }
+.trail-start { fill: var(--accent); opacity: 0; animation: node 4.8s infinite; }
+.trail-node.n2 { animation-delay: .35s; } .trail-node.n3 { animation-delay: .7s; } .trail-node.n4 { animation-delay: 1.05s; } .trail-node.n5 { animation-delay: 1.4s; }
+@keyframes trail { 0%,8% { stroke-dashoffset: 1; opacity: 1; } 45%,86% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes node { 0%,10% { opacity: 0; } 16%,86% { opacity: 1; } 100% { opacity: 0; } }
+.pop { opacity: 0; animation: pop 4.8s infinite; }
+@keyframes pop { 0%,50% { opacity: 0; transform: translateY(6px); } 56%,86% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* ---------- 文档正文（模板里复用，各方案再覆盖） ---------- */
+.doc h1 { margin: 0 0 8px; font: 650 30px/1.25 var(--display); letter-spacing: -.01em; }
+.doc .lead { margin: 0 0 22px; color: var(--text-2); font-size: 15.5px; }
+.doc h2 { margin: 34px 0 12px; font: 650 20px/1.3 var(--display); }
+.doc p { margin: 0 0 14px; }
+.doc ol { padding-left: 22px; margin: 0 0 16px; }
+.doc li { margin: 6px 0; }
+.doc code { padding: 1px 6px; border-radius: 4px; background: var(--subtle); font: 12.5px var(--mono); }
+.doc table { width: 100%; border-collapse: collapse; margin: 6px 0 18px; font-size: 13.5px; }
+.doc th, .doc td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.doc th { color: var(--text-3); font-weight: 600; font-size: 12px; }
+.doc .tip { display: flex; gap: 12px; padding: 12px 14px; margin: 18px 0; border-radius: var(--r); background: var(--accent-soft); border: 1px solid var(--accent-line); }
+.doc .tip .ico { --c: var(--accent); background: var(--surface); }
+.doc .tip > div > b { display: block; margin-bottom: 2px; }
+.doc .tip p { margin: 0; color: var(--text-2); font-size: 13.5px; }
+.doc .warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); }
+.doc .warn .ico { --c: var(--warn); }
+.doc figure { margin: 18px 0; }
+.doc figcaption { margin-top: 8px; color: var(--text-3); font-size: 12.5px; text-align: center; }
+.doc .fig-edge { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); padding: 10px; }
+.doc .fig-edge svg { width: 100%; height: auto; }
+.doc pre { margin: 0 0 16px; padding: 14px 16px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); font: 12.5px/1.7 var(--mono); overflow: auto; }
+.doc .next { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 36px; }
+.doc .next a { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); transition: border-color .12s; }
+.doc .next a:hover { border-color: var(--accent-line); }
+.doc .next small { display: block; color: var(--text-3); font-size: 12px; }
+.doc .next b { color: var(--accent); font-weight: 600; }
+.doc .next a:last-child { text-align: right; }
+
+.toc { font-size: 12.5px; }
+.toc h5 { margin: 0 0 10px; font-size: 12px; color: var(--text-3); font-weight: 600; }
+.toc a { display: block; padding: 4px 0 4px 12px; border-left: 2px solid var(--line); color: var(--text-2); }
+.toc a.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.sidenav .cap { margin: 16px 0 4px; padding: 0 10px; font-size: 11.5px; color: var(--text-3); font-weight: 600; }
+.sidenav a { position: relative; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-size: 13.5px; }
+.sidenav a:hover { background: var(--subtle); color: var(--text); }
+.sidenav a.on { background: var(--subtle-2); color: var(--text); font-weight: 600; }
+.sidenav a.on::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--accent); }
+.sidenav .n { display: none; }
+.sb .sidenav .n { display: inline; }
+.sidenav svg { width: 15px; height: 15px; color: var(--text-3); flex: none; }
+.sidenav a.on svg { color: var(--accent); }
+
+/* =========================================================
+   方案 A · Mica 原生
+   ========================================================= */
+.sa { background: radial-gradient(1100px 700px at -5% -10%, var(--mica-a), transparent 65%), radial-gradient(900px 700px at 105% 40%, var(--mica-b), transparent 65%), var(--mica); }
+.sa .top { position: sticky; top: 50px; z-index: 10; display: flex; align-items: center; gap: 22px; height: 56px; padding: 0 28px; background: var(--glass); backdrop-filter: blur(18px) saturate(1.4); border-bottom: 1px solid var(--line); }
+.sa .top nav { display: flex; gap: 4px; }
+.sa .top nav a { padding: 6px 12px; border-radius: 6px; color: var(--text-2); font-size: 13.5px; }
+.sa .top nav a:hover { background: var(--subtle); color: var(--text); }
+.sa .top nav a.on { color: var(--text); font-weight: 600; background: var(--subtle-2); }
+.sa .top .r { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.sa .shell { width: min(100% - 64px, 1180px); margin-inline: auto; }
+.sa .hero { display: grid; grid-template-columns: .85fr 1.15fr; gap: 48px; align-items: center; padding: 72px 0 64px; }
+.sa .hero h1 { margin: 14px 0 0; font: 650 54px/1.12 var(--display); letter-spacing: -.025em; }
+.sa .hero h1 em { font-style: normal; color: var(--accent); }
+.sa .hero p { margin: 18px 0 0; color: var(--text-2); font-size: 16px; max-width: 440px; }
+.sa .hero .acts { display: flex; gap: 10px; margin-top: 28px; }
+.sa .hero .meta { margin-top: 18px; display: flex; gap: 14px; color: var(--text-3); font-size: 12.5px; }
+.sa .feat { padding: 8px 0 64px; }
+.sa .feat h2 { margin: 0 0 4px; font: 650 24px var(--display); }
+.sa .feat > p { margin: 0 0 22px; color: var(--text-2); }
+.sa .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.sa .card { padding: 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); transition: box-shadow .15s, border-color .15s, transform .15s; }
+.sa .card:hover { border-color: var(--accent-line); box-shadow: var(--shadow-lg); transform: translateY(-2px); }
+.sa .card h3 { margin: 14px 0 4px; font-size: 15.5px; font-weight: 650; }
+.sa .card p { margin: 0; color: var(--text-2); font-size: 13.5px; }
+.sa .card .eg { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+.sa .docwrap { display: grid; grid-template-columns: 240px minmax(0, 1fr) 200px; gap: 0; min-height: 900px; }
+.sa .docwrap .sidenav { padding: 12px 10px; position: sticky; top: 106px; align-self: start; }
+.sa .docwrap main { margin: 10px 0 0; padding: 40px 56px 64px; background: var(--bg); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; }
+.sa .docwrap main .doc { max-width: 720px; }
+.sa .docwrap .toc { padding: 50px 22px; position: sticky; top: 106px; align-self: start; }
+.sa .docwrap .doc .fig-edge { background: var(--surface); }
+
+/* =========================================================
+   方案 B · 网格画布
+   ========================================================= */
+.sb { background: var(--bg); }
+.sb .gridbg { background-image: linear-gradient(var(--grid-2) 1px, transparent 1px), linear-gradient(90deg, var(--grid-2) 1px, transparent 1px), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 96px 96px, 96px 96px, 16px 16px, 16px 16px; background-position: -1px -1px; }
+.sb .top { position: sticky; top: 50px; z-index: 10; display: flex; align-items: center; gap: 20px; height: 52px; padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.sb .top nav { display: flex; gap: 18px; font-size: 13px; color: var(--text-2); }
+.sb .top nav a.on { color: var(--accent); font-weight: 600; }
+.sb .top .r { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.sb .hero { position: relative; min-height: 600px; border-bottom: 1px solid var(--line); overflow: hidden; }
+.sb .hero svg.canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sb .hero .copy { position: relative; z-index: 1; width: min(100% - 64px, 1180px); margin: 0 auto; padding-top: 88px; }
+.sb .axl { font: 600 11.5px var(--mono); color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+.sb .hero h1 { margin: 12px 0 0; max-width: 560px; font: 650 56px/1.1 var(--display); letter-spacing: -.03em; }
+.sb .hero p { max-width: 420px; color: var(--text-2); font-size: 16px; margin: 18px 0 26px; }
+.sb .hero .acts { display: flex; gap: 10px; }
+.sb .panel { position: absolute; z-index: 1; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-lg); font-size: 12.5px; }
+.sb .panel .h { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; }
+.sb .panel .h small { margin-left: auto; color: var(--text-3); font: 10.5px var(--mono); }
+.sb .panel .ln { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; color: var(--text-2); }
+.sb .sec { width: min(100% - 64px, 1180px); margin: 0 auto; padding: 56px 0; }
+.sb .sec-h { display: flex; align-items: baseline; gap: 14px; margin-bottom: 22px; }
+.sb .sec-h h2 { margin: 0; font: 650 24px var(--display); }
+.sb .sec-h span { color: var(--text-3); font-size: 13px; }
+.sb .tiles { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--line); gap: 1px; }
+.sb .tile { padding: 20px; background: var(--surface); }
+.sb .tile .stage { height: 120px; margin: -4px -4px 14px; border: 1px solid var(--line); border-radius: 8px; background-color: var(--bg); }
+.sb .tile .stage svg { width: 100%; height: 100%; }
+.sb .tile .num { font: 600 11px var(--mono); color: var(--text-3); }
+.sb .tile h3 { margin: 2px 0 4px; font-size: 15.5px; font-weight: 650; }
+.sb .tile p { margin: 0; color: var(--text-2); font-size: 13.5px; }
+.sb .docwrap { display: grid; grid-template-columns: 260px minmax(0, 1fr) 210px; border-top: 1px solid var(--line); }
+.sb .docwrap aside.l { border-right: 1px solid var(--line); background: var(--surface); padding: 18px 12px; }
+.sb .docwrap .sidenav a { font-size: 13px; }
+.sb .docwrap .sidenav a .n { font: 10.5px var(--mono); color: var(--text-4); width: 18px; }
+.sb .docwrap .sidenav a.on .n { color: var(--accent); }
+.sb .docwrap .sidenav .cap { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.sb .docwrap main { padding: 48px 56px 72px; background: var(--surface); }
+.sb .docwrap main .doc { max-width: 720px; }
+.sb .docwrap .toc { padding: 48px 20px; border-left: 1px solid var(--line); }
+.sb .doc h2 { display: flex; align-items: center; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+.sb .doc h2::before { content: attr(data-n); font: 600 11px var(--mono); color: var(--accent); padding: 2px 6px; border: 1px solid var(--accent-line); border-radius: 4px; background: var(--accent-soft); }
+.sb .doc .fig-edge { background-color: var(--bg); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 16px 16px; }
+.sb .doc .tip { border-radius: 0 var(--r) var(--r) 0; border-width: 0 0 0 3px; border-color: var(--accent); }
+.sb .doc .warn { border-color: var(--warn); }
+
+/* =========================================================
+   方案 C · 分类色谱
+   ========================================================= */
+.sc { background: var(--surface); }
+.sc .top { position: sticky; top: 50px; z-index: 10; display: flex; align-items: center; gap: 22px; height: 58px; padding: 0 28px; background: var(--glass); backdrop-filter: blur(18px); border-bottom: 1px solid var(--line); }
+.sc .top nav { display: flex; gap: 2px; font-size: 13.5px; }
+.sc .top nav a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; color: var(--text-2); }
+.sc .top nav a i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.sc .top nav a.on { background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--c); font-weight: 600; }
+.sc .top .r { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.sc .hero { position: relative; text-align: center; padding: 80px 24px 40px; overflow: hidden; }
+.sc .hero::before { content: ''; position: absolute; inset: -40% -10% auto; height: 520px; background: radial-gradient(380px 240px at 20% 60%, color-mix(in srgb, var(--c-key) 16%, transparent), transparent 70%), radial-gradient(360px 240px at 45% 30%, color-mix(in srgb, var(--c-app) 14%, transparent), transparent 70%), radial-gradient(360px 240px at 70% 60%, color-mix(in srgb, var(--c-ai) 13%, transparent), transparent 70%), radial-gradient(320px 220px at 90% 30%, color-mix(in srgb, var(--c-tool) 12%, transparent), transparent 70%); pointer-events: none; }
+.sc .hero > * { position: relative; }
+.sc .hero h1 { margin: 18px auto 0; font: 700 60px/1.1 var(--display); letter-spacing: -.035em; }
+.sc .hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--c-key), var(--c-app) 45%, var(--c-ai) 75%, var(--c-tool)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sc .hero p { max-width: 560px; margin: 18px auto 0; color: var(--text-2); font-size: 16.5px; }
+.sc .hero .acts { display: flex; justify-content: center; gap: 10px; margin-top: 28px; }
+.sc .chips { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.sc .chip { --c: var(--accent); display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--c) 10%, transparent); color: var(--c); font-size: 12.5px; font-weight: 600; }
+.sc .chip svg { width: 13px; height: 13px; }
+.sc .showcase { width: min(100% - 64px, 980px); margin: 44px auto 0; }
+.sc .bento { width: min(100% - 64px, 1180px); margin: 0 auto; padding: 64px 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.sc .bx { --c: var(--accent); position: relative; padding: 20px; border-radius: 16px; background: color-mix(in srgb, var(--c) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 18%, var(--line)); overflow: hidden; }
+.sc .bx.w2 { grid-column: span 2; }
+.sc .bx .k { font-size: 12px; font-weight: 700; color: var(--c); letter-spacing: .02em; }
+.sc .bx h3 { margin: 6px 0 4px; font: 650 18px var(--display); }
+.sc .bx p { margin: 0; color: var(--text-2); font-size: 13.5px; }
+.sc .bx .ico { position: absolute; top: 18px; right: 18px; background: var(--surface); }
+.sc .bx .demo { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; }
+.sc .docwrap { display: grid; grid-template-columns: 250px minmax(0, 1fr) 200px; min-height: 900px; background: var(--surface); }
+.sc .docwrap aside.l { padding: 18px 12px; border-right: 1px solid var(--line); }
+.sc .sidenav .cap { display: flex; align-items: center; gap: 8px; }
+.sc .sidenav .cap i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
+.sc .sidenav a.on { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+.sc .docwrap main { padding: 0 0 72px; min-width: 0; }
+.sc .band { padding: 36px 56px 26px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, var(--surface)), var(--surface)); border-bottom: 1px solid var(--line); }
+.sc .band .crumb { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-3); margin-bottom: 14px; }
+.sc .band .crumb .chip { height: 22px; font-size: 11.5px; }
+.sc .docwrap main .doc { max-width: 720px; padding: 28px 56px 0; }
+.sc .docwrap main .doc h1, .sc .docwrap main .doc .lead { display: none; }
+.sc .band h1 { margin: 0; font: 700 32px var(--display); letter-spacing: -.02em; }
+.sc .band p { margin: 8px 0 0; color: var(--text-2); font-size: 15.5px; max-width: 640px; }
+.sc .docwrap .toc { padding: 40px 20px; }
+.sc .doc .tip { border-radius: 12px; }
+.sc .doc h2 { font-weight: 700; }
+
+/* =========================================================
+   方案 D · 手写批注（保留现有首页动画结构）
+   ========================================================= */
+.sd { background: var(--bg); }
+.sd .top { position: sticky; top: 50px; z-index: 10; display: flex; align-items: center; gap: 24px; height: 58px; padding: 0 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.sd .top nav { display: flex; gap: 20px; font-size: 13.5px; color: var(--text-2); }
+.sd .top nav a.on { color: var(--text); font-weight: 600; }
+.sd .top .r { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.sd .shell { width: min(100% - 64px, 1160px); margin: 0 auto; }
+.sd .hero { display: grid; grid-template-columns: .9fr 1.1fr; align-items: center; gap: 28px; padding: 72px 0 60px; }
+.sd .hero h1 { margin: 0; font: 700 64px/1.1 var(--display); letter-spacing: -.04em; }
+.sd .hero h1 em { position: relative; font-style: normal; white-space: nowrap; z-index: 0; }
+.sd .hero h1 em::after { content: ''; position: absolute; z-index: -1; left: -2%; right: -3%; bottom: .08em; height: .26em; border-radius: 6px; background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.sd .hero p { max-width: 420px; margin: 22px 0 0; color: var(--text-2); font-size: 16px; line-height: 1.8; }
+.sd .hero .acts { display: flex; gap: 12px; margin-top: 30px; }
+.sd .sketch { position: relative; aspect-ratio: 600 / 440; border: 1px solid var(--line); border-radius: 16px; background-color: var(--surface); background-image: radial-gradient(var(--line-strong) 1px, transparent 1.2px); background-size: 20px 20px; box-shadow: var(--shadow-lg); }
+.sd .sketch svg { width: 100%; height: 100%; }
+.sd .note { font: 700 30px var(--hand); fill: var(--text-2); }
+.sd .note.a { fill: var(--accent); }
+.sd .callout { position: absolute; right: 22px; bottom: 22px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-lg); }
+.sd .callout small { display: block; font: 700 18px var(--hand); color: var(--text-3); }
+.sd .callout strong { display: block; margin: 0 0 8px; font-size: 16px; }
+.sd .sect-h { display: flex; align-items: baseline; justify-content: space-between; padding: 30px 0 22px; border-top: 1px solid var(--line); }
+.sd .sect-h h2 { margin: 0; font: 650 24px var(--display); }
+.sd .sect-h span { font: 700 24px var(--hand); color: var(--text-3); }
+.sd .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px 24px; padding-bottom: 64px; }
+.sd .demo .stage { aspect-ratio: 16 / 10; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; transition: box-shadow .15s, transform .15s, border-color .15s; }
+.sd .demo:hover .stage { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--accent-line); }
+.sd .demo .stage svg { width: 100%; height: 100%; }
+.sd .demo .t { font-size: 12px; font-weight: 700; color: var(--c, var(--accent)); }
+.sd .demo h3 { margin: 2px 0 4px; font-size: 17px; font-weight: 650; }
+.sd .demo p { margin: 0; color: var(--text-2); font-size: 13.5px; }
+.sd .hand { font: 700 17px var(--hand); fill: var(--text-3); }
+.sd .docwrap { display: grid; grid-template-columns: 250px minmax(0, 1fr) 200px; gap: 0 8px; width: min(100%, 1320px); margin: 0 auto; }
+.sd .docwrap aside.l { padding: 22px 12px; }
+.sd .docwrap main { margin: 18px 0; padding: 44px 56px 64px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.sd .docwrap main .doc { max-width: 720px; }
+.sd .docwrap .toc { padding: 60px 16px; }
+.sd .doc h1::after { content: '鼠标顶到边上就行'; display: block; margin-top: 2px; font: 700 22px var(--hand); color: var(--accent); }
+.sd .doc .fig-edge { background-color: var(--surface); background-image: radial-gradient(var(--line-strong) 1px, transparent 1.2px); background-size: 18px 18px; }
+
+@media (max-width: 1000px) {
+  .sa .hero, .sd .hero { grid-template-columns: 1fr; }
+  .sa .cards, .sb .tiles, .sd .grid { grid-template-columns: 1fr 1fr; }
+  .sc .bento { grid-template-columns: 1fr 1fr; }
+  .sa .docwrap, .sb .docwrap, .sc .docwrap, .sd .docwrap { grid-template-columns: 220px 1fr; }
+  .toc { display: none; }
+  .sb .panel { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } .trail-path { stroke-dashoffset: 0; } .trail-node, .trail-start, .pop { opacity: 1; } }
+</style>
+</head>
+<body>
+
+<div class="switcher">
+  <b>文档站 UI 方案</b>
+  <div class="tabs" id="tabs">
+    <button data-s="a" class="on">A · Mica 原生</button>
+    <button data-s="b">B · 网格画布</button>
+    <button data-s="c">C · 分类色谱</button>
+    <button data-s="d">D · 手写批注</button>
+  </div>
+  <span class="desc" id="desc"></span>
+  <button class="theme" id="theme">切换深色</button>
+</div>
+
+<!-- =====================================================
+     图标
+     ===================================================== -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+    <symbol id="i-url" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-app" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></symbol>
+    <symbol id="i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 10.8V4h6v6.8l3 3.2v2H6v-2z"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
+    <symbol id="i-mouse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v3"/></symbol>
+    <symbol id="i-gesture" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c2-6 4-12 7-12s1 9 4 9 3-5 5-7"/></symbol>
+    <symbol id="i-corner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6M21 15v6h-6"/><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
+    <symbol id="i-wheel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M10 9l2-2 2 2M10 15l2 2 2-2"/></symbol>
+    <symbol id="i-hot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 21h14"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></symbol>
+  </defs>
+</svg>
+
+<!-- =====================================================
+     模板：应用窗口缩略
+     ===================================================== -->
+<template id="t-win">
+  <div class="win">
+    <div class="win-nav">
+      <span class="logo">NextGestures</span>
+      <span class="nv"><svg width="14" height="14"><use href="#i-gesture"/></svg>手势</span>
+      <span class="nv on" style="margin-left:10px">全局 <em>21</em></span>
+      <span class="cap">程序专属配置</span>
+      <span class="nv" style="margin-left:10px">chrome <em>2</em></span>
+      <span class="nv" style="margin-left:10px">语雀 <em>1</em></span>
+      <span class="nv"><svg width="14" height="14"><use href="#i-ai"/></svg>AI 动作 <em>5</em></span>
+      <span class="nv"><svg width="14" height="14"><use href="#i-gear"/></svg>设置</span>
+    </div>
+    <div class="win-main">
+      <div class="win-bar"><h4>全局手势</h4><small>21 个 · 已启用</small><span class="pri-mini">＋ 新增手势</span></div>
+      <div class="grp">按键与快捷键</div>
+      <div class="row on"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v14h11M15 15l3 3-3 3"/></svg></span><b>关闭标签</b><span><span class="tag">右键 <span class="dir">↓→</span></span></span><span class="act"><span class="ico sm" style="--c:var(--c-key)"><svg><use href="#i-key"/></svg></span><span class="keys"><span class="kbd">ctrl</span><i>+</i><span class="kbd">w</span></span></span></div>
+      <div class="row"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12H4M8 8l-4 4 4 4"/></svg></span><b>上一个桌面</b><span><span class="tag">中键 <span class="dir">←</span></span></span><span class="act"><span class="ico sm" style="--c:var(--c-key)"><svg><use href="#i-key"/></svg></span><span class="keys"><span class="kbd">ctrl</span><i>+</i><span class="kbd">win</span><i>+</i><span class="kbd">left</span></span></span></div>
+      <div class="grp">网址与程序</div>
+      <div class="row"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v16M8 16l4 4 4-4"/></svg></span><b>搜索</b><span><span class="tag">右键 <span class="dir">↑↓</span></span></span><span class="act"><span class="ico sm" style="--c:var(--c-url)"><svg><use href="#i-url"/></svg></span><span style="font:11px var(--mono)">google.com/search?q=…</span></span></div>
+      <div class="row"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="5" width="8" height="14" rx="4"/><path d="M4 4h3M4 4v3"/></svg></span><b>打开语雀</b><span><span class="tag">↖ 左上角</span> <span class="tag">滚轮↓</span></span><span class="act"><span class="ico sm" style="--c:var(--c-app)"><svg><use href="#i-app"/></svg></span>语雀</span></div>
+      <div class="grp">截图与 AI</div>
+      <div class="row"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="8" height="14" rx="4"/><path d="M19 4v16"/></svg></span><b>截图</b><span><span class="tag">→ 右边</span> <span class="tag">滚轮↑</span></span><span class="act"><span class="ico sm" style="--c:var(--c-tool)"><svg><use href="#i-cut"/></svg></span>区域截图</span></div>
+      <div class="row"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14L10 20"/></svg></span><b>translate</b><span><span class="tag">右键 <span class="dir">→↓</span></span></span><span class="act"><span class="ico sm" style="--c:var(--c-ai)"><svg><use href="#i-ai"/></svg></span>AI 翻译</span></div>
+    </div>
+  </div>
+</template>
+
+<!-- =====================================================
+     模板：文档正文（边角触发）
+     ===================================================== -->
+<template id="t-doc">
+  <article class="doc">
+    <h1>边角触发</h1>
+    <p class="lead">鼠标顶到屏幕的边或角，滚一下滚轮、单击或停一会儿就能执行，不用按住任何键。</p>
+
+    <figure class="fig-edge">
+      <svg viewBox="0 0 640 260">
+        <rect x="40" y="20" width="560" height="220" rx="10" fill="var(--bg)" stroke="var(--line-strong)" stroke-width="1.5"/>
+        <g fill="color-mix(in srgb, var(--accent) 22%, transparent)">
+          <rect x="40" y="20" width="44" height="44" rx="10"/><rect x="556" y="20" width="44" height="44" rx="10"/>
+          <rect x="40" y="196" width="44" height="44" rx="10"/><rect x="556" y="196" width="44" height="44" rx="10"/>
+        </g>
+        <g fill="color-mix(in srgb, var(--accent) 10%, transparent)">
+          <rect x="96" y="20" width="448" height="10"/><rect x="96" y="230" width="448" height="10"/>
+          <rect x="40" y="76" width="10" height="108"/><rect x="590" y="76" width="10" height="108"/>
+        </g>
+        <g font-family="var(--sans)" font-size="12.5" fill="var(--text-2)" text-anchor="middle">
+          <text x="62" y="84">左上角</text><text x="578" y="84">右上角</text><text x="62" y="186">左下角</text><text x="578" y="186">右下角</text>
+          <text x="320" y="50">上边</text><text x="320" y="220">下边</text><text x="100" y="134">左边</text><text x="524" y="134">右边</text>
+        </g>
+        <path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.4 11.8 L13 11.6 Z" transform="translate(586 112)" fill="#fff" stroke="var(--text)" stroke-width="1.4" stroke-linejoin="round"/>
+        <g stroke="var(--accent)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" class="pop"><path d="M560 112l6 6 6-6M560 122l6 6 6-6"/></g>
+      </svg>
+      <figcaption>四个角 + 四条边，一共八个触发区域；每个区域又能分别响应滚轮上 / 下、单击、停留。</figcaption>
+    </figure>
+
+    <h2 data-n="01">怎么设置</h2>
+    <ol>
+      <li>在手势列表点 <b>新增手势</b>，触发方式选 <code>屏幕边角</code>。</li>
+      <li>在示意图上点一个区域，比如 <b>右边</b>。</li>
+      <li>选择触发动作：<code>滚轮 ↑</code>、<code>滚轮 ↓</code>、<code>单击</code> 或 <code>停留</code>。</li>
+      <li>设置要执行的动作，按 <span class="keys"><kbd>Ctrl</kbd><i>+</i><kbd>S</kbd></span> 保存。</li>
+    </ol>
+
+    <div class="tip"><span class="ico"><svg><use href="#i-info"/></svg></span><div><b>小提示</b><p>边角触发和鼠标轨迹可以共用一个动作：在“快捷键”一栏再录一个按键，就有三种方式触发同一件事。</p></div></div>
+
+    <h2 data-n="02">常见搭配</h2>
+    <table>
+      <thead><tr><th>区域</th><th>触发</th><th>动作</th></tr></thead>
+      <tbody>
+        <tr><td>左边</td><td>滚轮 ↑ / ↓</td><td>切换标签页 <span class="keys"><kbd>Ctrl</kbd><i>+</i><kbd>Tab</kbd></span></td></tr>
+        <tr><td>右边</td><td>滚轮 ↑</td><td>区域截图</td></tr>
+        <tr><td>左上角</td><td>停留 0.4s</td><td>打开语雀</td></tr>
+        <tr><td>下边</td><td>滚轮 ↓</td><td>调低音量</td></tr>
+      </tbody>
+    </table>
+
+    <div class="tip warn"><span class="ico"><svg><use href="#i-alert"/></svg></span><div><b>全屏程序</b><p>游戏或全屏视频里默认不响应边角触发，可以在 <b>设置 › 手势</b> 里关闭这条限制。</p></div></div>
+
+    <div class="next">
+      <a href="#"><small>上一页</small><b>← 鼠标轨迹</b></a>
+      <a href="#"><small>下一页</small><b>滚轮触发 →</b></a>
+    </div>
+  </article>
+</template>
+
+<template id="t-side">
+  <nav class="sidenav">
+    <div class="cap" style="--c:var(--text-3)"><i></i>开始</div>
+    <a href="#"><svg><use href="#i-book"/></svg><span class="n">00</span>五分钟上手</a>
+    <a href="#"><svg><use href="#i-app"/></svg><span class="n">01</span>界面一览</a>
+    <div class="cap" style="--c:var(--accent)"><i></i>触发方式</div>
+    <a href="#"><svg><use href="#i-gesture"/></svg><span class="n">02</span>鼠标轨迹</a>
+    <a href="#" class="on"><svg><use href="#i-corner"/></svg><span class="n">03</span>边角触发</a>
+    <a href="#"><svg><use href="#i-wheel"/></svg><span class="n">04</span>滚轮触发</a>
+    <a href="#"><svg><use href="#i-hot"/></svg><span class="n">05</span>快捷键</a>
+    <div class="cap" style="--c:var(--c-tool)"><i></i>执行动作</div>
+    <a href="#"><svg><use href="#i-key"/></svg><span class="n">06</span>发送按键</a>
+    <a href="#"><svg><use href="#i-url"/></svg><span class="n">07</span>打开网址</a>
+    <a href="#"><svg><use href="#i-cut"/></svg><span class="n">08</span>截图与贴图</a>
+    <a href="#"><svg><use href="#i-rec"/></svg><span class="n">09</span>区域录屏</a>
+    <div class="cap" style="--c:var(--c-ai)"><i></i>AI 动作</div>
+    <a href="#"><svg><use href="#i-ai"/></svg><span class="n">10</span>内置预设</a>
+    <a href="#"><svg><use href="#i-ai"/></svg><span class="n">11</span>自定义 AI</a>
+    <div class="cap" style="--c:var(--c-app)"><i></i>配置与设置</div>
+    <a href="#"><svg><use href="#i-app"/></svg><span class="n">12</span>按程序配置</a>
+    <a href="#"><svg><use href="#i-gear"/></svg><span class="n">13</span>外观与反馈</a>
+  </nav>
+</template>
+
+<template id="t-toc">
+  <div class="toc">
+    <h5>本页内容</h5>
+    <a href="#" class="on">怎么设置</a>
+    <a href="#">常见搭配</a>
+    <a href="#">全屏程序</a>
+  </div>
+</template>
+
+<!-- =====================================================
+     方案 A · Mica 原生
+     ===================================================== -->
+<section class="scheme sa on" data-s="a">
+  <header class="top">
+    <span class="logo">NextGestures</span>
+    <nav><a href="#" class="on">首页</a><a href="#">使用指南</a><a href="#">AI 动作</a><a href="#">更新日志</a></nav>
+    <div class="r">
+      <span class="search"><svg width="14" height="14"><use href="#i-search"/></svg><span>搜索文档…</span><kbd>/</kbd></span>
+      <a class="btn" href="#" style="height:32px;padding:0 10px"><svg width="16" height="16"><use href="#i-gh"/></svg></a>
+      <a class="btn pri" href="#" style="height:32px"><svg width="14" height="14"><use href="#i-down"/></svg>下载</a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <section class="hero">
+      <div>
+        <span class="state"><i></i>v1.6.0 · 支持简体 / 繁體 / English</span>
+        <h1>画一笔，<br><em>事就办了。</em></h1>
+        <p>按住右键画一段轨迹、在屏幕边角滚一下滚轮，或者按一个快捷键，就能关闭标签页、打开程序、截图贴图，或者把选中的文字交给 AI。</p>
+        <div class="acts">
+          <a class="btn pri lg" href="#"><svg width="16" height="16"><use href="#i-down"/></svg>下载 Windows 版</a>
+          <a class="btn lg" href="#">五分钟上手 →</a>
+        </div>
+        <div class="meta"><span>开源 · MIT</span><span>Windows 10 / 11</span><span>约 8 MB</span></div>
+      </div>
+      <div data-tpl="t-win"></div>
+    </section>
+
+    <section class="feat">
+      <h2>不止画一笔</h2>
+      <p>和应用里一样的五种动作分类，每种都能绑定到任意触发方式。</p>
+      <div class="cards">
+        <a class="card" href="#"><span class="ico"><svg><use href="#i-corner"/></svg></span><h3>边角触发</h3><p>鼠标顶到屏幕边角，滚一下滚轮、单击或停一会儿就执行。</p><div class="eg">左边 · 滚轮 → <span class="keys"><kbd>Ctrl</kbd><i>+</i><kbd>Tab</kbd></span></div></a>
+        <a class="card" href="#"><span class="ico"><svg><use href="#i-wheel"/></svg></span><h3>滚轮触发</h3><p>按住触发键再滚动，上滚、下滚、先上后下各是一个手势。</p><div class="eg">右键 + 下滚 → <span class="keys"><kbd>Win</kbd><i>+</i><kbd>↓</kbd></span></div></a>
+        <a class="card" href="#"><span class="ico" style="--c:var(--c-tool)"><svg><use href="#i-cut"/></svg></span><h3>截图与贴图</h3><p>框选区域生成置顶贴图，可以标注、复制、保存。</p><div class="eg">→ 右边 · 滚轮↑</div></a>
+        <a class="card" href="#"><span class="ico" style="--c:var(--c-ai)"><svg><use href="#i-ai"/></svg></span><h3>AI 翻译 / 润色</h3><p>选中文字画一笔，结果卡片就地弹出，点一下复制。</p><div class="eg">右键 →↓ · 任何 OpenAI 兼容接口</div></a>
+        <a class="card" href="#"><span class="ico" style="--c:var(--c-url)"><svg><use href="#i-url"/></svg></span><h3>选中就搜</h3><p>网址里写 <code style="font:12px var(--mono)">{selection}</code>，打开时自动填入选中文字。</p><div class="eg">右键 ↑↓ → google.com</div></a>
+        <a class="card" href="#"><span class="ico" style="--c:var(--c-tool)"><svg><use href="#i-rec"/></svg></span><h3>区域录屏</h3><p>框选区域开始录制，结束后导出 MP4 或 GIF。</p><div class="eg">→ 右边 · 滚轮↓ 或 <kbd>F4</kbd></div></a>
+      </div>
+    </section>
+  </div>
+
+  <p class="part-label">文档内页 · 布局照搬应用：左侧导航 + 内容面板 + 右侧目录</p>
+  <div class="docwrap">
+    <div data-tpl="t-side"></div>
+    <main><div data-tpl="t-doc"></div></main>
+    <div data-tpl="t-toc"></div>
+  </div>
+</section>
+
+<!-- =====================================================
+     方案 B · 网格画布
+     ===================================================== -->
+<section class="scheme sb" data-s="b">
+  <header class="top">
+    <span class="logo"><span class="mark">N</span>NextGestures</span>
+    <nav><a href="#" class="on">首页</a><a href="#">指南</a><a href="#">AI</a><a href="#">更新日志</a></nav>
+    <div class="r">
+      <span class="search"><svg width="14" height="14"><use href="#i-search"/></svg><span>搜索…</span><kbd>Ctrl K</kbd></span>
+      <a class="btn pri" href="#" style="height:32px">下载 v1.6.0</a>
+    </div>
+  </header>
+
+  <section class="hero gridbg">
+    <svg class="canvas" viewBox="0 0 1400 600" preserveAspectRatio="xMidYMid slice">
+      <g font-family="var(--mono)" font-size="11" fill="var(--text-3)">
+        <text x="770" y="128">START</text><text x="1210" y="470">END · 松开右键</text>
+      </g>
+      <circle cx="790" cy="150" r="26" class="trail-halo"/>
+      <path class="trail-path" pathLength="1" d="M790 150 C788 230 794 330 790 400 C900 404 1060 396 1200 402" />
+      <circle class="trail-start" cx="790" cy="150" r="9"/>
+      <circle class="trail-node n2" cx="790" cy="270" r="7"/>
+      <circle class="trail-node n3" cx="792" cy="400" r="7"/>
+      <circle class="trail-node n4" cx="1000" cy="400" r="7"/>
+      <circle class="trail-node n5" cx="1200" cy="402" r="9"/>
+    </svg>
+    <div class="copy">
+      <span class="axl">Mouse Gestures · Edge · Wheel · Hotkey</span>
+      <h1>画一笔，事就办了。</h1>
+      <p>按住右键画一段轨迹、在屏幕边角滚一下滚轮，或者按一个快捷键，就能完成每天重复上百次的操作。</p>
+      <div class="acts">
+        <a class="btn pri lg" href="#"><svg width="16" height="16"><use href="#i-down"/></svg>下载 Windows 版</a>
+        <a class="btn lg" href="#">阅读指南</a>
+      </div>
+    </div>
+    <div class="panel" style="right:7%;top:70px;width:262px">
+      <div class="h"><span class="ico sm"><svg><use href="#i-gesture"/></svg></span>触发方式<small>01</small></div>
+      <div class="seg"><span class="on">鼠标轨迹</span><span>屏幕边角</span><span>仅快捷键</span></div>
+      <div class="ln" style="margin-top:8px"><span>按住</span><b>右键</b></div>
+      <div class="ln"><span>方向</span><span style="font:600 12px var(--mono);color:var(--text)">↓ →</span></div>
+    </div>
+    <div class="panel pop" style="right:6%;bottom:56px;width:240px">
+      <div class="h"><span class="ico sm" style="--c:var(--c-key)"><svg><use href="#i-key"/></svg></span>执行动作<small>02</small></div>
+      <div class="ln"><span>关闭当前标签</span><span class="keys"><kbd>ctrl</kbd><i>+</i><kbd>w</kbd></span></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-h"><h2>六个常用玩法</h2><span>每个画面都来自应用里的同一套图元</span></div>
+    <div class="tiles">
+      <a class="tile" href="#"><div class="stage gridbg"><svg viewBox="0 0 300 120"><rect x="0" y="0" width="5" height="120" fill="var(--accent)" opacity=".7"/><path d="M20 50l6 6 6-6M20 62l6 6 6-6" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round"/><g font-family="var(--mono)" font-size="10" fill="var(--text-3)"><text x="60" y="64">EDGE.LEFT + WHEEL</text></g></svg></div><span class="num">01 / 触发</span><h3>边角触发</h3><p>鼠标顶到屏幕边角，滚一下滚轮就执行。</p></a>
+      <a class="tile" href="#"><div class="stage gridbg"><svg viewBox="0 0 300 120"><rect x="128" y="18" width="44" height="78" rx="22" fill="var(--surface)" stroke="var(--text-2)" stroke-width="1.8"/><path d="M150 18 A22 22 0 0 1 172 40 V48 H150Z" fill="var(--accent)"/><path d="M144 64l6 6 6-6M144 74l6 6 6-6" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></div><span class="num">02 / 触发</span><h3>滚轮触发</h3><p>按住触发键滚动，上下各是一个手势。</p></a>
+      <a class="tile" href="#"><div class="stage gridbg"><svg viewBox="0 0 300 120"><rect x="90" y="22" width="120" height="76" fill="color-mix(in srgb,var(--c-tool) 10%,transparent)" stroke="var(--c-tool)" stroke-width="2" stroke-dasharray="6 4"/><g fill="var(--c-tool)"><rect x="86" y="18" width="8" height="8"/><rect x="206" y="18" width="8" height="8"/><rect x="86" y="94" width="8" height="8"/><rect x="206" y="94" width="8" height="8"/></g><text x="150" y="64" text-anchor="middle" font-family="var(--mono)" font-size="10" fill="var(--c-tool)">320 × 200</text></svg></div><span class="num">03 / 动作</span><h3>截图与贴图</h3><p>框选区域生成置顶贴图，可标注。</p></a>
+      <a class="tile" href="#"><div class="stage gridbg"><svg viewBox="0 0 300 120"><rect x="40" y="30" width="110" height="8" rx="3" fill="color-mix(in srgb,var(--c-ai) 30%,transparent)"/><rect x="40" y="46" width="80" height="8" rx="3" fill="color-mix(in srgb,var(--c-ai) 30%,transparent)"/><rect x="150" y="56" width="120" height="48" rx="8" fill="var(--surface)" stroke="var(--line-strong)"/><rect x="162" y="70" width="90" height="6" rx="3" fill="var(--c-ai)"/><rect x="162" y="84" width="60" height="6" rx="3" fill="var(--line-strong)"/></svg></div><span class="num">04 / AI</span><h3>AI 翻译 / 润色</h3><p>选中文字画一笔，结果就地弹出。</p></a>
+      <a class="tile" href="#"><div class="stage gridbg"><svg viewBox="0 0 300 120"><rect x="50" y="34" width="200" height="28" rx="14" fill="var(--surface)" stroke="var(--line-strong)"/><text x="70" y="52" font-family="var(--mono)" font-size="11" fill="var(--c-url)">?q={selection}</text><path d="M150 76 v28" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><circle cx="150" cy="76" r="4" fill="var(--accent)"/></svg></div><span class="num">05 / 动作</span><h3>选中就搜</h3><p>网址里写占位符，自动填入选中文字。</p></a>
+      <a class="tile" href="#"><div class="stage gridbg"><svg viewBox="0 0 300 120"><rect x="80" y="22" width="140" height="76" fill="none" stroke="var(--danger)" stroke-width="2" stroke-dasharray="7 4"/><circle cx="98" cy="38" r="4" fill="var(--danger)"/><text x="108" y="42" font-family="var(--mono)" font-size="10" fill="var(--danger)">REC 00:07</text></svg></div><span class="num">06 / 动作</span><h3>区域录屏</h3><p>导出 MP4 或 GIF。</p></a>
+    </div>
+  </section>
+
+  <p class="part-label">文档内页 · 编号导航 + 白底正文 + 网格配图</p>
+  <div class="docwrap">
+    <aside class="l" data-tpl="t-side"></aside>
+    <main><div data-tpl="t-doc"></div></main>
+    <div data-tpl="t-toc"></div>
+  </div>
+</section>
+
+<!-- =====================================================
+     方案 C · 分类色谱
+     ===================================================== -->
+<section class="scheme sc" data-s="c">
+  <header class="top">
+    <span class="logo"><span class="mark">N</span>NextGestures</span>
+    <nav>
+      <a href="#" class="on" style="--c:var(--accent)"><i></i>触发方式</a>
+      <a href="#" style="--c:var(--c-tool)"><i></i>动作</a>
+      <a href="#" style="--c:var(--c-ai)"><i></i>AI</a>
+      <a href="#" style="--c:var(--c-app)"><i></i>配置</a>
+    </nav>
+    <div class="r">
+      <span class="search"><svg width="14" height="14"><use href="#i-search"/></svg><span>搜索文档…</span><kbd>/</kbd></span>
+      <a class="btn pri" href="#" style="height:34px;border-radius:999px">下载</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="chips">
+      <span class="chip" style="--c:var(--c-key)"><svg><use href="#i-key"/></svg>按键</span>
+      <span class="chip" style="--c:var(--c-url)"><svg><use href="#i-url"/></svg>网址</span>
+      <span class="chip" style="--c:var(--c-app)"><svg><use href="#i-app"/></svg>程序</span>
+      <span class="chip" style="--c:var(--c-ai)"><svg><use href="#i-ai"/></svg>AI</span>
+      <span class="chip" style="--c:var(--c-tool)"><svg><use href="#i-cut"/></svg>工具</span>
+    </div>
+    <h1>画一笔，<em>事就办了。</em></h1>
+    <p>一个 Windows 小工具：鼠标轨迹、屏幕边角、滚轮、快捷键，都能触发按键、网址、程序、AI 和截图工具。</p>
+    <div class="acts">
+      <a class="btn pri lg" href="#" style="border-radius:999px"><svg width="16" height="16"><use href="#i-down"/></svg>下载 Windows 版</a>
+      <a class="btn lg" href="#" style="border-radius:999px">五分钟上手 →</a>
+    </div>
+    <div class="showcase" data-tpl="t-win"></div>
+  </section>
+
+  <section class="bento">
+    <a class="bx w2" href="#" style="--c:var(--accent)"><span class="ico"><svg><use href="#i-gesture"/></svg></span><span class="k">触发方式</span><h3>四种方式，同一个动作</h3><p>鼠标轨迹、屏幕边角、滚轮、快捷键，可以同时绑定到一个动作上。</p><div class="demo"><span class="tag">右键 <span class="dir">↓→</span></span><span class="tag">↖ 左上角</span><span class="tag">滚轮↑</span><span class="keys"><kbd>F1</kbd></span></div></a>
+    <a class="bx" href="#" style="--c:var(--c-key)"><span class="ico"><svg><use href="#i-key"/></svg></span><span class="k">按键</span><h3>发送按键</h3><p>组合键、按键序列，一笔完成。</p><div class="demo"><span class="keys"><kbd>ctrl</kbd><i>+</i><kbd>w</kbd></span></div></a>
+    <a class="bx" href="#" style="--c:var(--c-url)"><span class="ico"><svg><use href="#i-url"/></svg></span><span class="k">网址</span><h3>选中就搜</h3><p>网址里的占位符自动替换。</p><div class="demo"><code style="font:11.5px var(--mono);color:var(--c-url)">?q={selection}</code></div></a>
+    <a class="bx" href="#" style="--c:var(--c-app)"><span class="ico"><svg><use href="#i-app"/></svg></span><span class="k">程序</span><h3>启动程序</h3><p>任何 exe、快捷方式或商店应用。</p></a>
+    <a class="bx w2" href="#" style="--c:var(--c-ai)"><span class="ico"><svg><use href="#i-ai"/></svg></span><span class="k">AI 动作</span><h3>选中文字，交给 AI</h3><p>翻译、润色、粤拼，或写自己的提示词；兼容任何 OpenAI 格式接口。</p><div class="demo"><span class="chip" style="--c:var(--c-ai);background:var(--surface)">AI 翻译</span><span class="chip" style="--c:var(--c-ai);background:var(--surface)">AI 润色</span><span class="chip" style="--c:var(--c-ai);background:var(--surface)">自定义</span></div></a>
+    <a class="bx" href="#" style="--c:var(--c-tool)"><span class="ico"><svg><use href="#i-cut"/></svg></span><span class="k">工具</span><h3>截图 · 贴图 · 录屏</h3><p>置顶贴图，导出 MP4 / GIF。</p></a>
+  </section>
+
+  <p class="part-label">文档内页 · 章节按分类着色，页头色带</p>
+  <div class="docwrap">
+    <aside class="l" data-tpl="t-side"></aside>
+    <main>
+      <div class="band">
+        <div class="crumb"><span class="chip" style="--c:var(--accent)"><svg><use href="#i-corner"/></svg>触发方式</span>/ 边角触发</div>
+        <h1>边角触发</h1>
+        <p>鼠标顶到屏幕的边或角，滚一下滚轮、单击或停一会儿就能执行，不用按住任何键。</p>
+      </div>
+      <div data-tpl="t-doc"></div>
+    </main>
+    <div data-tpl="t-toc"></div>
+  </div>
+</section>
+
+<!-- =====================================================
+     方案 D · 手写批注
+     ===================================================== -->
+<section class="scheme sd" data-s="d">
+  <header class="top">
+    <span class="logo">NextGestures</span>
+    <nav><a href="#" class="on">首页</a><a href="#">使用指南</a><a href="#">AI 动作</a></nav>
+    <div class="r">
+      <span class="search"><svg width="14" height="14"><use href="#i-search"/></svg><span>搜索…</span><kbd>/</kbd></span>
+      <a class="btn pri" href="#" style="height:34px"><svg width="14" height="14"><use href="#i-down"/></svg>下载</a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <section class="hero">
+      <div>
+        <h1>画一笔，<br><em>事就办了。</em></h1>
+        <p>按住鼠标右键画一段轨迹、在屏幕边角滚一下滚轮，或者按一个快捷键，就能关闭标签页、打开程序、截图贴图，或者把选中的文字交给 AI 处理。</p>
+        <div class="acts">
+          <a class="btn pri lg" href="#"><svg width="16" height="16"><use href="#i-down"/></svg>下载 Windows 版</a>
+          <a class="btn lg" href="#">五分钟上手 →</a>
+        </div>
+      </div>
+      <figure class="sketch" style="margin:0">
+        <svg viewBox="0 0 600 440">
+          <text class="note a" x="182" y="92">① 按住右键</text>
+          <path class="trail-path" pathLength="1" style="stroke-width:11" d="M150 80 C147 150 154 232 150 300 C250 305 372 296 462 302" />
+          <circle class="trail-start" cx="150" cy="80" r="14"/>
+          <text class="note" x="34" y="205">② 向下</text>
+          <text class="note" x="250" y="350">③ 再向右</text>
+        </svg>
+        <div class="callout pop"><small>④ 松开右键</small><strong>关闭当前标签页</strong><span class="keys"><kbd>Ctrl</kbd><i>+</i><kbd>W</kbd></span></div>
+      </figure>
+    </section>
+
+    <div class="sect-h"><h2>不止画一笔</h2><span>六个常用玩法，看一眼就会</span></div>
+    <div class="grid">
+      <a class="demo" href="#"><div class="stage"><svg viewBox="0 0 320 200"><rect width="320" height="34" fill="var(--bg)"/><rect x="34" y="9" width="72" height="25" rx="5" fill="var(--surface)" stroke="var(--line)"/><rect x="112" y="9" width="72" height="25" rx="5" fill="var(--surface)" stroke="var(--line)"/><rect x="34" y="31" width="72" height="3" fill="var(--accent)"/><rect x="40" y="60" width="180" height="7" rx="3" fill="var(--line)"/><rect x="40" y="78" width="240" height="7" rx="3" fill="var(--line)"/><rect x="0" y="34" width="6" height="166" fill="var(--accent)" opacity=".8"/><path d="M22 118 l6 6 l6 -6 M22 128 l6 6 l6 -6" stroke="var(--accent)" stroke-width="3" fill="none" stroke-linecap="round"/><text class="hand" x="306" y="186" text-anchor="end">左边 · 滚轮 → 切换标签</text></svg></div><span class="t">触发方式</span><h3>边角触发</h3><p>鼠标顶到屏幕边角，滚一下滚轮、单击或停一会儿就能执行。</p></a>
+      <a class="demo" href="#"><div class="stage"><svg viewBox="0 0 320 200"><g transform="translate(40 30)"><rect width="76" height="118" rx="38" fill="var(--surface)" stroke="var(--text-2)" stroke-width="2"/><path d="M38 0 A38 38 0 0 1 76 38 V46 H38 Z" fill="var(--accent)"/><path d="M38 0 V46 M0 46 H76" stroke="var(--text-2)" stroke-width="2"/><path d="M32 60 l6 6 l6 -6 M32 70 l6 6 l6 -6" stroke="var(--accent)" stroke-width="3" fill="none" stroke-linecap="round"/></g><rect x="160" y="50" width="130" height="90" rx="6" fill="var(--surface)" stroke="var(--line-strong)"/><rect x="160" y="50" width="130" height="16" rx="6" fill="var(--bg)"/><text class="hand" x="22" y="186">按住右键 + 向下滚</text></svg></div><span class="t">触发方式</span><h3>滚轮触发</h3><p>按住触发键再滚动滚轮，上滚、下滚各是一个手势。</p></a>
+      <a class="demo" href="#" style="--c:var(--c-tool)"><div class="stage"><svg viewBox="0 0 320 200"><rect x="40" y="20" width="120" height="7" rx="3" fill="var(--line)"/><rect x="88" y="54" width="144" height="96" rx="4" fill="var(--surface)" stroke="var(--c-tool)" stroke-width="2.5"/><g fill="var(--line-strong)"><rect x="104" y="100" width="18" height="40"/><rect x="130" y="80" width="18" height="60"/><rect x="182" y="70" width="18" height="70"/></g><rect x="156" y="94" width="18" height="46" fill="var(--c-tool)"/><text class="hand" x="20" y="186">浮在最上层，可标注</text></svg></div><span class="t">截图工具</span><h3>截图置顶</h3><p>框选一块区域，变成一直浮在最上面的贴图。</p></a>
+      <a class="demo" href="#" style="--c:var(--c-ai)"><div class="stage"><svg viewBox="0 0 320 200"><rect x="30" y="34" width="150" height="9" rx="3" fill="color-mix(in srgb,var(--c-ai) 25%,transparent)"/><rect x="30" y="52" width="100" height="9" rx="3" fill="color-mix(in srgb,var(--c-ai) 25%,transparent)"/><rect x="130" y="82" width="170" height="80" rx="10" fill="var(--surface)" stroke="var(--line)"/><rect x="146" y="102" width="120" height="7" rx="3" fill="var(--c-ai)"/><rect x="146" y="118" width="90" height="7" rx="3" fill="var(--line-strong)"/><text class="hand" x="20" y="186">点一下就复制</text></svg></div><span class="t">AI 动作</span><h3>AI 翻译</h3><p>选中文字画一笔，译文卡片就地弹出。</p></a>
+      <a class="demo" href="#" style="--c:var(--c-url)"><div class="stage"><svg viewBox="0 0 320 200"><rect x="40" y="60" width="240" height="30" rx="15" fill="var(--surface)" stroke="var(--line-strong)"/><text x="60" y="80" font-family="var(--mono)" font-size="12" fill="var(--c-url)">google.com/search?q=手势</text><text class="hand" x="20" y="186">选中词 → 自动填进去</text></svg></div><span class="t">网址</span><h3>选中就搜</h3><p>选词、画手势，浏览器打开并填好搜索词。</p></a>
+      <a class="demo" href="#" style="--c:var(--c-tool)"><div class="stage"><svg viewBox="0 0 320 200"><rect x="70" y="40" width="180" height="100" fill="none" stroke="var(--danger)" stroke-width="2.5" stroke-dasharray="8 5"/><circle cx="88" cy="58" r="5" fill="var(--danger)"/><text x="100" y="62" font-family="var(--mono)" font-size="11" fill="var(--danger)">00:07</text><text class="hand" x="20" y="186">导出 MP4 / GIF</text></svg></div><span class="t">截图工具</span><h3>区域录屏</h3><p>框一块区域开始录制，结束后导出视频或动图。</p></a>
+    </div>
+  </div>
+
+  <p class="part-label">文档内页 · 白色纸面卡片 + 手写副标题 + 点阵配图</p>
+  <div class="docwrap">
+    <aside class="l" data-tpl="t-side"></aside>
+    <main><div data-tpl="t-doc"></div></main>
+    <div data-tpl="t-toc"></div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll('[data-tpl]').forEach(el => {
+    el.appendChild(document.getElementById(el.dataset.tpl).content.cloneNode(true))
+  })
+
+  const desc = {
+    a: '直接照搬应用：Mica 渐变底、毛玻璃顶栏、白色圆角卡片、蓝色强调；首页放应用窗口缩略，文档页布局和应用的左导航一致。最“像”应用。',
+    b: '以应用的轨迹画布为母题：96/16 网格背景、蓝色轨迹带节点、浮动面板；编号导航和等宽标签，偏工具 / 技术感。',
+    c: '以应用的五种动作分类色为视觉系统：每个章节一种颜色，首页 Bento 卡片，页头色带；更活泼、辨识度高。',
+    d: '保留现有首页的手绘轨迹动画和六张演示卡结构，只把配色、字体、阴影换成应用的语言；手写体只用于批注。改动最小。',
+  }
+  const tabs = document.getElementById('tabs')
+  function show(s) {
+    tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === s))
+    document.querySelectorAll('.scheme').forEach(x => x.classList.toggle('on', x.dataset.s === s))
+    document.getElementById('desc').textContent = desc[s]
+    history.replaceState(null, '', '#' + s)
+    window.scrollTo(0, 0)
+  }
+  tabs.addEventListener('click', e => e.target.dataset.s && show(e.target.dataset.s))
+  show(desc[location.hash.slice(1)] ? location.hash.slice(1) : 'a')
+
+  const themeBtn = document.getElementById('theme')
+  themeBtn.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme !== 'dark'
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    themeBtn.textContent = dark ? '切换浅色' : '切换深色'
+  })
+</script>
+</body>
+</html>

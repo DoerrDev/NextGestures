@@ -797,7 +797,7 @@ export function App() {
           onClose={() => setVersionOpen(false)}
         />
       )}
-      <EffectsLayer effects={skins.active.effects} enabled={skins.effectsOn} page={page} />
+      <EffectsLayer effects={skins.active.effects} enabled={skins.enabled} page={page} />
     </div>
   )
 }

@@ -1,5 +1,7 @@
+import { appearanceGuide } from './appearance'
 import { getLang } from '../i18n'
 import { SKIN_HOOKS } from './hooks'
+import { BRUSH_IDS, MAX_LIFETIME, type BrushId } from './brushes'
 
 /** 可覆盖的变量：[变量, 简体说明, 繁体说明, 英文说明] */
 const VARS: [string, string, string, string][] = [
@@ -196,8 +198,75 @@ Users can turn effects off in settings, so the skin must still look right withou
 Write the files directly into the folder above (or give me their full contents).
 I will then click "Reload" in NextGestures under Settings → Appearance. If something is wrong, the app shows which line failed and I will send you the error.`
 
+/** 笔刷目录：[简体, 繁体, 英文]，写明点缀色的用途，方便 AI 搭配颜色 */
+const BRUSH_INFO: Record<BrushId, [string, string, string]> = {
+  solid: ['普通实线（默认）', '普通實線（預設）', 'plain solid line (default)'],
+  comet: ['彗星拖尾：尾部随时间收细，点缀色亮点追随笔尖', '彗星拖尾：尾部隨時間收細，點綴色亮點追隨筆尖', 'comet: the tail thins over time, accent sparks follow the tip'],
+  blade: ['银刃划痕：中段宽两端收尖，点缀色是内侧锋线', '銀刃劃痕：中段寬兩端收尖，點綴色是內側鋒線', 'blade: wide in the middle, sharp ends, accent is the inner edge line'],
+  ink: ['飞白墨迹：几道墨丝随转折起伏，留出飞白', '飛白墨跡：幾道墨絲隨轉折起伏，留出飛白', 'dry-brush ink: several ink strands that swell and leave gaps'],
+  petal: ['落樱：五瓣小花沿轨迹绽开并缓缓飘落，点缀色是花心', '落櫻：五瓣小花沿軌跡綻開並緩緩飄落，點綴色是花心', 'petals: five-petal blossoms that drift down, accent is the flower center'],
+  ember: ['余烬：火线带出上浮的火星，点缀色是火星', '餘燼：火線帶出上浮的火星，點綴色是火星', 'embers: a fire line with rising sparks, accent is the sparks'],
+  lightning: ['电弧：不断重新放电的闪烁电弧，随机分叉，笔尖迸火花，点缀色是白芯', '電弧：不斷重新放電的閃爍電弧，隨機分叉，筆尖迸火花，點綴色是白芯', 'lightning: a flickering, re-striking arc with random forks and tip sparks, accent is the hot core'],
+  pearl: ['珠链：大小珍珠交替串起，点缀色是高光', '珠鏈：大小珍珠交替串起，點綴色是高光', 'pearls: alternating large and small pearls, accent is the highlight'],
+  echo: ['三重残影：主线旁两道逐层变淡的错位弧线', '三重殘影：主線旁兩道逐層變淡的錯位弧線', 'echo: two fainter offset arcs beside the main line'],
+  ripple: ['水波：水线经过后留下逐渐扩散的圆环', '水波：水線經過後留下逐漸擴散的圓環', 'ripple: rings that spread out behind the line'],
+  stars: ['星尘：细金线散出四角星芒，点缀色是部分星星', '星塵：細金線散出四角星芒，點綴色是部分星星', 'stardust: a thin line scattering four-point stars, accent tints some stars'],
+  neon: ['霓虹灯管：多层光晕包着灯芯，偶尔抖闪，松手先断电闪烁再熄灭，点缀色是灯芯', '霓虹燈管：多層光暈包著燈芯，偶爾抖閃，放開先斷電閃爍再熄滅，點綴色是燈芯', 'neon tube: layered glow around a bright core that flickers and powers off on release, accent is the core'],
+  flow: ['流光：主色与点缀色沿线流动，一束亮光往复扫过', '流光：主色與點綴色沿線流動，一束亮光往復掃過', 'flowing light: main and accent colors flow along the line with a sweeping highlight'],
+  laser: ['激光扫描：激光线、流动虚线、刻度、旋转准星和坐标读数，科技感', '雷射掃描：雷射線、流動虛線、刻度、旋轉準星和座標讀數，科技感', 'laser HUD: laser line, moving dashes, ticks, a rotating reticle and coordinate readout'],
+  pixel: ['像素：轨迹落在像素格上，主色、点缀色和中间色轮替，复古游戏感', '像素：軌跡落在像素格上，主色、點綴色和中間色輪替，復古遊戲感', 'pixel: the trail snaps to pixel blocks cycling main, accent and a mid tone, retro game look'],
+  ribbon: ['丝带：缓缓翻转的立体丝带，主色是正面，点缀色是背面', '絲帶：緩緩翻轉的立體絲帶，主色是正面，點綴色是背面', 'ribbon: a slowly twisting 3D ribbon, main color is the front, accent is the back'],
+  lightpaint: ['光绘：五根光丝像长曝光照片，从主色渐变到点缀色', '光繪：五根光絲像長曝光照片，從主色漸變到點綴色', 'light painting: five long-exposure light threads blending from main to accent'],
+  inkbleed: ['墨晕：水彩般向外晕开的色块，点缀色是颜料颗粒', '墨暈：水彩般向外暈開的色塊，點綴色是顏料顆粒', 'watercolor bleed: soft blotches spreading out, accent is pigment grains'],
+  sketch: ['手绘素描：几道抖动的铅笔线加斜向排线，点缀色是排线', '手繪素描：幾道抖動的鉛筆線加斜向排線，點綴色是排線', 'sketch: jittery pencil lines with hatching, accent is the hatching'],
+  dust: ['流沙消散：松手后从起点开始碎成沙粒被风吹走，点缀色是亮砂', '流沙消散：放開後從起點開始碎成沙粒被風吹走，點綴色是亮砂', 'dust: after release the line crumbles into sand blown away from the start, accent is bright grains'],
+  vine: ['藤蔓：茎上长出叶片、卷须，偶尔开花，主色是茎叶，点缀色是花', '藤蔓：莖上長出葉片、捲鬚，偶爾開花，主色是莖葉，點綴色是花', 'vine: leaves and tendrils grow along the stem with a few flowers, accent is the flowers'],
+  firefly: ['萤火：淡淡路径上飞出明灭的萤火虫，主色是光晕，点缀色是虫身', '螢火：淡淡路徑上飛出明滅的螢火蟲，主色是光暈，點綴色是蟲身', 'fireflies: blinking fireflies drift off a faint path, main is the glow, accent is the body'],
+  flame: ['火焰：一路燃起摇曳的火舌，主色是外焰，点缀色是焰心', '火焰：一路燃起搖曳的火舌，主色是外焰，點綴色是焰心', 'flame: flickering flame tongues, main is the outer flame, accent is the core'],
+  smoke: ['烟雾：一缕缕上升膨胀的轻烟', '煙霧：一縷縷上升膨脹的輕煙', 'smoke: wisps that rise, swell and drift apart'],
+  bubble: ['气泡：上浮摇摆并破裂的泡泡，点缀色是高光', '氣泡：上浮搖擺並破裂的泡泡，點綴色是高光', 'bubbles: wobbling bubbles that rise and pop, accent is the highlight'],
+}
+
+const BRUSH_HEAD: [string, string, string] = [
+  `## 桌面轨迹笔刷（写在 skin.json 的 "appearance" 里，由程序绘制，只能选笔刷和调参数）
+trailBrush     笔刷 ID，从下表选一个，和皮肤主题呼应；不写就是普通实线
+trailColor     主色；trailAccent 点缀色，各笔刷里点缀色的用途见下表。两个都写上
+trailWidth     线宽 1–16，纹样按线宽等比缩放；多数笔刷 2–5 最好看
+trailLifetime  松手后留痕的毫秒数 0–${MAX_LIFETIME}；不写用笔刷默认值，0 表示松手立即消失
+glowBlur / glowColor  整条轨迹外的辉光。非实线笔刷自带光效，默认不加；需要时再写
+missColor      还没匹配到手势时整条轨迹改用的颜色
+轨迹画在用户的桌面上，壁纸可深可浅，颜色要在深浅背景上都看得清。系统开启「减少动态效果」时程序会自动缩短留痕、停止粒子运动。`,
+  `## 桌面軌跡筆刷（寫在 skin.json 的 "appearance" 裡，由程式繪製，只能選筆刷和調參數）
+trailBrush     筆刷 ID，從下表選一個，和佈景主題呼應；不寫就是普通實線
+trailColor     主色；trailAccent 點綴色，各筆刷裡點綴色的用途見下表。兩個都寫上
+trailWidth     線寬 1–16，紋樣按線寬等比縮放；多數筆刷 2–5 最好看
+trailLifetime  放開後留痕的毫秒數 0–${MAX_LIFETIME}；不寫用筆刷預設值，0 表示放開立即消失
+glowBlur / glowColor  整條軌跡外的光暈。非實線筆刷自帶光效，預設不加；需要時再寫
+missColor      還沒比對到手勢時整條軌跡改用的顏色
+軌跡畫在使用者的桌面上，桌布可深可淺，顏色要在深淺背景上都看得清楚。系統開啟「減少動態效果」時程式會自動縮短留痕、停止粒子運動。`,
+  `## Desktop trail brushes (in "appearance" in skin.json; drawn by the app, you only pick a brush and tune it)
+trailBrush     brush ID from the list below, chosen to match the skin's theme; omit it for a plain solid line
+trailColor     main color; trailAccent is the accent color, whose role per brush is listed below. Set both
+trailWidth     line width 1-16; ornaments scale with it, most brushes look best at 2-5
+trailLifetime  how long the trail lingers after release, 0-${MAX_LIFETIME} ms; omit it for the brush default, 0 clears immediately
+glowBlur / glowColor  glow around the whole trail. Non-solid brushes bring their own light and get no glow unless you set it
+missColor      color of the whole trail while no gesture matches yet
+The trail is drawn over the user's desktop wallpaper, which can be light or dark, so pick colors readable on both. When the system asks to reduce motion, the app shortens the trail and stops particle motion automatically.`,
+]
+
+function brushGuide(col: 0 | 1 | 2) {
+  return BRUSH_HEAD[col] + '\n' + BRUSH_IDS.map((id) => `${id.padEnd(12)}${BRUSH_INFO[id][col]}`).join('\n')
+}
+
 export function buildSkinPrompt(dir: string, style: string): string {
   const s = style.trim()
   const lang = getLang()
-  return lang === 'en' ? EN(dir, s) : lang === 'zh-TW' ? ZH_TW(dir, s) : ZH_CN(dir, s)
+  const intro = lang === 'en' ? 'Optional skin.json appearance fields. Omit fields to inherit user settings. Example'
+    : lang === 'zh-TW' ? 'skin.json 可選的 appearance 欄位。省略欄位即可沿用使用者設定。範例'
+    : 'skin.json 可选的 appearance 字段。省略字段即可沿用用户设置。示例'
+  const prompt = lang === 'en' ? EN(dir, s) : lang === 'zh-TW' ? ZH_TW(dir, s) : ZH_CN(dir, s)
+  const col = lang === 'en' ? 2 : lang === 'zh-TW' ? 1 : 0
+  return prompt + '\n\n' + intro
+    + '\n{"appearance":{"trailBrush":"petal","trailColor":"#e0577f","trailAccent":"#ffe3a4","trailWidth":3,"hintRadius":10}}\n'
+    + appearanceGuide() + '\n\n' + brushGuide(col)
 }
