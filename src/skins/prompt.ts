@@ -225,7 +225,7 @@ const BRUSH_INFO: Record<BrushId, [string, string, string]> = {
   pixel: ['像素：轨迹吸附到像素格上，主色、点缀色和中间色轮替，复古游戏感', '像素：軌跡吸附到像素格上，主色、點綴色和中間色輪替，復古遊戲感', 'pixel: the trail snaps to pixel blocks cycling main, accent and a mid tone, retro game look'],
   blocks: ['积木：带倒角的立体方块，出现时弹一下，松手后从起点开始一块块往下掉；主色、点缀色和中间色混用', '積木：帶倒角的立體方塊，出現時彈一下，放開後從起點開始一塊塊往下掉；主色、點綴色和中間色混用', 'blocks: bevelled 3D blocks that pop in and fall one by one after release; mixes main, accent and in-between tones'],
   ribbon: ['丝带：缓缓翻转的立体丝带，主色是正面，点缀色是背面', '絲帶：緩緩翻轉的立體絲帶，主色是正面，點綴色是背面', 'ribbon: a slowly twisting 3D ribbon, main color is the front, accent is the back'],
-  lightpaint: ['光绘：五根光丝像长曝光照片，从主色渐变到点缀色', '光繪：五根光絲像長曝光照片，從主色漸變到點綴色', 'light painting: five long-exposure light threads blending from main to accent'],
+  lightpaint: ['光绘：长曝光光轨，发光光芯外绕三股螺旋光丝，从主色渐变到点缀色', '光繪：長曝光光軌，發光光芯外繞三股螺旋光絲，從主色漸變到點綴色', 'light painting: a long-exposure light trail, a glowing core wrapped by three spiralling threads, blending from main to accent'],
   inkbleed: ['水彩：水彩颜料般向外晕开的色块，点缀色是颜料颗粒', '水彩：水彩顏料般向外暈開的色塊，點綴色是顏料顆粒', 'watercolor: soft pigment blotches spreading out, accent is the pigment grains'],
   sketch: ['素描：几道抖动的铅笔线加斜向排线，点缀色是排线', '素描：幾道抖動的鉛筆線加斜向排線，點綴色是排線', 'sketch: jittery pencil lines with hatching, accent is the hatching'],
   dust: ['流沙：松手后从起点开始碎成沙粒被风吹走，点缀色是亮砂', '流沙：放開後從起點開始碎成沙粒被風吹走，點綴色是亮砂', 'dust: after release the line crumbles into sand blown away from the start, accent is bright grains'],

@@ -319,8 +319,8 @@ function star(ctx: Ctx, x: number, y: number, r: number, col: string) {
 }
 
 /** 透明度随采样点变化的折线 */
-function poly(ctx: Ctx, f: Frame, opt: { w: number; col: string; alpha: (s: Sample) => number; off?: (s: Sample, i: number) => number; chunk?: number }) {
-  const { S } = f
+function poly(ctx: Ctx, f: Frame, opt: { w: number; col: string; alpha: (s: Sample) => number; off?: (s: Sample, i: number) => number; chunk?: number; S?: Sample[] }) {
+  const S = opt.S ?? f.S
   const chunk = opt.chunk ?? 4
   const cap = ctx.lineCap
   ctx.lineCap = 'butt'
@@ -554,8 +554,14 @@ const zigzag = (x: number, seed: number) => {
  * 整条一次填充，宽度逐点变化也不会像逐段 stroke 那样在接缝处叠出圆珠。
  */
 function band(ctx: Ctx, S: Sample[], half: (s: Sample, i: number) => number, off?: (s: Sample, i: number) => number) {
+  if (S.length < 2) return
+  bandPath(ctx, S, half, off)
+  ctx.fill()
+}
+
+/** 只建 band 的路径，调用方自己 fill / stroke */
+function bandPath(ctx: Ctx, S: Sample[], half: (s: Sample, i: number) => number, off?: (s: Sample, i: number) => number) {
   const n = S.length
-  if (n < 2) return
   ctx.beginPath()
   for (let i = 0; i < n; i++) {
     const s = S[i]
@@ -570,7 +576,86 @@ function band(ctx: Ctx, S: Sample[], half: (s: Sample, i: number) => number, off
     ctx.lineTo(s.x + s.nx * (o - h), s.y + s.ny * (o - h))
   }
   ctx.closePath()
+}
+
+/** 消退时宽度收窄的系数：比直接降透明度好，整块填充不会出现分段接缝 */
+const shrinkOf = (a: number) => (a <= 0 ? 0 : a ** 0.6)
+
+/** 消退从起点往笔尖推进，返回第一个仍可见的采样点；描边类画法要去掉已消失的前缀，否则零宽处会留下一根线 */
+function firstAlive(f: Frame) {
+  let i = 0
+  while (i < f.S.length && f.A(f.S[i]) <= 0) i++
+  return i
+}
+
+/** 肥皂泡：薄膜几乎透明，边缘有一圈亮边和流动的彩虹干涉色，左上一块窗形高光 */
+function soapBubble(ctx: Ctx, x: number, y: number, r: number, C: RGB, Ac: RGB, a: number, swirl: number, wob: number) {
+  if (r <= 0.3 || a <= 0.01) return
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(1 + wob, 1 - wob)
+  ctx.globalAlpha = a
+  if (r < 2.2) {
+    ctx.lineWidth = 0.7
+    ctx.strokeStyle = rgb(lerp(C, WHITE, 0.4), 0.8)
+    ctx.beginPath()
+    ctx.arc(0, 0, r, 0, TAU)
+    ctx.stroke()
+    dot(ctx, -r * 0.35, -r * 0.35, r * 0.3, rgb(Ac, 0.9))
+    ctx.restore()
+    return
+  }
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r)
+  g.addColorStop(0, rgb(C, 0.03))
+  g.addColorStop(0.68, rgb(C, 0.07))
+  g.addColorStop(0.9, rgb(lerp(C, WHITE, 0.3), 0.3))
+  g.addColorStop(1, rgb(lerp(C, WHITE, 0.6), 0.62))
+  ctx.fillStyle = g
+  ctx.beginPath()
+  ctx.arc(0, 0, r, 0, TAU)
   ctx.fill()
+  // 薄膜干涉：三段彩色弧沿边缘缓慢流动
+  const tints: RGB[] = [lerp(C, [255, 105, 205], 0.6), lerp(C, [100, 235, 255], 0.6), lerp(C, [255, 232, 120], 0.55)]
+  ctx.lineWidth = Math.max(0.7, r * 0.17)
+  ctx.lineCap = 'round'
+  tints.forEach((t, j) => {
+    const st = swirl + j * 2.1
+    ctx.strokeStyle = rgb(t, 0.5)
+    ctx.beginPath()
+    ctx.arc(0, 0, r * 0.88, st, st + 1.25)
+    ctx.stroke()
+  })
+  ctx.lineWidth = 0.7
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)'
+  ctx.beginPath()
+  ctx.arc(0, 0, r, 0, TAU)
+  ctx.stroke()
+  // 窗形高光 + 底部小反光
+  ctx.save()
+  ctx.translate(-r * 0.38, -r * 0.4)
+  ctx.rotate(-0.75)
+  ctx.fillStyle = rgb(Ac, 0.9)
+  ctx.beginPath()
+  ctx.ellipse(0, 0, r * 0.3, r * 0.13, 0, 0, TAU)
+  ctx.fill()
+  ctx.restore()
+  ctx.strokeStyle = rgb(Ac, 0.55)
+  ctx.lineWidth = Math.max(0.6, r * 0.08)
+  ctx.beginPath()
+  ctx.arc(0, 0, r * 0.74, 0.35, 1.15)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/** 在笔画两端各外推几个采样点，铅笔线条起止处的“出头” */
+function overshoot(S: Sample[], head: number, tail: number): Sample[] {
+  const a = S[0]
+  const b = S[S.length - 1]
+  const pre: Sample[] = []
+  const post: Sample[] = []
+  for (let k = 3; k >= 1; k--) pre.push({ ...a, x: a.x - (a.tx * head * k) / 3, y: a.y - (a.ty * head * k) / 3, d: a.d - (head * k) / 3 })
+  for (let k = 1; k <= 3; k++) post.push({ ...b, x: b.x + (b.tx * tail * k) / 3, y: b.y + (b.ty * tail * k) / 3, d: b.d + (tail * k) / 3 })
+  return [...pre, ...S, ...post]
 }
 
 /** 两条细线交叉的衍射星芒 */
@@ -580,7 +665,6 @@ function spikes(ctx: Ctx, x: number, y: number, R: number, col: string, w: numbe
   line(ctx, x - R, y, x + R, y)
   line(ctx, x, y - R, x, y + R)
 }
-
 
 interface Cell {
   cx: number
@@ -906,167 +990,314 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
     }
   },
 
+  /** 丝带：等宽带子绕自身轴翻转，按翻转角算受光和高光；越旧的部分随风飘得越开，带投影 */
   ribbon(ctx, f) {
-    const { S, clock, C, Ac, m } = f
-    const ang = (s: Sample) => s.d * 0.045 - clock * 0.0025
-    // 消退时丝带从起点开始收窄，而不是逐段变透明，避免半透明分段叠出接缝
-    const H = (s: Sample) => 8 * m * Math.cos(ang(s)) * f.A(s)
-    let run: Sample[] = []
-    let sign = 0
-    const flush = () => {
-      if (run.length < 2) return
-      const face = sign > 0 ? C : Ac
+    const { S, C, Ac, m, clock } = f
+    const n = S.length
+    const W = 7 * m
+    const th = S.map((s) => s.d * 0.038 - clock * 0.0022 + 0.5)
+    const sway = S.map((s) => (f.reduced ? 0 : Math.sin(s.d * 0.03 - clock * 0.005) * 5 * m * clamp01(f.age(s) / 700)))
+    const H = S.map((s, i) => W * Math.cos(th[i]) * shrinkOf(f.A(s)) * Math.min(1, s.d / (12 * m) + 0.12))
+    ctx.save()
+    ctx.translate(1.5 * m, 3.5 * m)
+    ctx.fillStyle = 'rgba(0,0,0,0.16)'
+    band(ctx, S, (s, i) => Math.abs(H[i]) + 0.5 * m * shrinkOf(f.A(s)), (_s, i) => sway[i])
+    ctx.restore()
+    // 逐段填充，每段按翻转角算颜色；光从左上前方照来，nl 是屏幕法线方向上的光照分量
+    ctx.lineWidth = 0.6
+    for (let i = 0; i < n - 1; i++) {
+      if (!H[i] && !H[i + 1]) continue
+      const a = S[i]
+      const b = S[i + 1]
+      const t = (th[i] + th[i + 1]) / 2
+      const ct = Math.cos(t)
+      const sg = ct >= 0 ? 1 : -1
+      const nl = a.nx * -0.45 + a.ny * -0.55
+      const lam = clamp01((-Math.sin(t) * nl + ct * 0.7) * sg)
+      const spec = lam ** 14
+      const col = rgb(lerp(lerp(sg > 0 ? C : Ac, BLACK, (1 - lam) * 0.45), WHITE, spec * 0.65))
+      ctx.fillStyle = col
+      // 不透明的同色描边盖住相邻两段之间的抗锯齿细缝
+      ctx.strokeStyle = col
+      const oa = sway[i]
+      const ob = sway[i + 1]
       ctx.beginPath()
-      run.forEach((s, i) => {
-        const h = H(s)
-        i ? ctx.lineTo(s.x + s.nx * h, s.y + s.ny * h) : ctx.moveTo(s.x + s.nx * h, s.y + s.ny * h)
-      })
-      for (let i = run.length - 1; i >= 0; i--) {
-        const s = run[i]
-        const h = H(s)
-        ctx.lineTo(s.x - s.nx * h, s.y - s.ny * h)
-      }
+      ctx.moveTo(a.x + a.nx * (oa + H[i]), a.y + a.ny * (oa + H[i]))
+      ctx.lineTo(b.x + b.nx * (ob + H[i + 1]), b.y + b.ny * (ob + H[i + 1]))
+      ctx.lineTo(b.x + b.nx * (ob - H[i + 1]), b.y + b.ny * (ob - H[i + 1]))
+      ctx.lineTo(a.x + a.nx * (oa - H[i]), a.y + a.ny * (oa - H[i]))
       ctx.closePath()
-      ctx.fillStyle = rgb(face)
       ctx.fill()
-      ctx.strokeStyle = rgb(lerp(face, BLACK, 0.35))
-      ctx.lineWidth = 0.8
       ctx.stroke()
-      ctx.strokeStyle = rgb(lerp(face, WHITE, 0.6), 0.55)
-      ctx.lineWidth = 1.3 * m
-      ctx.beginPath()
-      run.forEach((s, i) => {
-        const h = H(s) * 0.35
-        i ? ctx.lineTo(s.x + s.nx * h, s.y + s.ny * h) : ctx.moveTo(s.x + s.nx * h, s.y + s.ny * h)
+    }
+    // 两条细边，翻到侧面时也能看出是一条带子
+    const cut = firstAlive(f)
+    for (const sgn of [1, -1]) {
+      poly(ctx, f, {
+        S: S.slice(cut), w: 0.6, col: 'rgba(255,255,255,0.35)', chunk: 6,
+        off: (_s, i) => sway[i + cut] + sgn * H[i + cut],
+        alpha: (s) => shrinkOf(f.A(s)),
       })
-      ctx.stroke()
     }
-    // 按正反面分段填充成整块多边形，避免逐段色带
-    for (const s of S) {
-      if (f.A(s) <= 0.02) continue
-      const sg = Math.cos(ang(s)) >= 0 ? 1 : -1
-      if (run.length && sg !== sign) {
-        flush()
-        run = [run[run.length - 1]]
-      }
-      sign = sg
-      run.push(s)
-    }
-    flush()
   },
 
+  /** 光绘：长曝光光轨，慢处曝光足更亮、快处变淡；三股光丝绕着光芯螺旋缠绕，转到后面时变暗 */
   lightpaint(ctx, f) {
-    const { S, clock, C, Ac, m } = f
+    const { S, C, Ac, m, clock } = f
+    const n = S.length
+    const tip = S[n - 1]
+    const expo = S.map((_s, i) => 0.4 + 0.6 * Math.exp(-f.v[i] * 0.7))
+    const colAt = (s: Sample) => lerp(C, Ac, s.u)
     ctx.globalCompositeOperation = 'lighter'
-    for (let k = 0; k < 5; k++) {
-      const ph = k * 1.7
-      path(ctx, f, {
-        w: 1 * m,
-        col: rgb(lerp(C, Ac, k / 4), 0.8),
-        off: (s) => Math.sin(s.d * 0.028 + ph + clock * 0.0012) * (2 + k * 1.5) * m * (0.35 + 0.65 * Math.sin(s.u * Math.PI)),
-      })
+    ctx.lineCap = 'butt'
+    const layer = (w: number, white: number, a: number, off?: (s: Sample) => number, alphaAt?: (s: Sample) => number) => {
+      ctx.lineWidth = w
+      for (let i = 0; i < n - 1; i += 3) {
+        const e = Math.min(n - 1, i + 3)
+        const mi = (i + e) >> 1
+        const al = f.A(S[mi]) * expo[mi] * a * (alphaAt ? alphaAt(S[mi]) : 1)
+        if (al <= 0.004) continue
+        ctx.strokeStyle = rgb(lerp(colAt(S[mi]), WHITE, white), al)
+        ctx.beginPath()
+        for (let j = i; j <= e; j++) {
+          const s = S[j]
+          const o = off ? off(s) : 0
+          j === i ? ctx.moveTo(s.x + s.nx * o, s.y + s.ny * o) : ctx.lineTo(s.x + s.nx * o, s.y + s.ny * o)
+        }
+        ctx.stroke()
+      }
     }
-    const tip = S[S.length - 1]
-    if (f.down) glowDot(ctx, tip.x, tip.y, 12 * m, lerp(C, WHITE, 0.5), 0.7)
+    layer(18 * m, 0, 0.06)
+    layer(7 * m, 0, 0.16)
+    layer(2.6 * m, 0.15, 0.7)
+    layer(m, 0.85, 0.85)
+    // 光丝在两端收拢
+    const env = (s: Sample) => Math.sqrt(Math.sin((Math.min(1, s.d / (30 * m)) * Math.PI) / 2)) * Math.min(1, (tip.d - s.d) / (20 * m) + 0.2)
+    for (let k = 0; k < 3; k++) {
+      const ph = (k * TAU) / 3
+      const ang = (s: Sample) => s.d * 0.055 - clock * 0.003 + ph
+      layer(0.9 * m, 0.3, 0.9, (s) => Math.sin(ang(s)) * (4 + k * 0.8) * m * env(s), (s) => 0.2 + 0.8 * clamp01(Math.cos(ang(s))))
+    }
+    // 零星闪光，像光源抖动时留下的亮点
+    if (!f.reduced) {
+      for (let i = 2; i < n; i += 3) {
+        const sd = i * 4.1
+        if (hash(sd) < 0.9) continue
+        const tw = Math.max(0, Math.sin(clock * 0.006 + sd * 7)) ** 6
+        const al = f.A(S[i]) * tw
+        if (al < 0.02) continue
+        const s = S[i]
+        const o = (hash(sd + 1) - 0.5) * 8 * m
+        star(ctx, s.x + s.nx * o, s.y + s.ny * o, 4.5 * m * tw, rgb(lerp(colAt(s), WHITE, 0.7), al))
+      }
+    }
+    if (f.down) {
+      glowDot(ctx, tip.x, tip.y, 20 * m, colAt(tip), 0.35)
+      glowDot(ctx, tip.x, tip.y, 7 * m, lerp(colAt(tip), WHITE, 0.6), 0.9)
+      ctx.strokeStyle = rgb(WHITE, 0.6)
+      ctx.lineWidth = 0.8 * m
+      const r = 11 * m * (0.85 + 0.15 * Math.sin(clock * 0.02))
+      line(ctx, tip.x - r, tip.y, tip.x + r, tip.y)
+      line(ctx, tip.x, tip.y - r * 0.7, tip.x, tip.y + r * 0.7)
+    }
   },
 
+  /** 水彩：三层透明颜料逐渐渗开，边缘颜料堆积变深；局部回水形成花边；点缀色是干后沉淀的颜料颗粒 */
   inkbleed(ctx, f) {
-    const { S, C, Ac, m } = f
-    ctx.fillStyle = rgb(C)
-    for (let i = 0; i < S.length; i += 2) {
+    const { C, Ac, m, D } = f
+    const cut = firstAlive(f)
+    const S = f.S.slice(cut)
+    const n = S.length
+    if (n < 2) return
+    const spread = S.map((s) => (f.reduced ? 1 : 1 - Math.exp(-f.age(s) / 700)))
+    const base = S.map((_s, i) => (2.4 + 3.6 * Math.exp(-f.v[i + cut] * 0.8)) * m)
+    const shrink = S.map((s) => shrinkOf(f.A(s)))
+    const taper = S.map((s) => Math.min(1, s.d / (6 * m) + 0.35) * Math.min(1, (D - s.d) / (6 * m) + 0.35))
+    const half = (k: number) => (s: Sample, i: number) =>
+      (base[i] * (0.55 + 0.25 * k) + spread[i] * (2.5 + 2.5 * k) * m) * (0.72 + 0.56 * noise(s.d / (9 * m) + k * 31.7)) * shrink[i] * taper[i]
+    const off = (k: number) => (s: Sample, i: number) => (noise(s.d / (26 * m) + k * 7.3) - 0.5) * 3.5 * m * spread[i]
+    for (let k = 2; k >= 0; k--) {
+      bandPath(ctx, S, half(k), off(k))
+      ctx.fillStyle = rgb(lerp(C, WHITE, 0.08 * k), 0.12 + 0.03 * (2 - k))
+      ctx.fill()
+      // 边缘堆积：一宽一窄两道描边，外深内浅
+      ctx.strokeStyle = rgb(lerp(C, BLACK, 0.15), 0.1)
+      ctx.lineWidth = 2.4 * m
+      ctx.stroke()
+      ctx.strokeStyle = rgb(lerp(C, BLACK, 0.2), 0.3 - 0.06 * k)
+      ctx.lineWidth = 0.8 * m
+      ctx.stroke()
+    }
+    // 回水花：水从中间往外推颜料，中间变浅、边上一圈深色
+    for (let i = 4; i < n; i += 7) {
+      const sd = (i + cut) * 2.37
+      if (hash(sd) > 0.45) continue
       const s = S[i]
-      const al = f.A(s)
-      if (al <= 0) continue
-      const grow = 1 + 0.9 * (1 - Math.exp(-f.age(s) / 600))
-      const seed = i * 1.37
-      const r = (3.5 + 3 * hash(seed)) * m * grow
-      const jitter = (hash(seed + 0.5) - 0.5) * 5 * m
-      const ox = s.x + s.nx * jitter
-      const oy = s.y + s.ny * jitter
-      ctx.globalAlpha = al * 0.13
+      const g = f.reduced ? 1 : clamp01((f.age(s) - 250 - 350 * hash(sd + 1)) / 700)
+      if (g <= 0 || shrink[i] <= 0) continue
+      const r = (2.5 + 4 * hash(sd + 2)) * m * (1 - (1 - g) ** 3) * shrink[i]
+      const o = (hash(sd + 3) - 0.5) * base[i] * 1.2
+      const cx = s.x + s.nx * o
+      const cy = s.y + s.ny * o
       ctx.beginPath()
-      for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * TAU
-        const rr = r * (0.72 + 0.56 * hash(seed + k * 3.1))
-        const x = ox + Math.cos(a) * rr
-        const y = oy + Math.sin(a) * rr
-        k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * TAU
+        const rr = r * (0.8 + 0.4 * hash(sd + k * 1.7))
+        k ? ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr)
       }
       ctx.closePath()
+      ctx.fillStyle = rgb(lerp(C, WHITE, 0.45), 0.1)
       ctx.fill()
+      ctx.strokeStyle = rgb(lerp(C, BLACK, 0.2), 0.32)
+      ctx.lineWidth = 0.7 * m
+      ctx.stroke()
     }
-    path(ctx, f, { w: 1.3 * m, col: rgb(lerp(C, BLACK, 0.1)), a: 0.75 })
-    ctx.fillStyle = rgb(Ac)
-    for (let i = 3; i < S.length; i += 7) {
+    // 颜料颗粒：越干越明显
+    const mid = half(1)
+    const midOff = off(1)
+    for (let i = 0; i < n; i++) {
+      const al = shrink[i] * Math.sqrt(spread[i])
+      if (al <= 0.02) continue
+      const s = S[i]
+      for (let k = 0; k < 2; k++) {
+        const sd = (i + cut) * 3.71 + k * 1.3
+        if (hash(sd) < 0.55) continue
+        const o = (hash(sd + 1) - 0.5) * 2 * mid(s, i) * 0.85 + midOff(s, i)
+        dot(ctx, s.x + s.nx * o, s.y + s.ny * o, (0.35 + 0.5 * hash(sd + 2)) * m, rgb(k ? lerp(C, BLACK, 0.35) : Ac, 0.55 * al))
+      }
+    }
+  },
+
+  /** 铅笔素描：几遍深浅不一的铅笔线，两端出头；线里有石墨颗粒的深浅；暗面一侧随后补上斜排线 */
+  sketch(ctx, f) {
+    const { S, C, Ac, m, clock } = f
+    const n = S.length
+    // 线条每 110ms 换一次抖动，像手绘动画的线条“沸腾”
+    const boil = f.reduced ? 0 : Math.floor(clock / 110)
+    const jit = (s: Sample, k: number, amp: number, sc: number) => {
+      const q = s.d / (sc * m)
+      const i = Math.floor(q)
+      const a = hash(i * 5.1 + k * 17 + boil * 31)
+      const b = hash((i + 1) * 5.1 + k * 17 + boil * 31)
+      return (a + (b - a) * (q - i) - 0.5) * amp * m
+    }
+    const passes = [
+      { w: 1.25, a: 0.9, amp: 1.6, sc: 16, o: 0 },
+      { w: 0.9, a: 0.55, amp: 2.6, sc: 11, o: 0.9 },
+      { w: 0.7, a: 0.4, amp: 3.2, sc: 9, o: -1.1 },
+    ]
+    passes.forEach((p, k) => {
+      const head = (2 + 6 * hash(k * 3.3 + boil)) * m
+      const tail = f.down ? 0 : (2 + 7 * hash(k * 5.7 + boil)) * m
+      const E = overshoot(S, head, tail)
+      // 后几遍稍晚起笔、稍早收笔，像来回描了几次
+      const skip = k ? Math.floor(hash(k * 9.1 + boil) * 4) : 0
+      const P = E.slice(skip, E.length - (k && !f.down ? Math.floor(hash(k * 2.9) * 3) : 0))
+      poly(ctx, f, {
+        S: P, w: p.w * m, col: rgb(C), chunk: 2,
+        off: (s) => jit(s, k, p.amp, p.sc) + p.o * m * 0.6,
+        alpha: (s) => f.A(s) * p.a * (0.55 + 0.45 * hash(Math.floor(s.d / (2 * m)) * 1.73 + k * 11)),
+      })
+    })
+    // 排线：落在背光（右下）那一侧，方向统一为 45°，画过一段后才一根根补上
+    const step = Math.max(1, Math.round(1.4 * m))
+    const dx = Math.SQRT1_2
+    const dy = -Math.SQRT1_2
+    ctx.strokeStyle = rgb(Ac)
+    ctx.lineWidth = 0.8 * m
+    for (let i = 2; i < n - 1; i += step) {
       const s = S[i]
       const al = f.A(s)
       if (al <= 0) continue
-      ctx.globalAlpha = al * 0.6
-      dot(ctx, s.x + s.nx * (hash(i) - 0.5) * 9 * m, s.y + s.ny * (hash(i) - 0.5) * 9 * m, 0.9 * m, rgb(Ac))
+      const sd = i * 1.91
+      if (hash(sd + boil * 0.37) < 0.12) continue
+      const grow = f.reduced ? 1 : clamp01((f.age(s) - 140) / 110)
+      if (grow <= 0) continue
+      const side = s.nx * 0.6 + s.ny * 0.8 >= 0 ? 1 : -1
+      // 走向和排线平行时排线没意义，按夹角收短
+      const cross = Math.abs(s.tx * dy - s.ty * dx)
+      const len = (4 + 5 * hash(sd + 1)) * m * (0.35 + 0.65 * cross)
+      const dist = 3.2 * m + jit(s, 7, 1.2, 6)
+      const cx = s.x + s.nx * side * dist
+      const cy = s.y + s.ny * side * dist
+      const x0 = cx - (dx * len) / 2
+      const y0 = cy - (dy * len) / 2
+      const x1 = x0 + dx * len * grow
+      const y1 = y0 + dy * len * grow
+      ctx.globalAlpha = al * 0.75
+      ctx.beginPath()
+      ctx.moveTo(x0, y0)
+      ctx.quadraticCurveTo((x0 + x1) / 2 + 0.6 * m, (y0 + y1) / 2 + 0.6 * m, x1, y1)
+      ctx.stroke()
     }
     ctx.globalAlpha = 1
   },
 
-  sketch(ctx, f) {
-    const { S, clock, C, Ac, m } = f
-    // 线条每 120ms 换一次抖动，像手绘动画的线条“沸腾”
-    const boil = f.reduced ? 0 : Math.floor(clock / 120) * 31
-    for (let k = 0; k < 3; k++) {
-      path(ctx, f, {
-        w: (1.6 - k * 0.35) * m,
-        col: rgb(C, 0.8),
-        off: (s) => {
-          const q = s.d / 14
-          const i = Math.floor(q)
-          const a = hash(i * 5.1 + k * 17 + boil)
-          const b = hash((i + 1) * 5.1 + k * 17 + boil)
-          return (a + (b - a) * (q - i) - 0.5) * 3.4 * m + (k - 1) * 0.9 * m
-        },
-      })
-    }
-    ctx.strokeStyle = rgb(Ac)
-    ctx.lineWidth = 1.1 * m
-    for (let i = 0; i < S.length; i += 4) {
-      const s = S[i]
-      const al = f.A(s)
-      if (al <= 0 || hash(i + boil * 0.01) < 0.15) continue
-      const l = 6.5 * m
-      ctx.globalAlpha = al * 0.7
-      line(ctx, s.x - l * 0.7, s.y + l * 0.7 + 2 * m, s.x + l * 0.7, s.y - l * 0.7 + 2 * m)
-    }
-    ctx.globalAlpha = 1
-  },
-
+  /** 流沙：笔迹是压实的沙线；松手后从起点开始风化，边缘带着亮砂一点点剥落，沙粒被风越吹越快地卷走 */
   dust(ctx, f) {
-    const { S, C, Ac, m, L } = f
+    const { S, C, Ac, m, L, clock } = f
+    const n = S.length
+    const HW = 1.7 * m
+    const tip = S[n - 1]
     if (f.reduced) {
-      path(ctx, f, { w: 3 * m, col: rgb(C) })
+      ctx.fillStyle = rgb(C)
+      band(ctx, S, (s) => HW * shrinkOf(f.A(s)))
       return
     }
-    ctx.strokeStyle = rgb(C)
-    ctx.lineWidth = 3 * m
-    // 松手后从起点开始碎成沙粒，被风吹散
-    for (let i = 1; i < S.length; i++) {
+    // local > 0 的部分已经开始风化；噪声让风化边缘参差不齐
+    const local = S.map((s) => (f.down ? -1e9 : f.released - s.u * 0.45 * L + (noise(s.d / (5 * m)) - 0.5) * 140))
+    const keep = local.map((l) => clamp01(1 - l / 110))
+    const taper = (s: Sample) => Math.min(1, s.d / (5 * m) + 0.3) * Math.min(1, (tip.d - s.d) / (5 * m) + 0.3)
+    ctx.fillStyle = rgb(C)
+    band(ctx, S, (s, i) => HW * keep[i] * taper(s))
+    // 沙线里深浅不一的砂粒
+    const light = rgb(lerp(C, WHITE, 0.35))
+    const dark = rgb(lerp(C, BLACK, 0.3))
+    for (let i = 0; i < n; i++) {
       const s = S[i]
-      const local = f.released - s.u * 0.45 * L
-      if (f.down || local < 0) {
-        ctx.globalAlpha = 1
-        line(ctx, S[i - 1].x, S[i - 1].y, s.x, s.y)
-        continue
-      }
-      const p = local / (L * 0.55)
-      if (p >= 1) continue
-      const ease = 1 - (1 - p) ** 2
-      for (let k = 0; k < 3; k++) {
-        const sd = i * 3.7 + k * 1.9
-        const x = s.x + ((hash(sd) - 0.25) * 36 + Math.sin(p * 5 + sd) * 3) * m * ease
-        const y = s.y + (-(6 + 26 * hash(sd + 2)) * ease + (k - 1)) * m
-        ctx.globalAlpha = 1 - p
-        ctx.fillStyle = rgb(k ? C : Ac)
-        ctx.fillRect(x, y, 1.7 * m, 1.7 * m)
+      for (let k = 0; k < 2; k++) {
+        const sd = i * 2.9 + k * 1.7
+        if (hash(sd + 9) > keep[i]) continue
+        const o = (hash(sd) - 0.5) * 1.7 * HW * taper(s)
+        dot(ctx, s.x + s.nx * o, s.y + s.ny * o, 0.45 * m, hash(sd + 1) < 0.5 ? light : dark)
       }
     }
-    ctx.globalAlpha = 1
+    // 正在剥落的边缘泛着亮砂的光
+    for (let i = 0; i < n; i += 2) {
+      const k = keep[i]
+      if (k > 0 && k < 1) glowDot(ctx, S[i].x, S[i].y, 5 * m, Ac, 1.8 * k * (1 - k))
+    }
+    if (f.down) {
+      // 按住时笔尖往下漏沙
+      for (let j = 0; j < 7; j++) {
+        const c = clock / 650 + hash(j * 3.1)
+        const p = c % 1
+        const x = tip.x + (hash(j * 7.7 + Math.floor(c)) - 0.5) * 5 * m
+        const y = tip.y + (p * p * 18 + 1) * m
+        ctx.fillStyle = rgb(j % 3 ? C : Ac, 1 - p)
+        ctx.fillRect(x - 0.6 * m, y - 0.6 * m, 1.2 * m, 1.2 * m)
+      }
+      return
+    }
+    // 吹走的沙粒：风从左往右略向上吹，先慢后快，带一点湍流
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 4; k++) {
+        const sd = i * 3.7 + k * 1.9
+        const start = local[i] - 110 * (1 - hash(sd))
+        if (start <= 0) continue
+        const p = start / (L * 0.5 * (0.7 + 0.6 * hash(sd + 1)))
+        if (p >= 1) continue
+        const s = S[i]
+        const lat = (hash(sd + 2) - 0.5) * 2 * HW
+        const go = p ** 1.6 * (50 + 50 * hash(sd + 3)) * m
+        const ang = -0.35 + (hash(sd + 4) - 0.5) * 0.7
+        const x = s.x + s.nx * lat + Math.cos(ang) * go
+        const y = s.y + s.ny * lat + Math.sin(ang) * go + Math.sin(p * 7 + sd) * 5 * m * p
+        const r = (0.5 + 0.9 * hash(sd + 5)) * m * (1 - 0.5 * p)
+        ctx.fillStyle = rgb(p < 0.2 ? lerp(Ac, C, p / 0.2) : C, (1 - p) ** 1.2)
+        ctx.fillRect(x - r, y - r, r * 2, r * 2)
+      }
+    }
   },
 
   vine(ctx, f) {
@@ -1180,68 +1411,111 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
     }
   },
 
+  /** 烟：笔迹像一根香冒出的细烟，随时间上升、变宽、卷曲；相邻位置一起飘动，所以是一缕缕的而不是一团团的点 */
   smoke(ctx, f) {
-    const { S, C, m } = f
-    path(ctx, f, { w: 2 * m, col: rgb(C, 0.6) })
-    for (let i = 0; i < S.length; i += 2) {
-      const s = S[i]
-      const al = f.A(s)
-      if (al <= 0) continue
-      const age = f.age(s) / 1000
-      const a = al * 0.42 * Math.max(0, 1 - age / 2.4)
-      if (a <= 0) continue
-      const seed = i * 0.77
-      const x = s.x + (Math.sin(age * 2 + seed) * 6 * age + (hash(seed) - 0.5) * 12 * age) * m
-      const y = s.y - (10 + 12 * hash(seed + 1)) * age * m
-      const r = (3 + 10 * age) * m * (0.7 + 0.6 * hash(seed + 2))
-      glowDot(ctx, x, y, r, C, a)
-    }
-  },
-
-  bubble(ctx, f) {
     const { S, C, Ac, m } = f
-    path(ctx, f, { w: m, col: rgb(C, 0.3) })
-    ctx.lineWidth = m
-    for (let i = 0; i < S.length; i += 5) {
-      const seed = i * 1.9
-      if (hash(seed) < 0.3) continue
+    const n = S.length
+    const tint = lerp(C, WHITE, 0.1)
+    const ageOf = (s: Sample) => (f.reduced ? 0.4 * (1 - s.u) : f.age(s) / 1000)
+    const wisp = (s: Sample, k: number): [number, number] => {
+      const a = ageOf(s)
+      const rise = ((13 + 5 * k) * a + 5 * a * a) * m
+      const drift = (noise(s.d / (45 * m) + k * 13.7 + a * 0.6) - 0.5) * 2 * (5 + 16 * a) * m
+      const curl = Math.sin(s.d / (13 * m) + k * 2.1 + a * 2.4) * (1 + 6 * a) * m
+      return [s.x + drift + s.nx * curl, s.y - rise + s.ny * curl]
+    }
+    const fadeOf = (a: number) => Math.max(0, 1 - a / 2.6) ** 1.5
+    // 体积：沿每缕烟铺很淡的软团
+    for (let i = 0; i < n; i += 2) {
       const s = S[i]
       const al = f.A(s)
       if (al <= 0) continue
-      const age = f.age(s) / 1000
-      const span = 0.9 + 1.2 * hash(seed + 1)
-      const p = age / span
-      if (p > 1.18) continue
-      const x = s.x + Math.sin(age * 4 + seed) * 4 * m
-      const y = s.y - age * (14 + 10 * hash(seed + 2)) * m
-      const r = (2.5 + 3.5 * hash(seed + 3)) * m * (0.6 + 0.4 * clamp01(age * 3) + (f.reduced ? 0.4 : 0))
-      ctx.globalAlpha = al
-      if (p < 1) {
-        ctx.fillStyle = rgb(C, 0.12)
-        ctx.strokeStyle = rgb(C, 0.9)
+      const a = ageOf(s)
+      for (let k = 0; k < 2; k++) {
+        const sd = i * 1.7 + k * 5.3
+        if (hash(sd) < 0.3) continue
+        const [x, y] = wisp(s, k)
+        const r = (2.5 + 13 * a) * m * (0.7 + 0.6 * hash(sd + 1))
+        glowDot(ctx, x, y, r, lerp(tint, Ac, 0.35 * Math.max(0, 1 - a * 2)), 0.15 * fadeOf(a) * al)
+      }
+    }
+    // 细烟丝：越旧越宽越淡
+    ctx.lineCap = 'butt'
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < n - 1; i += 3) {
+        const e = Math.min(n - 1, i + 3)
+        const mid = S[(i + e) >> 1]
+        const a = ageOf(mid)
+        const al = f.A(mid) * fadeOf(a) * (k ? 0.3 : 0.5)
+        if (al <= 0.004) continue
+        ctx.lineWidth = (0.7 + 2.2 * a + k * 0.3) * m
+        ctx.strokeStyle = rgb(tint, al)
         ctx.beginPath()
-        ctx.arc(x, y, r, 0, TAU)
-        ctx.fill()
-        ctx.stroke()
-        ctx.strokeStyle = rgb(Ac, 0.9)
-        ctx.beginPath()
-        ctx.arc(x, y, r * 0.62, -2.4, -1.5)
-        ctx.stroke()
-      } else {
-        // 破裂
-        const q = (p - 1) / 0.18
-        ctx.globalAlpha = al * (1 - q)
-        ctx.strokeStyle = rgb(C)
-        ctx.beginPath()
-        for (let k = 0; k < 6; k++) {
-          const a = (k * TAU) / 6 + seed
-          ctx.moveTo(x + Math.cos(a) * r * (1 + q * 0.5), y + Math.sin(a) * r * (1 + q * 0.5))
-          ctx.lineTo(x + Math.cos(a) * r * (1.4 + q * 0.8), y + Math.sin(a) * r * (1.4 + q * 0.8))
+        for (let j = i; j <= e; j++) {
+          const [x, y] = wisp(S[j], k)
+          j === i ? ctx.moveTo(x, y) : ctx.lineTo(x, y)
         }
         ctx.stroke()
       }
     }
-    ctx.globalAlpha = 1
+  },
+
+  /** 肥皂泡：从笔迹里冒出、回弹着变大，越大浮得越快；薄膜有彩虹色和窗形高光，破裂时溅出小水珠 */
+  bubble(ctx, f) {
+    const { S, C, Ac, m, clock } = f
+    const n = S.length
+    poly(ctx, f, { w: m, col: rgb(lerp(C, WHITE, 0.3), 0.3), alpha: f.A })
+    // 笔迹上的细泡沫
+    ctx.lineWidth = 0.5
+    for (let i = 1; i < n; i += 2) {
+      const sd = i * 5.3
+      if (hash(sd) < 0.6) continue
+      const al = f.A(S[i])
+      if (al <= 0) continue
+      const s = S[i]
+      const o = (hash(sd + 1) - 0.5) * 4 * m
+      ctx.strokeStyle = rgb(lerp(C, WHITE, 0.5), 0.55 * al)
+      ctx.beginPath()
+      ctx.arc(s.x + s.nx * o, s.y + s.ny * o, (0.5 + 0.8 * hash(sd + 2)) * m, 0, TAU)
+      ctx.stroke()
+    }
+    const spray = rgb(lerp(C, WHITE, 0.6))
+    for (let i = 2; i < n; i += 4) {
+      const sd = i * 1.9
+      if (hash(sd) < 0.38) continue
+      const s = S[i]
+      // 泡泡比笔迹消失得晚
+      const al = Math.sqrt(f.A(s))
+      if (al <= 0) continue
+      const h = hash(sd + 3) ** 1.6
+      const R = (2.6 + 6.5 * h) * m
+      const t = f.reduced ? 0.5 : f.age(s) / 1000 - 0.05 - 0.3 * hash(sd + 7)
+      if (t < 0) continue
+      const p = t / (1.1 + 1.4 * hash(sd + 1))
+      // 大泡浮得快
+      const y = s.y - (t * (6 + 16 * h) + t * t * (4 + 6 * h)) * m
+      const x = s.x + Math.sin(t * (2.4 + hash(sd + 4)) + sd) * (2 + 2 * h) * m * Math.min(1, t * 2) + (hash(sd + 5) - 0.5) * 10 * m * t
+      if (p < 1) {
+        const r = R * (f.reduced ? 1 : Math.max(0, easeOutBack(clamp01(t / 0.28))))
+        soapBubble(ctx, x, y, r, C, Ac, al, clock * 0.0012 + sd, f.reduced ? 0 : Math.sin(t * 9 + sd) * 0.05)
+        continue
+      }
+      // 破裂：一圈扩散的水膜，加飞溅的小水珠
+      const q = (p - 1) / 0.22
+      if (q >= 1) continue
+      ctx.globalAlpha = al * (1 - q)
+      ctx.strokeStyle = rgb(lerp(C, WHITE, 0.6), 0.7)
+      ctx.lineWidth = 0.8 * m * (1 - q)
+      ctx.beginPath()
+      ctx.arc(x, y, R * (1 + 0.35 * q), 0, TAU)
+      ctx.stroke()
+      for (let k = 0; k < 8; k++) {
+        const a = (k * TAU) / 8 + sd + (hash(sd + k) - 0.5) * 0.5
+        const d = R * (1 + (1.2 + 0.8 * hash(sd + k * 2.3)) * q)
+        dot(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d + q * q * 5 * m, 0.7 * m * (1 - q * 0.6), spray)
+      }
+      ctx.globalAlpha = 1
+    }
   },
 
   /** 樱枝：笔迹长成有节的枝条，枝头开花或长花苞，松手后花瓣一片片脱落 */
