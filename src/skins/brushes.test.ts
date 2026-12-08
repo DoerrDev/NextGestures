@@ -25,6 +25,7 @@ describe('brush fields in skin.json', () => {
   it('maps retired brushes to their replacements instead of dropping to a solid line', () => {
     expect(parseAppearance({ trailBrush: 'petal' })).toEqual({ appearance: { trailBrush: 'branch' }, warnings: [] })
     expect(parseAppearance({ trailBrush: 'ink' })).toEqual({ appearance: { trailBrush: 'brush' }, warnings: [] })
+    expect(parseAppearance({ trailBrush: 'pearl' })).toEqual({ appearance: { trailBrush: 'stars' }, warnings: [] })
   })
 })
 

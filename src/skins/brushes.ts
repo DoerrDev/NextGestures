@@ -7,7 +7,7 @@
  */
 
 export const BRUSH_IDS = [
-  'solid', 'comet', 'blade', 'branch', 'petalstorm', 'brush', 'wash', 'nib', 'ember', 'lightning', 'pearl', 'echo', 'ripple', 'stars',
+  'solid', 'comet', 'blade', 'branch', 'petalstorm', 'brush', 'wash', 'nib', 'drybrush', 'ember', 'lightning', 'echo', 'ripple', 'stars',
   'neon', 'flow', 'laser', 'pixel', 'ribbon', 'lightpaint', 'inkbleed', 'sketch', 'dust',
   'vine', 'firefly', 'flame', 'smoke', 'bubble', 'raindrop', 'waterfilm',
 ] as const
@@ -16,7 +16,7 @@ export type BrushId = (typeof BRUSH_IDS)[number]
 export const isBrush = (v: unknown): v is BrushId => typeof v === 'string' && (BRUSH_IDS as readonly string[]).includes(v)
 
 /** 已下线的笔刷改用替代品，旧皮肤不会因此退回实线 */
-export const RETIRED_BRUSHES: Record<string, BrushId> = { petal: 'branch', ink: 'brush' }
+export const RETIRED_BRUSHES: Record<string, BrushId> = { petal: 'branch', ink: 'brush', pearl: 'stars' }
 
 /** 留痕时长上限；0 表示松手立即清除（实线的默认行为） */
 export const MAX_LIFETIME = 3000
@@ -37,9 +37,9 @@ export const BRUSH_DEFAULTS: Record<BrushId, { accent: string; lifetime: number 
   brush: { accent: '#ffffff', lifetime: 1600 },
   wash: { accent: '#ffffff', lifetime: 2000 },
   nib: { accent: '#ffffff', lifetime: 1400 },
+  drybrush: { accent: '#ffffff', lifetime: 1400 },
   ember: { accent: '#ffd36b', lifetime: 1300 },
   lightning: { accent: '#ffffff', lifetime: 700 },
-  pearl: { accent: '#ffffff', lifetime: 1100 },
   echo: { accent: '#ffffff', lifetime: 900 },
   ripple: { accent: '#ffffff', lifetime: 1300 },
   stars: { accent: '#ffe9a8', lifetime: 1300 },
@@ -554,6 +554,44 @@ function dripTrail(ctx: Ctx, pts: [number, number][], C: RGB, w: number, a: numb
   ctx.globalAlpha = 1
 }
 
+/* ---- 带状填充（彗星、刀光、飞白、余烬、电弧、残影） ---- */
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a))
+  return t * t * (3 - 2 * t)
+}
+
+/** 折线噪声 0..1：相邻格点直线相连，电弧的锯齿用它 */
+const zigzag = (x: number, seed: number) => {
+  const i = Math.floor(x)
+  const a = hash(i * 7.3 + seed)
+  return a + (hash((i + 1) * 7.3 + seed) - a) * (x - i)
+}
+
+/**
+ * 用当前 fillStyle 沿采样点填一条变宽带子：half 是半宽，off 是中心线沿法线的偏移。
+ * 整条一次填充，宽度逐点变化也不会像逐段 stroke 那样在接缝处叠出圆珠。
+ */
+function band(ctx: Ctx, S: Sample[], half: (s: Sample, i: number) => number, off?: (s: Sample, i: number) => number) {
+  const n = S.length
+  if (n < 2) return
+  ctx.beginPath()
+  for (let i = 0; i < n; i++) {
+    const s = S[i]
+    const o = off ? off(s, i) : 0
+    const h = half(s, i)
+    i ? ctx.lineTo(s.x + s.nx * (o + h), s.y + s.ny * (o + h)) : ctx.moveTo(s.x + s.nx * (o + h), s.y + s.ny * (o + h))
+  }
+  for (let i = n - 1; i >= 0; i--) {
+    const s = S[i]
+    const o = off ? off(s, i) : 0
+    const h = half(s, i)
+    ctx.lineTo(s.x + s.nx * (o - h), s.y + s.ny * (o - h))
+  }
+  ctx.closePath()
+  ctx.fill()
+}
+
 /* ================= 笔刷 ================= */
 
 const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
@@ -562,82 +600,227 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
   },
 
   comet(ctx, f) {
-    const { C, m } = f
-    segments(ctx, f, (s, n, wave, seg) => {
-      const tail = Math.max(0.1, 1 - f.age(s) / 700)
-      seg(1 + 5 * tail, rgb(C))
-      if (n % 7 === 0) dot(ctx, s.x + s.nx * 7 * wave, s.y + s.ny * 7 * wave, 1.2 * m, rgb(f.Ac))
-    })
+    // 笔尖是发光彗核；彗尾按画下后经过的时间收细，三层叠加发光；点缀色火花从彗核附近甩出、向后飘散熄灭
+    const { S, C, Ac, m } = f
+    const n = S.length
+    const tip = S[n - 1]
+    const heat = (s: Sample) => (f.reduced ? s.u ** 1.6 : Math.exp(-f.age(s) / 420))
+    const H = (s: Sample) => (0.2 + 3.3 * heat(s)) * m * f.A(s)
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.fillStyle = rgb(C, 0.14)
+    band(ctx, S, (s) => H(s) * 2.8)
+    ctx.fillStyle = rgb(C, 0.85)
+    band(ctx, S, H)
+    ctx.fillStyle = rgb(lerp(C, WHITE, 0.65), 0.8)
+    band(ctx, S, (s) => H(s) * 0.4)
+    if (!f.reduced) {
+      for (let i = n - 1; i >= 1; i -= 2) {
+        const s = S[i]
+        const age = f.age(s)
+        if (age > 700) break
+        const seed = i * 3.71
+        if (hash(seed) < 0.4) continue
+        const p = age / (380 + 320 * hash(seed + 1))
+        if (p >= 1) continue
+        const spread = (hash(seed + 2) - 0.5) * 2 * (2 + 16 * p) * m
+        const x = s.x + s.nx * spread - s.tx * p * 10 * m
+        const y = s.y + s.ny * spread - s.ty * p * 10 * m
+        const a = (1 - p) * f.A(s)
+        glowDot(ctx, x, y, 4 * m, Ac, 0.35 * a)
+        dot(ctx, x, y, (1.3 - 0.8 * p) * m, rgb(Ac, a))
+      }
+    }
+    const head = f.down ? 1 : clamp01(1 - f.released / 260) * f.A(tip)
+    if (head > 0) {
+      glowDot(ctx, tip.x, tip.y, 16 * m, C, 0.45 * head)
+      glowDot(ctx, tip.x, tip.y, 7 * m, lerp(C, Ac, 0.6), 0.9 * head)
+      dot(ctx, tip.x, tip.y, 2 * m, rgb(Ac, head))
+    }
   },
 
   blade(ctx, f) {
-    segments(ctx, f, (s, _n, _w, seg) => {
-      const belly = Math.sin(Math.PI * s.u)
-      seg(1 + 12 * belly, rgb(f.C))
-      seg(1.5, rgb(f.Ac), 4 * belly)
-    })
+    // 月牙形刃身（一侧鼓一侧薄），两端按长度收尖；刃背亮面 + 点缀色刃口锋线；松手时一道白光扫过刃口
+    const { S, C, Ac, m } = f
+    const n = S.length
+    const total = Math.max(1, S[n - 1].d)
+    const W = 9 * m
+    const prof = (s: Sample) => {
+      const a = clamp01(s.d / Math.max(12 * m, total * 0.4))
+      const b = clamp01((total - s.d) / Math.max(10 * m, total * 0.3))
+      return Math.sin((a * Math.PI) / 2) * Math.sin((b * Math.PI) / 2) ** 0.7
+    }
+    const H = (s: Sample) => W * prof(s) * f.A(s)
+    ctx.fillStyle = rgb(C, 0.2)
+    band(ctx, S, (s) => H(s) * 0.9 + 1.4 * m * prof(s) * f.A(s), (s) => H(s) * 0.35)
+    ctx.fillStyle = rgb(lerp(C, BLACK, 0.15))
+    band(ctx, S, (s) => H(s) * 0.65, (s) => H(s) * 0.35)
+    ctx.fillStyle = rgb(lerp(C, WHITE, 0.45), 0.9)
+    band(ctx, S, (s) => H(s) * 0.28, (s) => H(s) * 0.55)
+    ctx.fillStyle = rgb(Ac)
+    band(ctx, S, (s) => 0.6 * m * prof(s) * f.A(s), (s) => H(s) * 0.97)
+    if (f.down && !f.reduced) glowDot(ctx, S[n - 1].x, S[n - 1].y, 6 * m, Ac, 0.5)
+    if (!f.reduced && f.released >= 0 && f.released < 320) {
+      const pos = (f.released / 240) * 1.3 - 0.15
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.fillStyle = rgb(WHITE, 0.9)
+      band(ctx, S, (s) => (0.45 * H(s) + 0.8 * m * prof(s)) * Math.exp(-(((s.d / total - pos) / 0.07) ** 2)), (s) => H(s) * 0.75)
+      if (pos >= 0 && pos <= 1) {
+        const s = S[Math.round(pos * (n - 1))]
+        const h = H(s) * 0.97
+        glowDot(ctx, s.x + s.nx * h, s.y + s.ny * h, 12 * m, Ac, 0.8 * prof(s))
+        star(ctx, s.x + s.nx * h, s.y + s.ny * h, 6 * m * prof(s), rgb(WHITE, 0.9))
+      }
+    }
+  },
+
+  drybrush(ctx, f) {
+    // 笔速换算成按压力度，慢处浓、快处干；起笔顿笔、收笔出锋；7 根鬃丝按噪声各自断墨，越往后越干、边缘先断，留出飞白
+    const { S, C, m, D } = f
+    const P = f.v.map((v) => Math.max(0.5, Math.min(1.15, 1.25 - v * 0.45)))
+    const W = (s: Sample, i: number) =>
+      7.5 * m * P[i] * (1 + 0.6 * Math.exp(-s.d / (5 * m))) * Math.min(1, (D - s.d) / (16 * m) + 0.08) ** 0.6 * f.A(s)
+    const gate = (s: Sample, i: number, k: number, bias: number) => {
+      const thr = 0.12 + (clamp01(s.d / (260 * m)) * 0.5 + (1 - P[i]) * 0.7) * 0.75 + bias
+      const nz = noise(s.d / (7 * m) + k * 17.3) * 0.7 + noise(s.d / (2.5 * m) + k * 5.1 + 3) * 0.3
+      return smoothstep(thr - 0.1, thr + 0.1, nz)
+    }
+    ctx.fillStyle = rgb(C, 0.1)
+    band(ctx, S, (s, i) => W(s, i) * 1.15)
+    ctx.fillStyle = rgb(C, 0.9)
+    band(ctx, S, (s, i) => W(s, i) * 0.3 * gate(s, i, 99, -0.25))
+    const N = 7
+    for (let k = 0; k < N; k++) {
+      const o = (k / (N - 1) - 0.5) * 1.7 + (hash(k * 7.1) - 0.5) * 0.2
+      const wk = 0.22 + 0.12 * hash(k * 3.3)
+      ctx.fillStyle = rgb(lerp(C, BLACK, 0.15 * hash(k)), 0.78 + 0.2 * hash(k * 5.5))
+      band(ctx, S, (s, i) => W(s, i) * wk * gate(s, i, k, Math.abs(o) * 0.25), (s, i) => W(s, i) * o * 0.55)
+    }
   },
 
 
   ember(ctx, f) {
-    const { m } = f
-    segments(ctx, f, (s, n, _w, seg) => {
-      seg(2, rgb(f.C))
-      if (n % 3) return
-      const lift = 3 + Math.abs(9 * Math.sin(n * 8)) + f.age(s) * 0.036
-      dot(ctx, s.x + Math.sin(n) * 4, s.y - lift, (1 + (n % 2)) * Math.max(0.6, m * 0.7), rgb(f.Ac))
-    })
+    // 笔迹按冷却时间变色：点缀色白热 → 主色 → 焦黑红，热的部分带辉光；火星拖着短尾上浮、减速、闪烁、冷却熄灭
+    const { S, C, Ac, m, clock } = f
+    const n = S.length
+    const tip = S[n - 1]
+    const heat = (s: Sample) => (f.reduced ? 0.3 + 0.7 * s.u ** 2 : Math.exp(-f.age(s) / 600))
+    const cool = lerp(C, BLACK, 0.6)
+    const col = (h: number) => (h > 0.6 ? lerp(C, Ac, (h - 0.6) / 0.4) : lerp(cool, C, h / 0.6))
+    // 颜色沿线变化，按 4 段一块填充，块之间重叠一个采样点；不透明，所以重叠处看不出接缝
+    for (let i = 0; i < n - 1; i += 3) {
+      const e = Math.min(n - 1, i + 4)
+      const mid = S[(i + e) >> 1]
+      const flick = f.reduced ? 1 : 0.88 + 0.12 * Math.sin(clock * 0.012 + mid.d * 0.3)
+      ctx.fillStyle = rgb(col(heat(mid) * flick))
+      band(ctx, S.slice(i, e + 1), (s) => (0.7 + 1.1 * heat(s)) * m * f.A(s))
+    }
+    ctx.globalCompositeOperation = 'lighter'
+    for (let i = 0; i < n; i += 3) {
+      const s = S[i]
+      const h = heat(s)
+      const a = f.A(s)
+      if (h < 0.08 || a <= 0) continue
+      glowDot(ctx, s.x, s.y, (4 + 8 * h) * m, lerp(C, Ac, h * 0.5), 0.28 * h * a)
+    }
+    if (!f.reduced) {
+      for (let i = 0; i < n; i += 2) {
+        const s = S[i]
+        const seed = i * 2.31
+        if (hash(seed) < 0.5) continue
+        const life = 550 + 650 * hash(seed + 1)
+        const age = f.age(s)
+        if (age >= life) continue
+        const p = age / life
+        const pos = (t: number): [number, number] => [
+          s.x + ((hash(seed + 2) - 0.5) * 26 * t + Math.sin(t * 9 + seed * 7) * 2.5 * Math.min(1, t * 4)) * m,
+          s.y - ((30 + 40 * hash(seed + 3)) * t - 16 * t * t) * m,
+        ]
+        const [x, y] = pos(age / 1000)
+        const [px, py] = pos(Math.max(0, age / 1000 - 0.04))
+        const blink = 0.6 + 0.4 * hash(seed + Math.floor(clock / 70))
+        const a = (1 - p * p) * blink * Math.sqrt(f.A(s))
+        const c = lerp(Ac, C, p)
+        ctx.strokeStyle = rgb(c, a)
+        ctx.lineWidth = (1.5 - p) * m
+        line(ctx, px, py, x, y)
+        glowDot(ctx, x, y, 4 * m, c, 0.4 * a)
+      }
+    }
+    if (f.down) glowDot(ctx, tip.x, tip.y, 10 * m, Ac, 0.6)
   },
 
   lightning(ctx, f) {
-    const { S, clock, C, Ac, m } = f
-    const frame = Math.floor(clock / 55)
-    const flicker = 0.7 + 0.3 * hash(frame * 3.1)
-    const J = (s: Sample) => {
-      const q = s.d / 9
-      const k = Math.floor(q)
-      const a = hash(k * 7.3 + frame) - 0.5
-      const b = hash((k + 1) * 7.3 + frame) - 0.5
-      return (a + (b - a) * (q - k)) * 12 * m * Math.min(1, (1 - s.u) * 8 + 0.25)
-    }
-    ctx.globalCompositeOperation = 'lighter'
-    path(ctx, f, { w: 9 * m, col: rgb(C, 0.12), a: flicker, off: J })
-    path(ctx, f, { w: 3 * m, col: rgb(C, 0.85), a: flicker, off: J })
-    path(ctx, f, { w: 1.1 * m, col: rgb(Ac), a: flicker, off: J })
-    const g = Math.floor(clock / 110)
-    ctx.lineWidth = 1.3 * m
-    ctx.strokeStyle = rgb(C, 0.9)
-    for (let i = 4; i < S.length; i += 7) {
-      const s = S[i]
-      if (hash(i * 3.3 + g) > 0.3) continue
-      const al = f.A(s) * flicker
-      if (al <= 0) continue
-      let x = s.x + s.nx * J(s)
-      let y = s.y + s.ny * J(s)
-      const side = hash(i + g * 0.7) < 0.5 ? -1 : 1
-      let ang = Math.atan2(s.ny * side + s.ty * 0.4, s.nx * side + s.tx * 0.4)
-      ctx.globalAlpha = al
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      for (let k = 0; k < 4; k++) {
-        ang += (hash(i * 1.7 + k * 9 + g) - 0.5) * 1.4
-        const l = (5 + 6 * hash(i + k * 3 + g)) * m
-        x += Math.cos(ang) * l
-        y += Math.sin(ang) * l
-        ctx.lineTo(x, y)
+    // 大小两层锯齿叠加、两端收拢；放电间隔不规则，重新放电时先亮一下；分叉会再分叉；
+    // 笔尖电光球加放射火花；松手先白闪，之后断续闪烁着熄灭
+    const { S, C, Ac, m, clock } = f
+
+    const n = S.length
+    const tip = S[n - 1]
+    const STEP = 40
+    const step = Math.floor(clock / STEP)
+    let shape = 0
+    if (!f.reduced) {
+      shape = step - 8
+      for (let k = 0; k < 8; k++) {
+        if (hash((step - k) * 1.37) < 0.45) {
+          shape = step - k
+          break
+        }
       }
-      ctx.stroke()
+    }
+    let flash = f.reduced ? 0.85 : 0.7 + 0.3 * Math.max(0, 1 - (clock - shape * STEP) / 90)
+    if (!f.reduced && f.released > 140 && hash(step * 3.17) < (f.released / Math.max(1, f.L)) * 1.2) flash *= 0.2
+    const env = (s: Sample) => Math.min(1, s.d / (8 * m) + 0.15) * Math.min(1, (tip.d - s.d) / (10 * m) + 0.25)
+    const J = (s: Sample) =>
+      ((zigzag(s.d / (16 * m), shape * 13.1) - 0.5) * 14 + (zigzag(s.d / (5 * m), shape * 29.7 + 5) - 0.5) * 5) * m * env(s)
+    ctx.globalCompositeOperation = 'lighter'
+    path(ctx, f, { w: 16 * m, col: rgb(C, 0.06), a: flash, off: J, chunk: 8 })
+    path(ctx, f, { w: 6 * m, col: rgb(C, 0.2), a: flash, off: J })
+    path(ctx, f, { w: 2.4 * m, col: rgb(C, 0.95), a: flash, off: J })
+    path(ctx, f, { w: m, col: rgb(Ac), a: flash, off: J })
+    const fork = (x: number, y: number, ang: number, len: number, segs: number, sd: number, w: number, al: number) => {
+      const pts: [number, number][] = [[x, y]]
+      for (let k = 0; k < segs; k++) {
+        ang += (hash(sd + k * 9.1) - 0.5) * 1.2
+        x += Math.cos(ang) * len
+        y += Math.sin(ang) * len
+        len *= 0.8
+        pts.push([x, y])
+      }
+      for (const [lw, c] of [[w * 2.6, rgb(C, 0.25)], [w, rgb(C, 0.9)], [w * 0.45, rgb(Ac)]] as const) {
+        ctx.globalAlpha = al
+        ctx.lineWidth = lw
+        ctx.strokeStyle = c
+        ctx.beginPath()
+        pts.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)))
+        ctx.stroke()
+      }
+      return { pts, ang }
+    }
+    for (let i = 5; i < n - 3; i += 6) {
+      const s = S[i]
+      const sd = i * 3.3 + shape * 1.7
+      if (hash(sd) > 0.3) continue
+      const al = f.A(s) * flash
+      if (al <= 0) continue
+      const side = hash(sd + 1) < 0.5 ? -1 : 1
+      const ang = Math.atan2(s.ny * side + s.ty * 0.8, s.nx * side + s.tx * 0.8)
+      const b = fork(s.x + s.nx * J(s), s.y + s.ny * J(s), ang, (7 + 6 * hash(sd + 2)) * m, 5, sd, 1.4 * m, al)
+      if (hash(sd + 5) < 0.45) fork(b.pts[2][0], b.pts[2][1], b.ang + side * 0.7, 5 * m, 3, sd + 50, 0.9 * m, al * 0.8)
     }
     ctx.globalAlpha = 1
-    const tip = S[S.length - 1]
     if (f.down && !f.reduced) {
-      for (let j = 0; j < 7; j++) {
-        const c = clock / 240 + hash(j)
+      glowDot(ctx, tip.x, tip.y, 18 * m, C, 0.35 * flash)
+      glowDot(ctx, tip.x, tip.y, 7 * m, Ac, 0.8)
+      ctx.lineWidth = 1.1 * m
+      for (let j = 0; j < 8; j++) {
+        const c = clock / 200 + hash(j)
         const p = c % 1
         const a = hash(j * 9.1 + Math.floor(c)) * TAU
-        const d = (4 + p * 20) * m
-        ctx.fillStyle = rgb(Ac, 1 - p)
-        ctx.fillRect(tip.x + Math.cos(a) * d, tip.y + Math.sin(a) * d, 1.6 * m, 1.6 * m)
+        const d0 = (3 + p * 22) * m
+        const d1 = Math.max(0, d0 - 5 * m)
+        ctx.strokeStyle = rgb(Ac, 1 - p)
+        line(ctx, tip.x + Math.cos(a) * d1, tip.y + Math.sin(a) * d1, tip.x + Math.cos(a) * d0, tip.y + Math.sin(a) * d0)
       }
     }
     if (f.released >= 0 && f.released < 140 && !f.reduced) {
@@ -645,27 +828,37 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
     }
   },
 
-  pearl(ctx, f) {
-    const { m } = f
-    segments(ctx, f, (s, n, _w, seg) => {
-      seg(1.1, rgb(f.C))
-      if (n % 3) return
-      const r = (n % 6 ? 2.3 : 4) * Math.max(0.7, m * 0.8)
-      dot(ctx, s.x, s.y, r, rgb(f.C))
-      dot(ctx, s.x - r * 0.3, s.y - r * 0.35, r * 0.3, rgb(f.Ac))
-    })
-  },
-
   echo(ctx, f) {
-    segments(ctx, f, (_s, _n, wave, seg) => {
-      const al = ctx.globalAlpha
-      seg(3.2, rgb(f.C))
-      ctx.globalAlpha = al * 0.5
-      seg(2, rgb(f.C), 5 + 3 * wave)
-      ctx.globalAlpha = al * 0.27
-      seg(1.8, rgb(f.C), 10 + 5 * wave)
-      ctx.globalAlpha = al
-    })
+    // 两道残影在时间上落后主线 80ms / 160ms，沿法线错位并轻微起伏，颜色从主色过渡到点缀色、越旧越淡；
+    // 残影头部有小圆点像在追赶；松手后残影追上笔尖并向外散开
+    const { S, C, Ac, m, clock } = f
+    const n = S.length
+    const spread = f.down ? 1 : 1 + 1.4 * clamp01(f.released / Math.max(1, f.L))
+    const ghosts = [
+      { lag: 160, off: 13, w: 1.3, a: 0.4, c: 0.9 },
+      { lag: 80, off: 6.5, w: 1.6, a: 0.62, c: 0.45 },
+    ]
+    for (const g of ghosts) {
+      let cut = n
+      if (!f.reduced) while (cut > 0 && f.age(S[cut - 1]) < g.lag) cut--
+      const G = S.slice(0, cut)
+      if (G.length < 2) continue
+      const O = (s: Sample) => g.off * m * spread * (1 + 0.25 * Math.sin(s.d * 0.045 - clock * 0.004 + g.off))
+      const c = rgb(lerp(C, Ac, g.c))
+      ctx.globalAlpha = g.a
+      ctx.fillStyle = c
+      band(ctx, G, (s) => g.w * m * f.A(s), O)
+      const e = G[G.length - 1]
+      const o = O(e)
+      dot(ctx, e.x + e.nx * o, e.y + e.ny * o, g.w * m * 1.7 * f.A(e), c)
+    }
+    ctx.globalAlpha = 1
+    ctx.fillStyle = rgb(C)
+    band(ctx, S, (s) => 1.7 * m * f.A(s))
+    dot(ctx, S[0].x, S[0].y, 1.7 * m * f.A(S[0]), rgb(C))
+    dot(ctx, S[n - 1].x, S[n - 1].y, 1.7 * m * f.A(S[n - 1]), rgb(C))
+    ctx.fillStyle = rgb(lerp(C, WHITE, 0.55))
+    band(ctx, S, (s) => 0.55 * m * f.A(s))
   },
 
   ripple(ctx, f) {
