@@ -31,7 +31,7 @@ import { TRIGGER_SHORT } from '../../gestureMeta'
 import { t, type Key } from '../../i18n'
 import type { SkinsState } from '../../skins/useSkins'
 import { DEFAULT_SKIN } from '../../skins/skins'
-import { FeedbackPane } from '../FeedbackPane'
+import { HelpPane } from '../HelpPane'
 import { HotkeyRecorder } from '../HotkeyRecorder'
 import { AppearancePane } from './AppearancePane'
 import { ColorField, Group, PathField, Row, Slider, Switch } from './controls'
@@ -94,6 +94,7 @@ interface Props {
   updateStatus: 'checking' | 'checked' | 'failed'
   onVersion: () => void
   onDocs: () => void
+  onAiService: () => void
   onToast: (msg: string) => void
 }
 
@@ -342,9 +343,8 @@ export function SettingsPage(props: Props) {
       break
     case 'feedback':
       body = (
-        <div className="sp-card sp-feedback">
-          <FeedbackPane nickname={s.feedback_nickname} onNickname={(v) => set('feedback_nickname', v)} />
-        </div>
+        <HelpPane ai={initial.ai} unread={props.unread} nickname={s.feedback_nickname}
+          onNickname={(v) => set('feedback_nickname', v)} onAiService={props.onAiService} />
       )
       break
     case 'about': {
@@ -431,7 +431,7 @@ export function SettingsPage(props: Props) {
       </aside>
 
       <section className="sp-page" aria-labelledby="sp-title">
-        <header className="sp-head">
+        {tab !== 'feedback' && <header className="sp-head">
           <div className="sp-head-text">
             <h2 id="sp-title">
               <def.icon size={19} strokeWidth={1.9} />
@@ -449,8 +449,8 @@ export function SettingsPage(props: Props) {
               {t('setReset')}
             </button>
           )}
-        </header>
-        <div className="sp-body" key={tab}>
+        </header>}
+        <div className={tab === 'feedback' ? 'sp-body sp-help-body' : 'sp-body'} key={tab}>
           {preview ? (
             <div className="sp-split">
               <div className="sp-main">{body}</div>

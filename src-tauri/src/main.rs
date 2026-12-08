@@ -7,6 +7,7 @@ mod commands;
 mod config_io;
 mod engine;
 mod feedback;
+mod help_agent;
 mod i18n;
 mod image_io;
 mod native_window;
@@ -196,6 +197,8 @@ fn main() {
             commands::feedback_chat,
             commands::feedback_submit,
             commands::feedback_ack_unread,
+            help_agent::help_answer,
+            help_agent::help_open_source,
             config_io::export_config,
             config_io::pick_import_file,
             config_io::preview_import,

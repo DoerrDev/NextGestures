@@ -104,14 +104,17 @@ function ServiceDialog({ saved, onSave, onClose }: {
 }
 
 /** 「AI 动作」页：左侧动作库，右侧编辑器与实时预览 */
-export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveService, onBind, onProtectDraft }: Props) {
+export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveService, onBind, onProtectDraft, openService, onServiceOpened }: Props & {
+  openService?: boolean
+  onServiceOpened?: () => void
+}) {
   const [list, setList] = useState<AiAction[]>(saved.actions ?? [])
   const [selected, select] = useState(saved.actions?.[0]?.id ?? '')
   const [sample, setSample] = useState('报价单今天发我一下。')
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-  const [serviceOpen, setServiceOpen] = useState(false)
+  const [serviceOpen, setServiceOpen] = useState(Boolean(openService))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -320,7 +323,10 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
           </button>
         </div>
       </dialog>}
-      {serviceOpen && <ServiceDialog saved={saved} onSave={onSaveService} onClose={() => setServiceOpen(false)} />}
+      {serviceOpen && <ServiceDialog saved={saved} onSave={onSaveService} onClose={() => {
+        setServiceOpen(false)
+        onServiceOpened?.()
+      }} />}
     </div>
   )
 }

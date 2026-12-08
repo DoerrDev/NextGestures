@@ -338,12 +338,13 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                         let point = s.as_ref().map(|s| s.start).or_else(|| points.first().copied());
                         fire(&app, &exe, hit, show_hint.then(|| point.unwrap_or_else(input::cursor_pos)))
                     }
-                    None => log::debug!(
-                        "手势结束未命中 {button:?} {region:?} {wheel:?} 采样 {} 点 @ {} 最接近: {}",
-                        points.len(),
-                        exe,
-                        nearest(&app, &exe, button, region, &wheel, left_click, &points)
-                    ),
+                    None => {
+                        let candidate = nearest(&app, &exe, button, region, &wheel, left_click, &points);
+                        crate::help_agent::record(&exe, format!(
+                            "unmatched: {button:?} {region:?} {wheel:?}, samples={}, nearest={candidate}", points.len()
+                        ));
+                        log::debug!("手势结束未命中 @ {exe} 最接近: {candidate}");
+                    }
                 }
                 overlay::emit(&app, "trail:end", ());
             }
@@ -657,6 +658,7 @@ fn nearest(
 
 fn fire(app: &AppHandle, exe: &str, hit: Hit, hint_at: Option<(i32, i32)>) {
     log::info!("命中手势 {} (score {:.3}) @ {}", hit.name, hit.score, exe);
+    crate::help_agent::record(exe, format!("matched: {} (score {:.3})", hit.name, hit.score));
     if let Some(point) = hint_at
         && show_match_hint(app)
     {

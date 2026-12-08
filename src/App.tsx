@@ -87,6 +87,7 @@ export function App() {
   const [update, setUpdate] = useState<Update | null>(null)
   const [versionOpen, setVersionOpen] = useState(false)
   const [updateStatus, setUpdateStatus] = useState<'checking' | 'checked' | 'failed'>('checking')
+  const [openAiService, setOpenAiService] = useState(false)
   const checkingUpdate = useRef(false)
   const [version, setVersion] = useState('')
   const [hotkeyFailures, setHotkeyFailures] = useState<string[]>([])
@@ -506,11 +507,14 @@ export function App() {
               void checkForUpdates()
             }}
             onDocs={openDocs}
+            onAiService={() => guardNav(() => { setOpenAiService(true); setPage('ai') })}
             onToast={flash}
           />
         )}
         {page === 'ai' && (
           <AiPage
+            openService={openAiService}
+            onServiceOpened={() => setOpenAiService(false)}
             saved={config.settings.ai}
             profiles={config.profiles}
             onSaveActions={(actions) => saveAi({ actions })}

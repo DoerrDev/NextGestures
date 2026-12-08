@@ -40,7 +40,7 @@ impl Mode {
     }
 }
 
-fn endpoint(base_url: &str) -> Result<reqwest::Url> {
+pub(crate) fn endpoint(base_url: &str) -> Result<reqwest::Url> {
     let base = base_url.trim().trim_end_matches('/');
     let mut url = reqwest::Url::parse(base).context(i18n::t("c.ai.urlInvalid"))?;
     ensure!(

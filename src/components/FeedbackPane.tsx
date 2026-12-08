@@ -7,6 +7,8 @@ import { isPageActive, onPageActiveChange } from '../pageActive'
 interface Props {
   nickname: string
   onNickname: (name: string) => void
+  initialMessage?: string
+  onSent?: () => void
 }
 
 /** 服务端时间是无时区后缀的 UTC，补 Z 后按本地显示 */
@@ -16,11 +18,11 @@ function fmtTime(iso: string): string {
   return d.toLocaleString(undefined, { hour12: false })
 }
 
-export function FeedbackPane({ nickname, onNickname }: Props) {
+export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent }: Props) {
   const [items, setItems] = useState<ChatItem[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [status, setStatus] = useState(t('fbSyncing'))
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(initialMessage)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
@@ -66,6 +68,7 @@ export function FeedbackPane({ nickname, onNickname }: Props) {
     try {
       await api.feedbackSubmit(name, text)
       setMessage('')
+      onSent?.()
       await load()
     } catch (e) {
       setError(t('fbSendFailed') + String(e))
