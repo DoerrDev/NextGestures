@@ -271,7 +271,7 @@ export function installDevMock() {
           return { ...result, kind: 'ok', status: 200, latency_ms: 642, model_listed: true, reply: 'OK' }
         }
         case 'plugin:app|version':
-          return '1.8.2'
+          return '1.8.3'
         case 'plugin:updater|check':
           return null
         default:
