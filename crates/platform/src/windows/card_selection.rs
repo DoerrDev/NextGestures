@@ -1,6 +1,7 @@
+use std::io::Write;
 use std::sync::Mutex;
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, ensure};
 use crate::input;
@@ -109,18 +110,148 @@ impl Target {
         }
     }
 
-    fn owns_clipboard(self) -> bool {
+    fn clipboard_ownership(self) -> ClipboardOwnership {
         unsafe {
-            let Ok(owner) = GetClipboardOwner() else {
-                return false;
-            };
+            let owner = GetClipboardOwner().ok();
             let (mut owner_pid, mut foreground_pid, mut focus_pid) = (0, 0, 0);
-            GetWindowThreadProcessId(owner, Some(&mut owner_pid));
+            if let Some(owner) = owner {
+                GetWindowThreadProcessId(owner, Some(&mut owner_pid));
+            }
             GetWindowThreadProcessId(HWND(self.foreground as _), Some(&mut foreground_pid));
             if self.focus != 0 {
                 GetWindowThreadProcessId(HWND(self.focus as _), Some(&mut focus_pid));
             }
-            owner_pid != 0 && (owner_pid == foreground_pid || owner_pid == focus_pid)
+            let owner_ancestors = if owner_pid != 0
+                && owner_pid != foreground_pid
+                && owner_pid != focus_pid
+            {
+                process_ancestors(owner_pid)
+            } else {
+                Vec::new()
+            };
+            ClipboardOwnership { owner_pid, foreground_pid, focus_pid, owner_ancestors }
+        }
+    }
+}
+
+struct ClipboardOwnership {
+    owner_pid: u32,
+    foreground_pid: u32,
+    focus_pid: u32,
+    /// 所有者进程的祖先链（父、祖父……）。WebView2/CEF/Electron 宿主把复制交给
+    /// 自己启动的浏览器子进程完成，剪贴板所有者就是这些子进程。
+    owner_ancestors: Vec<u32>,
+}
+
+impl ClipboardOwnership {
+    fn matches_target(&self) -> bool {
+        let is_target = |pid: u32| pid != 0 && (pid == self.foreground_pid || pid == self.focus_pid);
+        self.owner_pid != 0
+            && (is_target(self.owner_pid) || self.owner_ancestors.iter().any(|&pid| is_target(pid)))
+    }
+}
+
+/// 向上追溯最多 4 层父进程。父 PID 可能已退出并被复用，
+/// 因此要求父进程的创建时间不晚于子进程，否则停止追溯。
+fn process_ancestors(pid: u32) -> Vec<u32> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+    let mut parents = std::collections::HashMap::new();
+    unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return Vec::new();
+        };
+        let mut entry = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut next = Process32FirstW(snapshot, &mut entry);
+        while next.is_ok() {
+            parents.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+            next = Process32NextW(snapshot, &mut entry);
+        }
+        let _ = CloseHandle(snapshot);
+    }
+    let mut ancestors = Vec::new();
+    let mut child = pid;
+    let Some(mut child_created) = process_creation_time(child) else {
+        return ancestors;
+    };
+    for _ in 0..4 {
+        let Some(&parent) = parents.get(&child) else { break };
+        if parent == 0 || parent == child {
+            break;
+        }
+        let Some(parent_created) = process_creation_time(parent) else { break };
+        if parent_created > child_created {
+            break;
+        }
+        ancestors.push(parent);
+        child = parent;
+        child_created = parent_created;
+    }
+    ancestors
+}
+
+fn process_creation_time(pid: u32) -> Option<u64> {
+    use windows::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows::Win32::System::Threading::{
+        GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let (mut created, mut exited, mut kernel, mut user) =
+            (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+        let result = GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user);
+        let _ = CloseHandle(handle);
+        result.ok()?;
+        Some((u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime))
+    }
+}
+
+#[derive(Default)]
+struct CaptureTrace {
+    original_sequence: Option<u32>,
+    changed: Option<(u32, u128)>,
+    checked: Option<(u32, ClipboardOwnership)>,
+}
+
+impl CaptureTrace {
+    fn write(&self, path: &std::ffi::OsStr, started: Instant, result: &Result<String>) {
+        let format_process = |pid| {
+            let name = crate::window::process_exe_name(pid).unwrap_or_default();
+            format!("{pid}/{name}")
+        };
+        let checked = self.checked.as_ref().map(|(sequence, ownership)| {
+            format!(
+                "checked_seq={sequence} owner={} owner_ancestors={:?} foreground={} focus={} owner_matches={}",
+                format_process(ownership.owner_pid),
+                ownership.owner_ancestors,
+                format_process(ownership.foreground_pid),
+                format_process(ownership.focus_pid),
+                ownership.matches_target(),
+            )
+        });
+        let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+        let outcome = match result {
+            Ok(_) => "ok".to_owned(),
+            Err(error) => format!("error: {error}"),
+        };
+        let line = format!(
+            "utc_epoch_ms={timestamp} pid={} elapsed_ms={} original_seq={:?} first_change_seq_and_ms={:?} {} outcome={outcome:?}\n",
+            std::process::id(),
+            started.elapsed().as_millis(),
+            self.original_sequence,
+            self.changed,
+            checked.as_deref().unwrap_or("ownership_check=not_reached"),
+        );
+        let written = std::fs::OpenOptions::new().create(true).append(true).open(path)
+            .and_then(|mut file| file.write_all(line.as_bytes()));
+        if let Err(error) = written {
+            log::warn!("写入取词诊断日志失败: {error}");
         }
     }
 }
@@ -260,6 +391,21 @@ fn modifiers_released() -> bool {
 }
 
 pub fn capture(owner: usize, target: Target) -> Result<String> {
+    let Some(path) = std::env::var_os("NEXTGESTURES_SELECTION_TRACE") else {
+        return capture_inner(owner, target, None);
+    };
+    let started = Instant::now();
+    let mut trace = CaptureTrace::default();
+    let result = capture_inner(owner, target, Some((&mut trace, started)));
+    trace.write(&path, started, &result);
+    result
+}
+
+fn capture_inner(
+    owner: usize,
+    target: Target,
+    mut trace: Option<(&mut CaptureTrace, Instant)>,
+) -> Result<String> {
     let _access = CLIPBOARD_ACCESS
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -272,6 +418,9 @@ pub fn capture(owner: usize, target: Target) -> Result<String> {
         let clipboard = Clipboard::open(owner)?;
         (clipboard.snapshot()?, sequence())
     };
+    if let Some((trace, _)) = &mut trace {
+        trace.original_sequence = Some(original_sequence);
+    }
     ensure!(
         target.is_current() && sequence() == original_sequence,
         "取词过程中窗口或剪贴板已变化"
@@ -279,11 +428,20 @@ pub fn capture(owner: usize, target: Target) -> Result<String> {
     input::send_hotkey(&["ctrl".into(), "c".into()])?;
     let deadline = Instant::now() + Duration::from_secs(1);
     while Instant::now() < deadline {
-        if sequence() != original_sequence {
+        let observed_sequence = sequence();
+        if observed_sequence != original_sequence {
+            if let Some((trace, started)) = &mut trace {
+                trace.changed = Some((observed_sequence, started.elapsed().as_millis()));
+            }
             // 等待目标程序提交 Unicode 和富文本格式。
             sleep(Duration::from_millis(40));
             let clipboard = Clipboard::open(owner)?;
-            ensure!(target.owns_clipboard(), "剪贴板已被其他程序更新，请重试");
+            let ownership = target.clipboard_ownership();
+            let matches_target = ownership.matches_target();
+            if let Some((trace, _)) = &mut trace {
+                trace.checked = Some((sequence(), ownership));
+            }
+            ensure!(matches_target, "剪贴板已被其他程序更新，请重试");
             let text = clipboard.read_text();
             snapshot.restore(&clipboard)?;
             ensure!(target.is_current(), "取词过程中窗口已切换");
@@ -372,4 +530,28 @@ pub fn paste_result(owner: usize, target: Target, text: &str) -> Result<bool> {
     }
     input::send_hotkey(&["ctrl".into(), "v".into()])?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ClipboardOwnership;
+
+    fn ownership(owner_pid: u32, owner_ancestors: Vec<u32>) -> ClipboardOwnership {
+        ClipboardOwnership { owner_pid, foreground_pid: 38428, focus_pid: 38428, owner_ancestors }
+    }
+
+    #[test]
+    fn owner_in_target_process_tree_matches() {
+        assert!(ownership(38428, vec![]).matches_target());
+        // WhatsApp.Root.exe -> msedgewebview2.exe 持有剪贴板
+        assert!(ownership(28424, vec![38428, 1000]).matches_target());
+        assert!(ownership(28424, vec![5555, 38428]).matches_target());
+    }
+
+    #[test]
+    fn unrelated_owner_does_not_match() {
+        assert!(!ownership(0, vec![]).matches_target());
+        assert!(!ownership(28424, vec![]).matches_target());
+        assert!(!ownership(28424, vec![1000, 4]).matches_target());
+    }
 }
