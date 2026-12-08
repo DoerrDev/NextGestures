@@ -2,6 +2,7 @@ import { appearanceGuide } from './appearance'
 import { getLang } from '../i18n'
 import { SKIN_HOOKS } from './hooks'
 import { BRUSH_IDS, MAX_LIFETIME, type BrushId } from './brushes'
+import { presetTrails } from './presets'
 
 /** 可覆盖的变量：[变量, 简体说明, 繁体说明, 英文说明] */
 const VARS: [string, string, string, string][] = [
@@ -200,7 +201,7 @@ The skin list in NextGestures under Settings → Appearance refreshes automatica
 
 /** 笔刷目录：[简体, 繁体, 英文]，写明点缀色的用途，方便 AI 搭配颜色 */
 const BRUSH_INFO: Record<BrushId, [string, string, string]> = {
-  solid: ['普通实线（默认）', '普通實線（預設）', 'plain solid line (default)'],
+  solid: ['实线：普通实线，不写 trailBrush 时就是它', '實線：普通實線，不寫 trailBrush 時就是它', 'solid: a plain solid line, used when trailBrush is omitted'],
   comet: ['彗星：笔尖是发光彗核，彗尾随时间收细变淡，点缀色火花从彗核甩出后熄灭', '彗星：筆尖是發光彗核，彗尾隨時間收細變淡，點綴色火花從彗核甩出後熄滅', 'comet: a glowing nucleus at the tip with a tail that thins and fades over time, accent sparks fly off the nucleus'],
   blade: ['刀光：月牙形刃身两端收尖，有刃背亮面，点缀色是刃口锋线，松手时一道白光扫过刃口', '刀光：月牙形刃身兩端收尖，有刃背亮面，點綴色是刃口鋒線，放開時一道白光掃過刃口', 'blade: a crescent blade with sharp ends and a bright spine, accent is the cutting edge, a white glint sweeps along it on release'],
   branch: ['樱枝：笔迹长成由粗到细的枝条，枝头开出樱花和花苞，松手后花瓣一片片脱落飘走；主色是花瓣，点缀色是花蕊', '櫻枝：筆跡長成由粗到細的枝條，枝頭開出櫻花和花苞，放開後花瓣一片片脫落飄走；主色是花瓣，點綴色是花蕊', 'cherry branch: the stroke grows into a branch with blossoms and buds, petals fall off after release; main is the petals, accent is the stamens'],
@@ -215,25 +216,25 @@ const BRUSH_INFO: Record<BrushId, [string, string, string]> = {
   wake: ['航迹：像船划过水面，两道尾浪向两侧推开成 V 字，中间有横向波纹；点缀色是笔尖浪花', '航跡：像船劃過水面，兩道尾浪向兩側推開成 V 字，中間有橫向波紋；點綴色是筆尖浪花', 'wake: like a boat on water, two waves spread into a V with cross ripples between them; accent is the spray at the tip'],
   galaxy: ['星河：中间密两边疏的星尘组成发光带并慢慢散开，偶尔有带十字星芒的亮星；主色和点缀色混在星尘里', '星河：中間密兩邊疏的星塵組成發光帶並慢慢散開，偶爾有帶十字星芒的亮星；主色和點綴色混在星塵裡', 'milky way: a glowing band of star dust, dense in the middle, slowly spreading, with a few bright spiked stars; main and accent mix in the dust'],
   constellation: ['星座：沿途点亮几颗星并用细线连成星座图，松手后连线先消失、星星再闪烁熄灭；点缀色是亮星', '星座：沿途點亮幾顆星並用細線連成星座圖，放開後連線先消失、星星再閃爍熄滅；點綴色是亮星', 'constellation: stars light up along the way joined by thin lines; lines fade first, then the stars; accent is the bright stars'],
-  tube: ['霓虹灯管：有玻璃管和电极的实体灯管，落笔先闪几下才稳定，松手闪两下断电，只剩玻璃管淡出；只用主色', '霓虹燈管：有玻璃管和電極的實體燈管，落筆先閃幾下才穩定，放開閃兩下斷電，只剩玻璃管淡出；只用主色', 'neon tube: a glass tube with electrodes that flickers on, flickers off on release and leaves the unlit glass to fade; main color only'],
+  tube: ['霓虹：有玻璃管和电极的实体灯管，落笔先闪几下才稳定，松手闪两下断电，只剩玻璃管淡出；只用主色', '霓虹：有玻璃管和電極的實體燈管，落筆先閃幾下才穩定，放開閃兩下斷電，只剩玻璃管淡出；只用主色', 'neon tube: a glass tube with electrodes that flickers on, flickers off on release and leaves the unlit glass to fade; main color only'],
   dual: ['双管霓虹：主色和点缀色两根平行灯管，亮度脉冲像跑马灯一样从起点跑向笔尖', '雙管霓虹：主色和點綴色兩根平行燈管，亮度脈衝像跑馬燈一樣從起點跑向筆尖', 'dual neon: two parallel tubes in main and accent colors with chasing light pulses'],
-  fiber: ['光纤：几根细光纤互相缠绕，从主色渐变到点缀色，带拖尾的光脉冲不断从起点跑到笔尖', '光纖：幾根細光纖互相纏繞，從主色漸變到點綴色，帶拖尾的光脈衝不斷從起點跑到筆尖', 'optical fiber: twisted fibers blending from main to accent, with light pulses running toward the tip'],
+  fiber: ['流光：几根细光纤互相缠绕，从主色渐变到点缀色，带拖尾的光脉冲不断从起点跑到笔尖', '流光：幾根細光纖互相纏繞，從主色漸變到點綴色，帶拖尾的光脈衝不斷從起點跑到筆尖', 'optical fiber: twisted fibers blending from main to accent, with light pulses running toward the tip'],
   aurora: ['极光：轨迹上方垂着一片光幕，从主色渐变到点缀色，高度和亮度缓缓起伏', '極光：軌跡上方垂著一片光幕，從主色漸變到點綴色，高度和亮度緩緩起伏', 'aurora: a shimmering light curtain above the trail, from main to accent color'],
-  cutter: ['激光切割：笔尖白热并往后喷火花，切口从白热冷却成点缀色再变成主色', '雷射切割：筆尖白熱並往後噴火花，切口從白熱冷卻成點綴色再變成主色', 'laser cutter: a white-hot tip throwing sparks, the cut cools from white to accent to main color'],
-  holo: ['全息投影：扫描线光带、红青色差，偶尔有横向错位的故障切片，笔尖是闪烁的方框光标；点缀色是故障切片和光标', '全像投影：掃描線光帶、紅青色差，偶爾有橫向錯位的故障切片，筆尖是閃爍的方框游標；點綴色是故障切片和游標', 'hologram: scan-line glow, red/cyan fringes, occasional glitch slices and a blinking box cursor; accent is the glitches and cursor'],
-  pixel: ['像素：轨迹落在像素格上，主色、点缀色和中间色轮替，复古游戏感', '像素：軌跡落在像素格上，主色、點綴色和中間色輪替，復古遊戲感', 'pixel: the trail snaps to pixel blocks cycling main, accent and a mid tone, retro game look'],
-  blocks: ['方块：带倒角的立体方块，出现时弹一下，松手后从起点开始一块块往下掉；主色、点缀色和中间色混用', '方塊：帶倒角的立體方塊，出現時彈一下，放開後從起點開始一塊塊往下掉；主色、點綴色和中間色混用', 'blocks: bevelled 3D blocks that pop in and fall one by one after release; mixes main, accent and in-between tones'],
+  cutter: ['激光：笔尖白热并往后喷火花，切口从白热冷却成点缀色再变成主色', '雷射：筆尖白熱並往後噴火花，切口從白熱冷卻成點綴色再變成主色', 'laser cutter: a white-hot tip throwing sparks, the cut cools from white to accent to main color'],
+  holo: ['全息：扫描线光带、红青色差，偶尔有横向错位的故障切片，笔尖是闪烁的方框光标；点缀色是故障切片和光标', '全像：掃描線光帶、紅青色差，偶爾有橫向錯位的故障切片，筆尖是閃爍的方框游標；點綴色是故障切片和游標', 'hologram: scan-line glow, red/cyan fringes, occasional glitch slices and a blinking box cursor; accent is the glitches and cursor'],
+  pixel: ['像素：轨迹吸附到像素格上，主色、点缀色和中间色轮替，复古游戏感', '像素：軌跡吸附到像素格上，主色、點綴色和中間色輪替，復古遊戲感', 'pixel: the trail snaps to pixel blocks cycling main, accent and a mid tone, retro game look'],
+  blocks: ['积木：带倒角的立体方块，出现时弹一下，松手后从起点开始一块块往下掉；主色、点缀色和中间色混用', '積木：帶倒角的立體方塊，出現時彈一下，放開後從起點開始一塊塊往下掉；主色、點綴色和中間色混用', 'blocks: bevelled 3D blocks that pop in and fall one by one after release; mixes main, accent and in-between tones'],
   ribbon: ['丝带：缓缓翻转的立体丝带，主色是正面，点缀色是背面', '絲帶：緩緩翻轉的立體絲帶，主色是正面，點綴色是背面', 'ribbon: a slowly twisting 3D ribbon, main color is the front, accent is the back'],
   lightpaint: ['光绘：五根光丝像长曝光照片，从主色渐变到点缀色', '光繪：五根光絲像長曝光照片，從主色漸變到點綴色', 'light painting: five long-exposure light threads blending from main to accent'],
-  inkbleed: ['墨晕：水彩般向外晕开的色块，点缀色是颜料颗粒', '墨暈：水彩般向外暈開的色塊，點綴色是顏料顆粒', 'watercolor bleed: soft blotches spreading out, accent is pigment grains'],
-  sketch: ['手绘素描：几道抖动的铅笔线加斜向排线，点缀色是排线', '手繪素描：幾道抖動的鉛筆線加斜向排線，點綴色是排線', 'sketch: jittery pencil lines with hatching, accent is the hatching'],
-  dust: ['流沙消散：松手后从起点开始碎成沙粒被风吹走，点缀色是亮砂', '流沙消散：放開後從起點開始碎成沙粒被風吹走，點綴色是亮砂', 'dust: after release the line crumbles into sand blown away from the start, accent is bright grains'],
+  inkbleed: ['水彩：水彩颜料般向外晕开的色块，点缀色是颜料颗粒', '水彩：水彩顏料般向外暈開的色塊，點綴色是顏料顆粒', 'watercolor: soft pigment blotches spreading out, accent is the pigment grains'],
+  sketch: ['素描：几道抖动的铅笔线加斜向排线，点缀色是排线', '素描：幾道抖動的鉛筆線加斜向排線，點綴色是排線', 'sketch: jittery pencil lines with hatching, accent is the hatching'],
+  dust: ['流沙：松手后从起点开始碎成沙粒被风吹走，点缀色是亮砂', '流沙：放開後從起點開始碎成沙粒被風吹走，點綴色是亮砂', 'dust: after release the line crumbles into sand blown away from the start, accent is bright grains'],
   vine: ['藤蔓：茎上长出叶片、卷须，偶尔开花，主色是茎叶，点缀色是花', '藤蔓：莖上長出葉片、捲鬚，偶爾開花，主色是莖葉，點綴色是花', 'vine: leaves and tendrils grow along the stem with a few flowers, accent is the flowers'],
   firefly: ['萤火：淡淡路径上飞出明灭的萤火虫，主色是光晕，点缀色是虫身', '螢火：淡淡路徑上飛出明滅的螢火蟲，主色是光暈，點綴色是蟲身', 'fireflies: blinking fireflies drift off a faint path, main is the glow, accent is the body'],
   flame: ['火焰：一路燃起摇曳的火舌，主色是外焰，点缀色是焰心', '火焰：一路燃起搖曳的火舌，主色是外焰，點綴色是焰心', 'flame: flickering flame tongues, main is the outer flame, accent is the core'],
-  smoke: ['烟雾：一缕缕上升膨胀的轻烟', '煙霧：一縷縷上升膨脹的輕煙', 'smoke: wisps that rise, swell and drift apart'],
+  smoke: ['轻烟：一缕缕上升、膨胀、散开的轻烟；只用主色', '輕煙：一縷縷上升、膨脹、散開的輕煙；只用主色', 'smoke: wisps that rise, swell and drift apart; main color only'],
   bubble: ['气泡：上浮摇摆并破裂的泡泡，点缀色是高光', '氣泡：上浮搖擺並破裂的泡泡，點綴色是高光', 'bubbles: wobbling bubbles that rise and pop, accent is the highlight'],
-  raindrop: ['流珠：像雨天车窗，笔尖一颗水珠拖出水痕，水痕断成小水珠，松手后水珠顺玻璃滑下；主色是水的色调，浅色最好', '流珠：像雨天車窗，筆尖一顆水珠拖出水痕，水痕斷成小水珠，放開後水珠順玻璃滑下；主色是水的色調，淺色最好', 'raindrop: like a rainy car window, a drop at the tip leaves a wet trail that beads up and slides down after release; main is the water tint, light colors work best'],
+  raindrop: ['雨珠：像雨天车窗，笔尖一颗水珠拖出水痕，水痕断成小水珠，松手后水珠顺玻璃滑下；主色是水的色调，浅色最好', '雨珠：像雨天車窗，筆尖一顆水珠拖出水痕，水痕斷成小水珠，放開後水珠順玻璃滑下；主色是水的色調，淺色最好', 'raindrop: like a rainy car window, a drop at the tip leaves a wet trail that beads up and slides down after release; main is the water tint, light colors work best'],
   waterfilm: ['水膜：手指擦过沾水的玻璃留下一片水膜，随后收缩成大小不一的水珠，大的会滑落；主色是水的色调，浅色最好', '水膜：手指擦過沾水的玻璃留下一片水膜，隨後收縮成大小不一的水珠，大的會滑落；主色是水的色調，淺色最好', 'water film: a finger wiped across wet glass leaves a film that shrinks into droplets, big ones slide down; main is the water tint, light colors work best'],
 }
 
@@ -264,8 +265,16 @@ missColor      color of the whole trail while no gesture matches yet
 The trail is drawn over the user's desktop wallpaper, which can be light or dark, so pick colors readable on both. When the system asks to reduce motion, the app shortens the trail and stops particle motion automatically.`,
 ]
 
+const PRESET_HEAD: [string, string, string] = [
+  '内置皮肤的轨迹搭配（皮肤名  trailBrush  trailColor  trailAccent），可作配色参考，不要照抄：',
+  '內建佈景主題的軌跡搭配（名稱  trailBrush  trailColor  trailAccent），可作配色參考，不要照抄：',
+  'Trail pairings used by the built-in skins (name  trailBrush  trailColor  trailAccent), for color reference only, do not copy:',
+]
+
 function brushGuide(col: 0 | 1 | 2) {
-  return BRUSH_HEAD[col] + '\n' + BRUSH_IDS.map((id) => `${id.padEnd(12)}${BRUSH_INFO[id][col]}`).join('\n')
+  const presets = presetTrails().map(([name, brush, color, accent]) => [name, brush, color, accent].join('  ').trimEnd())
+  return BRUSH_HEAD[col] + '\n' + BRUSH_IDS.map((id) => `${id.padEnd(14)}${BRUSH_INFO[id][col]}`).join('\n')
+    + '\n\n' + PRESET_HEAD[col] + '\n' + presets.join('\n')
 }
 
 export function buildSkinPrompt(dir: string, style: string): string {
