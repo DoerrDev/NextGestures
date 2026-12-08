@@ -10,6 +10,7 @@
   --scroll: #c4c9d1;
   --skeleton: #e7e9ed;
   --skeleton-hi: #f6f7f9;
+  --hover: #f2f4f7;
   font: 14px/20px system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
@@ -24,6 +25,7 @@
     --scroll: #55575e;
     --skeleton: #34353a;
     --skeleton-hi: #44454c;
+    --hover: #313237;
   }
 }
 html, body { margin: 0; overflow: hidden; background: transparent; }
@@ -70,6 +72,32 @@ html, body { margin: 0; overflow: hidden; background: transparent; }
 }
 #viewport::-webkit-scrollbar { display: none; }
 #text, .measure { white-space: pre-wrap; overflow-wrap: anywhere; }
+.choice {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  column-gap: 8px;
+  margin: 2px -8px 0;
+  padding: 5px 8px 6px;
+  border-radius: 7px;
+}
+.choice + .choice, .choice-note + .choice { margin-top: 4px; }
+#card.actionable .choice:hover { background: var(--hover); }
+.choice-key {
+  box-sizing: border-box;
+  height: 16px;
+  margin-top: 1px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font: 11px/14px ui-monospace, Consolas, monospace;
+  text-align: center;
+}
+.choice-key:empty { visibility: hidden; }
+#card.actionable .choice:hover .choice-key { border-color: var(--accent); color: var(--accent); }
+.choice-label { color: var(--muted); font-size: 12px; line-height: 18px; }
+.choice-text { grid-column: 2; }
+.choice-note { margin: 2px 0 4px; color: var(--muted); font-size: 12px; line-height: 18px; }
+.choice-note.after { margin-left: 24px; }
 .measure { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
 #pulse {
   display: inline-block;

@@ -362,3 +362,14 @@ pub fn copy_result(owner: usize, text: &str) -> Result<()> {
         .unwrap_or_else(|error| error.into_inner());
     Clipboard::open(HWND(owner as _))?.write_text(text, false)
 }
+
+/// 把文字留在剪贴板里（粘贴没生效时用户还能手动 Ctrl+V），再向原窗口发送 Ctrl+V。
+/// 原窗口已不在前台或修饰键仍按着时只复制，返回 false。
+pub fn paste_result(owner: usize, target: Target, text: &str) -> Result<bool> {
+    copy_result(owner, text)?;
+    if !modifiers_released() || !target.is_current() {
+        return Ok(false);
+    }
+    input::send_hotkey(&["ctrl".into(), "v".into()])?;
+    Ok(true)
+}

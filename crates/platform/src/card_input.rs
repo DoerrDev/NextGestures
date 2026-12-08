@@ -5,6 +5,8 @@ pub enum Dismiss {
     Escape,
     MouseDown(i32, i32),
     Wheel(i32, i32, i32),
+    /// 未按修饰键时按下的数字键 1-9（目前只有 Windows 上报）；观察者返回 true 时吞掉这次按键
+    Choice(u8),
 }
 
 #[cfg(windows)]

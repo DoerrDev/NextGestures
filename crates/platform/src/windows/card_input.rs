@@ -13,7 +13,9 @@ use windows::Win32::System::Ole::*;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::HiDpi::*;
-use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RWIN,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::Interface;
 
@@ -227,11 +229,33 @@ fn notify(event: Dismiss) -> bool {
 unsafe extern "system" fn on_key(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 && matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN) {
         let key = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-        if key.vkCode == u32::from(VK_ESCAPE.0) && key.flags.0 & LLKHF_INJECTED.0 == 0 {
+        let physical = key.flags.0 & LLKHF_INJECTED.0 == 0;
+        if key.vkCode == u32::from(VK_ESCAPE.0) && physical {
             notify(Dismiss::Escape);
+        } else if let Some(digit) = choice_digit(key.vkCode)
+            && physical
+            && !modifier_held()
+            && notify(Dismiss::Choice(digit))
+        {
+            return LRESULT(1);
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// 主键盘或小键盘上的 1-9
+fn choice_digit(vk: u32) -> Option<u8> {
+    match vk {
+        0x31..=0x39 => Some((vk - 0x30) as u8),
+        0x61..=0x69 => Some((vk - 0x60) as u8),
+        _ => None,
+    }
+}
+
+fn modifier_held() -> bool {
+    [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
+        .iter()
+        .any(|key| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0)
 }
 
 unsafe extern "system" fn on_mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {

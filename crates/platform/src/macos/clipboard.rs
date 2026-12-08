@@ -209,6 +209,11 @@ impl Snapshot {
 
 // ---------- 选区 ----------
 
+/// 向前台程序发 Cmd+V
+pub(crate) fn send_paste() -> Result<()> {
+    post_cmd_key(KEY_V)
+}
+
 /// 向前台程序发 Cmd+<key>；事件带自注入标记
 fn post_cmd_key(key: u16) -> Result<()> {
     let source = CGEventSource::new(CGEventSourceStateID::CombinedSessionState);

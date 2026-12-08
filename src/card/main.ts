@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { type Bounds, type Side, height, pinAbove, place, width } from "./placement";
 import { initLang } from "../langInit";
 import { t } from "../i18n";
+import { type Part, options, parseChoices, plainText } from "./choices";
 import "./style.css";
 
 declare global {
@@ -23,6 +24,8 @@ interface InitialState {
   work: Bounds;
   scale: number;
   cursor: [number, number];
+  /** 把 `<option>` 显示成可单独粘贴的版本（仅气泡模式） */
+  choices?: boolean;
 }
 
 interface Completion {
@@ -55,6 +58,9 @@ let state: InitialState;
 let failed = false;
 let copied = false;
 let copiedTimer: number | undefined;
+let notice: string | undefined;
+/** 当前显示的版本和说明；没有 `<option>` 时为 null */
+let parts: Part[] | null = null;
 let side: Side | undefined;
 let pinnedTop: number | undefined;
 let lastHeight = 0;
@@ -67,6 +73,12 @@ const PADDING_X = 32;
 const TITLED_CHROME = 45;
 const BARE_CHROME = 20;
 const normalize = (text: string) => text.replace(/\r\n?/g, "\n");
+/** 只有 Windows 能拦截数字键（macOS 的全局监听只能旁听，吞不掉按键） */
+const digitKeys = !/Mac/i.test(navigator.platform);
+const label = (n: number) => t("cardOption", { n });
+const parse = (text: string) =>
+  state.choices && state.kind === "result" ? parseChoices(text, state.streaming) : null;
+const hasChoices = () => !!parts && options(parts).length > 0;
 const canCopy = () => !state.streaming && !failed &&
   (state.kind === "result" || state.kind === "tutor") && state.text.trim().length > 0;
 
@@ -76,8 +88,8 @@ function updateTitle() {
   heading.classList.toggle("copied", copied);
   hint.hidden = copied || !canCopy();
   pulse.hidden = !state.streaming;
-  hint.textContent = " · " + t("cardClickCopy");
-  title.textContent = copied ? t("cardCopied") : failed ? t("cardError") : {
+  hint.textContent = " · " + t(!hasChoices() ? "cardClickCopy" : digitKeys ? "cardClickPasteKeys" : "cardClickPaste");
+  title.textContent = copied ? notice ?? t("cardCopied") : failed ? t("cardError") : {
     info: "",
     error: state.title && !state.estimate ? state.title : t("cardError"),
     result: state.title || t("cardResult"),
@@ -86,9 +98,40 @@ function updateTitle() {
   card.classList.toggle("actionable", !state.streaming);
 }
 
-function measuredHeight(text: string, w: number): number {
+/** 写入正文；有版本时每个版本一块（数字、标题、正文），说明文字单独成段 */
+function fill(target: HTMLElement, text: string, structure: Part[] | null) {
+  if (!structure) {
+    target.textContent = text;
+    return;
+  }
+  let n = 0;
+  target.replaceChildren(...structure.map((part) => {
+    const node = document.createElement("div");
+    if (part.kind === "note") {
+      node.className = n ? "choice-note after" : "choice-note";
+      node.textContent = part.text;
+      return node;
+    }
+    n++;
+    node.className = "choice";
+    node.dataset.index = String(n - 1);
+    const key = document.createElement("span");
+    key.className = "choice-key";
+    key.textContent = n <= 9 ? String(n) : "";
+    const name = document.createElement("div");
+    name.className = "choice-label";
+    name.textContent = part.title || label(n);
+    const content = document.createElement("div");
+    content.className = "choice-text";
+    content.textContent = part.text;
+    node.append(key, name, content);
+    return node;
+  }));
+}
+
+function measuredHeight(text: string, w: number, structure: Part[] | null = null): number {
   measure.style.width = w + "px";
-  measure.textContent = text;
+  fill(measure, text, structure);
   return measure.scrollHeight;
 }
 
@@ -110,6 +153,7 @@ function render() {
   const text = normalize(state.text);
   const estimate = normalize(state.estimate ?? "");
   const loading = state.streaming && text.trim().length === 0;
+  parts = loading ? null : parse(text);
   const maxText = Math.max(1, Math.min(370, width(work) / scale - PADDING_X - 16));
   const minText = Math.min(160, maxText);
   const maxHeight = Math.floor(height(work) * .6);
@@ -117,10 +161,11 @@ function render() {
   const gap = toDesktop(8);
 
   measure.style.width = "max-content";
-  measure.textContent = loading ? estimate : text;
+  if (loading) measure.textContent = estimate;
+  else fill(measure, text, parts);
   const wantedWidth = Math.max(minText, Math.min(maxText, measure.getBoundingClientRect().width));
   const naturalHeight = (textWidth: number) => {
-    const content = measuredHeight(text, textWidth);
+    const content = measuredHeight(text, textWidth, parts);
     const expected = measuredHeight(estimate, textWidth);
     const skeletonHeight = Math.min(3 * LINE_HEIGHT, Math.max(LINE_HEIGHT, expected));
     const requested = toDesktop((loading ? skeletonHeight : content) + chrome);
@@ -148,7 +193,7 @@ function render() {
   card.style.width = width(rect) / scale + "px";
   card.style.height = height(rect) / scale + "px";
   body.hidden = loading;
-  body.textContent = text;
+  fill(body, text, parts);
   skeleton.hidden = !loading;
   if (loading) {
     const lines = Math.min(3, Math.max(1, Math.floor((height(rect) / scale - chrome) / LINE_HEIGHT)));
@@ -179,13 +224,33 @@ function queueRender() {
   });
 }
 
-function click() {
+function click(event: MouseEvent) {
   if (state.streaming) return;
-  if (canCopy()) {
-    void invoke("card_copy", { session, text: state.text.trim() }).catch(console.error);
-  } else {
+  if (!canCopy()) {
     void invoke("card_close", { session }).catch(console.error);
+    return;
   }
+  // 点版本：粘贴回原窗口并关闭（Ctrl/Cmd+点击只复制）；点说明、标题或空白处：复制全部
+  const choice = (event.target as Element).closest<HTMLElement>(".choice");
+  const picked = choice && parts ? options(parts)[Number(choice.dataset.index)] : undefined;
+  if (picked?.text) {
+    const command = event.ctrlKey || event.metaKey ? "card_copy" : "card_paste";
+    void invoke(command, { session, text: picked.text }).catch(console.error);
+  } else {
+    const text = parts ? plainText(parts, label) : state.text.trim();
+    void invoke("card_copy", { session, text }).catch(console.error);
+  }
+}
+
+function flash(message: string | undefined, ms: number) {
+  copied = true;
+  notice = message;
+  window.clearTimeout(copiedTimer);
+  updateTitle();
+  copiedTimer = window.setTimeout(() => {
+    copied = false;
+    updateTitle();
+  }, ms);
 }
 
 async function start() {
@@ -200,6 +265,9 @@ async function start() {
     }),
     native.listen<Completion>("card:finish", ({ payload }) => {
       state = { ...state, ...payload, streaming: false };
+      const finished = parse(normalize(state.text));
+      const choices = finished ? options(finished).map((option) => option.text).filter(Boolean) : [];
+      if (choices.length) void invoke("card_choices", { session, choices }).catch(console.error);
       queueRender();
     }),
     native.listen<string>("card:fail", ({ payload }) => {
@@ -211,15 +279,9 @@ async function start() {
     native.listen<number>("card:wheel", ({ payload }) => {
       viewport.scrollTop -= payload * LINE_HEIGHT * 3 / 120;
     }),
-    native.listen("card:copied", () => {
-      copied = true;
-      window.clearTimeout(copiedTimer);
-      updateTitle();
-      copiedTimer = window.setTimeout(() => {
-        copied = false;
-        updateTitle();
-      }, 1400);
-    }),
+    native.listen("card:copied", () => flash(undefined, 1400)),
+    native.listen<boolean>("card:paste-failed", ({ payload }) =>
+      flash(t(payload ? "cardPasteFailed" : "cardPasteError"), 2500)),
   ]);
   viewport.addEventListener("scroll", () => {
     scrollFollowing = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 2;

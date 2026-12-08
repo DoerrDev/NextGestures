@@ -156,6 +156,16 @@ pub mod selection {
     pub fn copy_result(_owner: usize, text: &str) -> Result<()> {
         clipboard::set_text(text)
     }
+
+    /// 把文字留在剪贴板里，再向原窗口发送 Cmd+V；原窗口已不在前台时只复制，返回 false
+    pub fn paste_result(_owner: usize, target: Target, text: &str) -> Result<bool> {
+        clipboard::set_text(text)?;
+        if !modifiers_released() || !target.is_current() {
+            return Ok(false);
+        }
+        clipboard::send_paste()?;
+        Ok(true)
+    }
 }
 
 struct Observer {

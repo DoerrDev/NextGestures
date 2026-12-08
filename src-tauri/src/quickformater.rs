@@ -12,6 +12,10 @@ use gesture_platform::card_input::selection;
 pub(crate) mod card;
 
 const RESPONSE_LIMIT: usize = 2 * 1024 * 1024;
+/// 气泡模式的系统提示：多个备选版本各自用 `<option>` 包起来，卡片里可以单独点选粘贴
+const CHOICES_PROMPT: &str = "Output format rule: if your reply offers two or more alternative versions for the user to choose from (for example several rewrites, translations or phrasings), wrap the exact text of each version in its own <option title=\"short label\">...</option> tag. The title briefly names the version, in the same language as the reply. Put only the text the user would paste inside each tag: no labels, numbering, quotation marks or explanations. Any explanation, reasoning or commentary goes outside the tags. If you give only one version, do not use these tags.";
+/// 替换模式且开启「替换后显示修改说明」时的系统提示：用户不用自己在 Prompt 里写 `<notes>` 格式
+const NOTES_PROMPT: &str = "Output format rule: first output only the replacement text, exactly as it should be pasted, with nothing before it. If you explain what you changed and why, put the explanation after a line containing only <notes>; everything after that line is shown to the user as a separate note and is not pasted. If there is nothing worth explaining, do not output the <notes> line.";
 static IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 
 /// 一次 AI 动作的执行参数，指向 `AiSettings::actions` 里的某一项
@@ -82,7 +86,16 @@ async fn request(
     let template = &config.actions[mode.index].prompt;
     let count = template.matches("{{selection}}").count();
     ensure!(count > 0 && template.len().saturating_add(source.len().saturating_mul(count)) <= 2 * 1024 * 1024, i18n::t("c.ai.promptTooLarge"));
-    let messages = json!([{"role":"user", "content":template.replace("{{selection}}", source)}]);
+    let prompt = template.replace("{{selection}}", source);
+    let system = match (mode.replace, mode.notes) {
+        (false, _) => Some(CHOICES_PROMPT),
+        (true, true) => Some(NOTES_PROMPT),
+        (true, false) => None,
+    };
+    let messages = match system {
+        Some(system) => json!([{"role":"system", "content":system}, {"role":"user", "content":prompt}]),
+        None => json!([{"role":"user", "content":prompt}]),
+    };
     let body = json!({
         "model": config.model.trim(),
         "stream": true,
@@ -391,6 +404,9 @@ mod tests {
             let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
             let mut actions = vec![gesture_core::AiAction { id: "fixture".into(), name: "测试".into(), prompt: "前{{selection}}后".into(), mode: gesture_core::ResultMode::Bubble, icon: String::new(), notes: false }];
             actions.extend(ai_presets::ai_presets(true));
+            let action_config = actions.iter().find(|a| a.id == id).unwrap();
+            let bubble = action_config.mode == gesture_core::ResultMode::Bubble;
+            let notes = !bubble && action_config.notes;
             let config = AiSettings {
                 base_url: format!("http://{}/v1", listener.local_addr().unwrap()),
                 actions,
@@ -429,17 +445,22 @@ mod tests {
                 let body: Value = serde_json::from_slice(&body).unwrap();
                 assert_eq!(body["model"], "fixture-model");
                 assert_eq!(body["stream"], true);
-                assert!(
-                    body["messages"][0]["content"]
-                        .as_str()
-                        .unwrap()
-                        .contains(prompt_fragment)
-                );
-                assert_eq!(body["messages"].as_array().unwrap().len(), 1);
-                if answer == "OK" {
-                    assert_eq!(body["messages"], json!([{"role":"user","content":"前選中文字后"}]));
+                let messages = body["messages"].as_array().unwrap();
+                let user = messages.last().unwrap();
+                assert_eq!(user["role"], "user");
+                assert!(user["content"].as_str().unwrap().contains(prompt_fragment));
+                if bubble || notes {
+                    assert_eq!(messages.len(), 2);
+                    assert_eq!(messages[0]["role"], "system");
+                    let rule = if bubble { "<option title=" } else { "<notes>" };
+                    assert!(messages[0]["content"].as_str().unwrap().contains(rule));
                 } else {
-                    assert!(body["messages"][0]["content"].as_str().unwrap().ends_with("<text>\n選中文字\n</text>"));
+                    assert_eq!(messages.len(), 1);
+                }
+                if answer == "OK" {
+                    assert_eq!(user["content"], "前選中文字后");
+                } else {
+                    assert!(user["content"].as_str().unwrap().ends_with("<text>\n選中文字\n</text>"));
                 }
                 let body = json!({"choices": [{"message": {"content": answer}}]}).to_string();
                 write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();

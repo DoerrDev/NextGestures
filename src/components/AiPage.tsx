@@ -259,7 +259,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
                   <pre className="ai-bubble">{action.prompt.split(SELECTION).join(sample)}</pre>
                   <p className="field-note">
                     {action.mode === 'replace' ? t('aiResultReplace') : t('aiResultBubble')}
-                    {action.notes ? t('aiNotesSeparate') : ''}
+                    {action.mode === 'replace' && action.notes ? t('aiNotesSeparate') : ''}
                   </p>
                 </div>
               </div>
@@ -274,13 +274,15 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
                       </button>
                     ))}
                   </div></div>
-                <div className="field ai-notes">
-                  <label className="check ai-check">
-                    <input type="checkbox" checked={!!action.notes} onChange={(e) => update({ notes: e.target.checked })} />
-                    {t('aiShowNotes')}
-                  </label>
-                  <p className="field-note">{t('aiNotesHint1')}<code>&lt;notes&gt;</code>{t('aiNotesHint2')}</p>
-                </div>
+                {action.mode === 'replace' && (
+                  <div className="field ai-notes">
+                    <label className="check ai-check">
+                      <input type="checkbox" checked={!!action.notes} onChange={(e) => update({ notes: e.target.checked })} />
+                      {t('aiShowNotes')}
+                    </label>
+                    <p className="field-note">{t('aiNotesHint')}</p>
+                  </div>
+                )}
               </div>
               {error && <p className="error">{error}</p>}
             </div>

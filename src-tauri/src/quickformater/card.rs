@@ -108,6 +108,8 @@ struct Open<'a> {
     scale: f64,
     cursor: (i32, i32),
     auto_close: u32,
+    /// 把回复里的 `<option>` 显示成可单独粘贴的版本（仅气泡模式）
+    choices: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -122,6 +124,12 @@ enum Event {
     Ready,
     Frame(Bounds),
     Copy(String),
+    /// 复制并粘贴到原窗口，成功后关闭卡片
+    Paste(String),
+    /// 卡片里各版本的正文，供数字键选择
+    Choices(Vec<String>),
+    /// 按下数字键 n（从 1 开始）
+    Choose(u8),
     Close,
     Escape,
     Outside,
@@ -157,6 +165,16 @@ pub fn card_copy(window: WebviewWindow, session: u32, text: String) {
 }
 
 #[tauri::command]
+pub fn card_paste(window: WebviewWindow, session: u32, text: String) {
+    command(&window, session, Event::Paste(text));
+}
+
+#[tauri::command]
+pub fn card_choices(window: WebviewWindow, session: u32, choices: Vec<String>) {
+    command(&window, session, Event::Choices(choices));
+}
+
+#[tauri::command]
 pub fn card_close(window: WebviewWindow, session: u32) {
     command(&window, session, Event::Close);
 }
@@ -170,6 +188,9 @@ struct Card {
     bounds: Arc<Mutex<Option<Bounds>>>,
     shown: bool,
     owner: usize,
+    /// 选区所在窗口，点选版本后粘贴回这里；纯提示卡片没有
+    target: Option<selection::Target>,
+    choices: Arc<Mutex<Vec<String>>>,
     cancelled: Arc<AtomicBool>,
     worker: Option<tauri::async_runtime::JoinHandle<()>>,
 }
@@ -229,6 +250,8 @@ impl Card {
             bounds: Arc::new(Mutex::new(None)),
             shown: false,
             owner,
+            target: None,
+            choices: Arc::default(),
             cancelled: Arc::new(AtomicBool::new(false)),
             worker: None,
         };
@@ -275,6 +298,7 @@ impl Card {
         auto_close: u32,
     ) -> Result<()> {
         let bounds = self.bounds.clone();
+        let choices = self.choices.clone();
         let _watch = watch_dismiss(move |event| {
             let inside = |x, y| {
                 bounds
@@ -291,6 +315,9 @@ impl Card {
                 }
                 Dismiss::Wheel(x, y, delta) if inside(x, y) => {
                     return sender.send(Event::Wheel(delta)).is_ok();
+                }
+                Dismiss::Choice(n) if usize::from(n) <= choices.lock().unwrap().len() => {
+                    return sender.send(Event::Choose(n)).is_ok();
                 }
                 _ => {}
             }
@@ -340,6 +367,20 @@ impl Card {
                         Err(error) => log::warn!("复制 AI 结果失败: {error:#}"),
                     }
                 }
+                Event::Paste(text) if !pending && !text.trim().is_empty() => {
+                    if self.paste(text.trim())? {
+                        break;
+                    }
+                }
+                Event::Choices(list) if !pending => *self.choices.lock().unwrap() = list,
+                Event::Choose(n) => {
+                    let text = self.choices.lock().unwrap().get(usize::from(n) - 1).cloned();
+                    if let Some(text) = text
+                        && self.paste(&text)?
+                    {
+                        break;
+                    }
+                }
                 Event::Wheel(delta) => self.window.emit_to(LABEL, "card:wheel", delta)?,
                 Event::Delta => {
                     let delta = {
@@ -372,6 +413,26 @@ impl Card {
             }
         }
         Ok(())
+    }
+}
+
+impl Card {
+    /// 复制并粘贴到原窗口；没能粘贴时卡片保持打开，提示用户手动粘贴
+    fn paste(&self, text: &str) -> Result<bool> {
+        let result = match self.target {
+            Some(target) => selection::paste_result(self.owner, target, text),
+            None => selection::copy_result(self.owner, text).map(|()| false),
+        };
+        let copied = match result {
+            Ok(true) => return Ok(true),
+            Ok(false) => true,
+            Err(error) => {
+                log::warn!("粘贴 AI 结果失败: {error:#}");
+                false
+            }
+        };
+        self.window.emit_to(LABEL, "card:paste-failed", copied)?;
+        Ok(false)
     }
 }
 
@@ -475,6 +536,7 @@ impl Placement {
             scale: self.scale,
             cursor: self.cursor,
             auto_close,
+            choices: false,
         }
     }
 }
@@ -549,12 +611,12 @@ pub(super) fn run(
         }
     };
     let title = config.actions[mode.index].name.trim();
-    let (mut card, events) = Card::create(
-        app,
-        position.open(Kind::Result, title, "", Some(&source), 0),
-        owner,
-        foreground,
-    )?;
+    let open = Open {
+        choices: !mode.replace,
+        ..position.open(Kind::Result, title, "", Some(&source), 0)
+    };
+    let (mut card, events) = Card::create(app, open, owner, foreground)?;
+    card.target = Some(target);
     let cancelled = card.cancelled.clone();
     let sender = events.clone();
     let streaming = Arc::new(Mutex::new(StreamBuffer::default()));

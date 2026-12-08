@@ -150,6 +150,8 @@ fn main() {
             quickformater::card::card_ready,
             quickformater::card::card_set_rect,
             quickformater::card::card_copy,
+            quickformater::card::card_paste,
+            quickformater::card::card_choices,
             quickformater::card::card_close,
             recorder::rec_ready,
             recorder::rec_start,
