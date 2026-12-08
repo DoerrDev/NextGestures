@@ -89,7 +89,7 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'neon',
-    appearance: { trailBrush: 'neon', trailColor: '#00e0d0', trailAccent: '#ffffff', hintBackground: '#141024', hintBorder: '#00e0d0', gridColor: '#483766' },
+    appearance: { trailBrush: 'tube', trailColor: '#00e0d0', trailAccent: '#ffffff', hintBackground: '#141024', hintBorder: '#00e0d0', gridColor: '#483766' },
     name: 'skinNeon',
     tones: ['dark'],
     css: `:root {
@@ -115,7 +115,7 @@ const PRESETS: Preset[] = [
   {
     id: 'kintsugi',
     appearance: {
-      trailBrush: 'flow', trailColor: '#b8891a', trailAccent: '#fff0bd', trailWidth: 3, trailLifetime: 900, missColor: '#8d9488',
+      trailBrush: 'fiber', trailColor: '#b8891a', trailAccent: '#fff0bd', trailWidth: 3, trailLifetime: 900, missColor: '#8d9488',
       hintColor: '#f3e6bd', hintBackground: '#1c1d1aee', hintBorder: '#b8891a', hintRadius: 8, hintShadow: 20, hintFont: 'serif', hintMotion: 'fade',
     },
     name: 'skinKintsugi',

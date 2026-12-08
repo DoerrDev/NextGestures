@@ -7,7 +7,7 @@ const personal = { color: '#0000ff', missColor: '#aaaaaa', width: 4, glowColor: 
 
 describe('brush fields in skin.json', () => {
   it('accepts shipped brushes and rejects dropped or unknown ones', () => {
-    for (const id of ['prism', 'orbit', 'brocade', 'aurora']) {
+    for (const id of ['prism', 'orbit', 'brocade']) {
       const { appearance, warnings } = parseAppearance({ trailBrush: id })
       expect(appearance.trailBrush).toBeUndefined()
       expect(warnings[0]).toMatch(/^trailBrush/)
@@ -25,7 +25,10 @@ describe('brush fields in skin.json', () => {
   it('maps retired brushes to their replacements instead of dropping to a solid line', () => {
     expect(parseAppearance({ trailBrush: 'petal' })).toEqual({ appearance: { trailBrush: 'branch' }, warnings: [] })
     expect(parseAppearance({ trailBrush: 'ink' })).toEqual({ appearance: { trailBrush: 'brush' }, warnings: [] })
-    expect(parseAppearance({ trailBrush: 'pearl' })).toEqual({ appearance: { trailBrush: 'stars' }, warnings: [] })
+    expect(parseAppearance({ trailBrush: 'pearl' })).toEqual({ appearance: { trailBrush: 'galaxy' }, warnings: [] })
+    for (const [old, now] of [['ripple', 'wake'], ['stars', 'galaxy'], ['neon', 'tube'], ['flow', 'fiber'], ['laser', 'cutter']]) {
+      expect(parseAppearance({ trailBrush: old }).appearance.trailBrush).toBe(now)
+    }
   })
 })
 
@@ -42,7 +45,7 @@ describe('resolveTrail', () => {
   it('uses brush defaults and drops the personal glow for non-solid brushes', () => {
     const style = resolveTrail(personal, { trailBrush: 'branch' })
     expect(style).toMatchObject({ brush: 'branch', color: '#0000ff', width: 4, glowBlur: 0, accent: '#ffe3a4', lifetime: 2200 })
-    expect(resolveTrail(personal, { trailBrush: 'neon', glowBlur: 6, trailLifetime: 300 })).toMatchObject({ glowBlur: 6, lifetime: 300 })
+    expect(resolveTrail(personal, { trailBrush: 'tube', glowBlur: 6, trailLifetime: 300 })).toMatchObject({ glowBlur: 6, lifetime: 300 })
   })
 })
 

@@ -7,8 +7,8 @@
  */
 
 export const BRUSH_IDS = [
-  'solid', 'comet', 'blade', 'branch', 'petalstorm', 'brush', 'wash', 'nib', 'drybrush', 'ember', 'lightning', 'echo', 'ripple', 'stars',
-  'neon', 'flow', 'laser', 'pixel', 'ribbon', 'lightpaint', 'inkbleed', 'sketch', 'dust',
+  'solid', 'comet', 'blade', 'branch', 'petalstorm', 'brush', 'wash', 'nib', 'drybrush', 'ember', 'lightning', 'echo', 'wake', 'galaxy', 'constellation',
+  'tube', 'dual', 'fiber', 'aurora', 'cutter', 'holo', 'pixel', 'blocks', 'ribbon', 'lightpaint', 'inkbleed', 'sketch', 'dust',
   'vine', 'firefly', 'flame', 'smoke', 'bubble', 'raindrop', 'waterfilm',
 ] as const
 export type BrushId = (typeof BRUSH_IDS)[number]
@@ -16,7 +16,7 @@ export type BrushId = (typeof BRUSH_IDS)[number]
 export const isBrush = (v: unknown): v is BrushId => typeof v === 'string' && (BRUSH_IDS as readonly string[]).includes(v)
 
 /** 已下线的笔刷改用替代品，旧皮肤不会因此退回实线 */
-export const RETIRED_BRUSHES: Record<string, BrushId> = { petal: 'branch', ink: 'brush', pearl: 'stars' }
+export const RETIRED_BRUSHES: Record<string, BrushId> = { petal: 'branch', ink: 'brush', pearl: 'galaxy', ripple: 'wake', stars: 'galaxy', neon: 'tube', flow: 'fiber', laser: 'cutter' }
 
 /** 留痕时长上限；0 表示松手立即清除（实线的默认行为） */
 export const MAX_LIFETIME = 3000
@@ -41,12 +41,17 @@ export const BRUSH_DEFAULTS: Record<BrushId, { accent: string; lifetime: number 
   ember: { accent: '#ffd36b', lifetime: 1300 },
   lightning: { accent: '#ffffff', lifetime: 700 },
   echo: { accent: '#ffffff', lifetime: 900 },
-  ripple: { accent: '#ffffff', lifetime: 1300 },
-  stars: { accent: '#ffe9a8', lifetime: 1300 },
-  neon: { accent: '#ffffff', lifetime: 900 },
-  flow: { accent: '#4ff0ff', lifetime: 1000 },
-  laser: { accent: '#ffffff', lifetime: 900 },
+  wake: { accent: '#ffffff', lifetime: 1600 },
+  galaxy: { accent: '#ffffff', lifetime: 1500 },
+  constellation: { accent: '#ffffff', lifetime: 1800 },
+  tube: { accent: '#ffffff', lifetime: 1100 },
+  dual: { accent: '#ff4fd8', lifetime: 1000 },
+  fiber: { accent: '#4ff0ff', lifetime: 1100 },
+  aurora: { accent: '#b07cff', lifetime: 1500 },
+  cutter: { accent: '#ffd36b', lifetime: 1100 },
+  holo: { accent: '#ffffff', lifetime: 900 },
   pixel: { accent: '#ffe14f', lifetime: 1100 },
+  blocks: { accent: '#ffe14f', lifetime: 1300 },
   ribbon: { accent: '#ffd27f', lifetime: 1000 },
   lightpaint: { accent: '#ff4fd8', lifetime: 1200 },
   inkbleed: { accent: '#c8d8ff', lifetime: 1400 },
@@ -313,30 +318,6 @@ function star(ctx: Ctx, x: number, y: number, r: number, col: string) {
   ctx.fill()
 }
 
-/**
- * 第一批笔刷的写法：逐段画，seg(宽度, 颜色, 本点偏移, 上一点偏移)。
- * n 是按 3px 计的纹样序号，wave 是沿笔画的正弦起伏。
- */
-function segments(ctx: Ctx, f: Frame, fn: (s: Sample, n: number, wave: number, seg: (w: number, col: string, off?: number, old?: number) => void, prev: Sample & { wave: number }) => void) {
-  let prev: (Sample & { wave: number }) | null = null
-  for (const s of f.S) {
-    const n = Math.round(s.d / 3)
-    const wave = Math.sin(s.d * 0.14)
-    const al = f.A(s)
-    if (prev && al > 0) {
-      const p = prev
-      ctx.globalAlpha = al
-      fn(s, n, wave, (w, col, off = 0, old = off) => {
-        ctx.lineWidth = w * f.m
-        ctx.strokeStyle = col
-        line(ctx, p.x + p.nx * old, p.y + p.ny * old, s.x + s.nx * off, s.y + s.ny * off)
-      }, p)
-    }
-    prev = { ...s, wave }
-  }
-  ctx.globalAlpha = 1
-}
-
 /** 透明度随采样点变化的折线 */
 function poly(ctx: Ctx, f: Frame, opt: { w: number; col: string; alpha: (s: Sample) => number; off?: (s: Sample, i: number) => number; chunk?: number }) {
   const { S } = f
@@ -590,6 +571,37 @@ function band(ctx: Ctx, S: Sample[], half: (s: Sample, i: number) => number, off
   }
   ctx.closePath()
   ctx.fill()
+}
+
+/** 两条细线交叉的衍射星芒 */
+function spikes(ctx: Ctx, x: number, y: number, R: number, col: string, w: number) {
+  ctx.strokeStyle = col
+  ctx.lineWidth = w
+  line(ctx, x - R, y, x + R, y)
+  line(ctx, x, y - R, x, y + R)
+}
+
+
+interface Cell {
+  cx: number
+  cy: number
+  s: Sample
+}
+
+/** 轨迹经过的像素格，按经过顺序；thick 时沿法线再多占一格 */
+function pixelCells(S: Sample[], g: number, thick: boolean) {
+  const cells = new Map<string, Cell>()
+  const add = (x: number, y: number, s: Sample) => {
+    const cx = Math.floor(x / g)
+    const cy = Math.floor(y / g)
+    const k = cx + ',' + cy
+    if (!cells.has(k)) cells.set(k, { cx, cy, s })
+  }
+  for (const s of S) {
+    add(s.x, s.y, s)
+    if (thick) add(s.x + s.nx * g * 0.9, s.y + s.ny * g * 0.9, s)
+  }
+  return [...cells.values()]
 }
 
 /* ================= 笔刷 ================= */
@@ -859,105 +871,6 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
     dot(ctx, S[n - 1].x, S[n - 1].y, 1.7 * m * f.A(S[n - 1]), rgb(C))
     ctx.fillStyle = rgb(lerp(C, WHITE, 0.55))
     band(ctx, S, (s) => 0.55 * m * f.A(s))
-  },
-
-  ripple(ctx, f) {
-    segments(ctx, f, (s, n, _w, seg) => {
-      seg(1.5, rgb(f.C))
-      if (n % 9) return
-      ctx.lineWidth = 1
-      ctx.strokeStyle = rgb(f.C)
-      ctx.beginPath()
-      ctx.arc(s.x, s.y, (3 + (f.reduced ? n % 5 : f.age(s) * 0.022)) * f.m, 0, TAU)
-      ctx.stroke()
-    })
-  },
-
-  stars(ctx, f) {
-    const { m } = f
-    segments(ctx, f, (s, n, wave, seg) => {
-      seg(1, rgb(f.C))
-      if (n % 5 === 0) star(ctx, s.x + s.nx * wave * 9, s.y + s.ny * wave * 9, (2 + (n % 4)) * Math.max(0.7, m * 0.8), rgb(n % 10 ? f.C : f.Ac))
-    })
-  },
-
-  neon(ctx, f) {
-    const { clock, C, Ac, m } = f
-    let flicker = 1
-    if (!f.reduced) {
-      if (f.down) flicker = hash(Math.floor(clock / 70)) < 0.06 ? 0.55 : 1
-      else if (f.released < 340) flicker = hash(Math.floor(clock / 45) * 1.3) < 0.5 ? 0.15 : 1
-    }
-    ctx.globalCompositeOperation = 'lighter'
-    path(ctx, f, { w: 18 * m, col: rgb(C, 0.06), a: flicker })
-    path(ctx, f, { w: 10 * m, col: rgb(C, 0.14), a: flicker })
-    path(ctx, f, { w: 4 * m, col: rgb(C, 0.95), a: flicker })
-    path(ctx, f, { w: 1.4 * m, col: rgb(Ac, 0.95), a: flicker })
-  },
-
-  flow(ctx, f) {
-    const { S, clock, C, Ac, m } = f
-    ctx.lineCap = 'butt'
-    const pos = ((clock * 0.0007) % 1.5) - 0.25
-    for (let i = 1; i < S.length; i++) {
-      const s = S[i]
-      const al = f.A(s)
-      if (al <= 0) continue
-      const t = 0.5 + 0.5 * Math.sin(s.d * 0.035 - clock * 0.006)
-      const band = Math.exp(-(((s.u - pos) / 0.09) ** 2))
-      ctx.globalAlpha = al
-      ctx.strokeStyle = rgb(lerp(lerp(C, Ac, t), WHITE, band * 0.75))
-      ctx.lineWidth = (3 + 4 * band) * m
-      line(ctx, S[i - 1].x, S[i - 1].y, s.x, s.y)
-    }
-    ctx.globalAlpha = 1
-  },
-
-  laser(ctx, f) {
-    const { S, clock, C, Ac, m } = f
-    path(ctx, f, { w: 1.2 * m, col: rgb(C) })
-    ctx.setLineDash([6 * m, 10 * m])
-    ctx.lineDashOffset = -clock * 0.06
-    path(ctx, f, { w: 2.4 * m, col: rgb(Ac, 0.85), chunk: 40 })
-    ctx.setLineDash([])
-    ctx.lineWidth = 1
-    ctx.strokeStyle = rgb(C)
-    for (let i = 0; i < S.length; i += 6) {
-      const s = S[i]
-      const al = f.A(s)
-      if (al <= 0) continue
-      const l = (i % 30 ? 3 : 7) * m
-      ctx.globalAlpha = al * 0.7
-      line(ctx, s.x + s.nx * 4 * m, s.y + s.ny * 4 * m, s.x + s.nx * (4 * m + l), s.y + s.ny * (4 * m + l))
-    }
-    const s0 = S[0]
-    const tip = S[S.length - 1]
-    const q = 7 * m
-    ctx.globalAlpha = f.A(s0)
-    ctx.beginPath()
-    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      ctx.moveTo(s0.x + sx * q, s0.y + sy * q * 0.4)
-      ctx.lineTo(s0.x + sx * q, s0.y + sy * q)
-      ctx.lineTo(s0.x + sx * q * 0.4, s0.y + sy * q)
-    }
-    ctx.stroke()
-    ctx.globalAlpha = f.A(tip)
-    ctx.save()
-    ctx.translate(tip.x, tip.y)
-    ctx.rotate(clock * 0.003)
-    ctx.beginPath()
-    ctx.arc(0, 0, 9 * m, 0, TAU)
-    for (let k = 0; k < 4; k++) {
-      const a = (k * TAU) / 4
-      ctx.moveTo(Math.cos(a) * 6 * m, Math.sin(a) * 6 * m)
-      ctx.lineTo(Math.cos(a) * 13 * m, Math.sin(a) * 13 * m)
-    }
-    ctx.stroke()
-    ctx.restore()
-    ctx.fillStyle = rgb(Ac, 0.85)
-    ctx.font = '10px Consolas, Menlo, monospace'
-    ctx.fillText(`${tip.x | 0},${tip.y | 0}`, tip.x + 15 * m, tip.y - 11 * m)
-    ctx.globalAlpha = 1
   },
 
   pixel(ctx, f) {
@@ -1635,6 +1548,398 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
         }
         waterDrop(ctx, x, y, r, C, al, Math.PI / 2, 1 + Math.min(0.8, t * 2))
       }
+    }
+  },
+
+  /** 航迹：像船划过水面，两道尾浪向两侧推开成 V 字，中间有横向波纹 */
+  wake(ctx, f) {
+    const { S, C, Ac, m } = f
+    const n = S.length
+    const hi = lerp(C, WHITE, 0.5)
+    // 越早经过的位置尾浪推得越远，自然形成 V 字
+    const spread = (s: Sample) => (f.reduced ? 10 : 3 + 30 * (1 - Math.exp(-f.age(s) / 800))) * m
+    const fade = (s: Sample) => f.A(s) * (f.reduced ? 1 : Math.exp(-f.age(s) / 1600))
+    for (const side of [-1, 1]) {
+      poly(ctx, f, { w: 1.4 * m, col: rgb(hi, 0.85), off: (s) => side * spread(s), alpha: (s) => fade(s) * 0.85 })
+      poly(ctx, f, { w: 0.8 * m, col: rgb(C, 0.5), off: (s) => side * (spread(s) + 2.5 * m), alpha: (s) => fade(s) * 0.5 })
+    }
+    ctx.lineWidth = 0.9 * m
+    for (let i = 4; i < n; i += 6) {
+      const s = S[i]
+      const a = fade(s) * 0.5
+      if (a <= 0.01) continue
+      const w = spread(s) * 0.92
+      const back = w * 0.35
+      ctx.strokeStyle = rgb(C, a)
+      ctx.beginPath()
+      ctx.moveTo(s.x + s.nx * w, s.y + s.ny * w)
+      ctx.quadraticCurveTo(s.x - s.tx * back, s.y - s.ty * back, s.x - s.nx * w, s.y - s.ny * w)
+      ctx.stroke()
+    }
+    poly(ctx, f, { w: 2.4 * m, col: rgb(C, 0.35), alpha: f.A })
+    poly(ctx, f, { w: 0.9 * m, col: rgb(hi), alpha: f.A })
+    if (f.down) {
+      const t = S[n - 1]
+      glowDot(ctx, t.x, t.y, 7 * m, hi, 0.6)
+      dot(ctx, t.x, t.y, 1.6 * m, rgb(Ac))
+    }
+  },
+
+  /** 星河：中间密、两边疏的星尘组成发光带并慢慢散开，偶尔有带星芒的亮星 */
+  galaxy(ctx, f) {
+    const { S, C, Ac, m, clock } = f
+    ctx.globalCompositeOperation = 'lighter'
+    poly(ctx, f, { w: 16 * m, col: rgb(C, 0.04), alpha: f.A })
+    poly(ctx, f, { w: 7 * m, col: rgb(C, 0.08), alpha: f.A })
+    poly(ctx, f, { w: 2 * m, col: rgb(lerp(C, Ac, 0.5), 0.3), alpha: f.A })
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i]
+      const al = f.A(s)
+      if (al <= 0) continue
+      const age = f.age(s) / 1000
+      for (let k = 0; k < 3; k++) {
+        const seed = i * 3.1 + k * 1.7
+        // 三个均匀随机数相加近似正态分布，中间密两边疏
+        const g = (hash(seed) + hash(seed + 1) + hash(seed + 2) - 1.5) / 1.5
+        const o = g * (5 + 4 * age) * m
+        const along = (hash(seed + 3) - 0.5) * 3 * m
+        const tw = f.reduced ? 1 : 0.5 + 0.5 * Math.sin(clock * 0.006 + seed * 11)
+        const r = (0.35 + 0.55 * hash(seed + 5)) * m
+        ctx.fillStyle = rgb(k === 0 ? WHITE : hash(seed + 4) < 0.5 ? C : Ac, al * (0.35 + 0.65 * tw) * (1 - Math.abs(g) * 0.5))
+        ctx.fillRect(s.x + s.nx * o + s.tx * along - r, s.y + s.ny * o + s.ty * along - r, r * 2, r * 2)
+      }
+    }
+    for (let i = 5; i < S.length; i += 7) {
+      const seed = i * 7.7
+      if (hash(seed) > 0.45) continue
+      const s = S[i]
+      const al = f.A(s)
+      if (al <= 0) continue
+      const o = (hash(seed + 1) - 0.5) * 10 * m
+      const x = s.x + s.nx * o
+      const y = s.y + s.ny * o
+      const tw = f.reduced ? 1 : 0.55 + 0.45 * Math.sin(clock * 0.009 + seed * 5)
+      const R = (hash(seed + 2) > 0.7 ? 9 : 5) * m * tw
+      glowDot(ctx, x, y, R * 0.9, hash(seed + 3) < 0.5 ? C : Ac, 0.5 * al)
+      spikes(ctx, x, y, R, rgb(lerp(Ac, WHITE, 0.5), 0.8 * al), 0.6 * m)
+      dot(ctx, x, y, m, rgb(WHITE, al))
+    }
+  },
+
+  /** 星座：沿途点亮几颗星并用细线连起来；松手后连线先消失，星星再闪烁着熄灭 */
+  constellation(ctx, f) {
+    const { S, C, Ac, m, clock } = f
+    const n = S.length
+    // 从起点往后按不等间距挑星位，笔画变长时已选的星位不变
+    const nodes = [0]
+    for (let i = 1; i < n; i++) {
+      const last = nodes[nodes.length - 1]
+      if (S[i].d - S[last].d >= (26 + 22 * hash(last * 1.3)) * m) nodes.push(i)
+    }
+    const tail = nodes[nodes.length - 1]
+    if (!f.down && tail !== n - 1 && S[n - 1].d - S[tail].d > 8 * m) nodes.push(n - 1)
+    ctx.lineWidth = 0.9 * m
+    for (let j = 1; j < nodes.length; j++) {
+      const a = S[nodes[j - 1]]
+      const b = S[nodes[j]]
+      const al = clamp01(f.A(b) * 1.6 - 0.6)
+      if (al <= 0) continue
+      const g = f.reduced ? 1 : clamp01(f.age(b) / 220)
+      ctx.strokeStyle = rgb(lerp(C, WHITE, 0.3), 0.55 * al)
+      line(ctx, a.x, a.y, a.x + (b.x - a.x) * g, a.y + (b.y - a.y) * g)
+    }
+    if (f.down) {
+      const a = S[nodes[nodes.length - 1]]
+      const t = S[n - 1]
+      ctx.setLineDash([2 * m, 4 * m])
+      ctx.strokeStyle = rgb(C, 0.5)
+      line(ctx, a.x, a.y, t.x, t.y)
+      ctx.setLineDash([])
+    }
+    ctx.globalCompositeOperation = 'lighter'
+    for (let i = 2; i < n; i += 5) {
+      const seed = i * 9.1
+      if (hash(seed) > 0.35) continue
+      const s = S[i]
+      const al = f.A(s)
+      if (al <= 0) continue
+      const o = (hash(seed + 1) - 0.5) * 34 * m
+      const tw = f.reduced ? 1 : 0.4 + 0.6 * Math.sin(clock * 0.005 + seed) ** 2
+      dot(ctx, s.x + s.nx * o, s.y + s.ny * o, 0.7 * m, rgb(lerp(C, WHITE, 0.6), al * 0.7 * tw))
+    }
+    for (const i of nodes) {
+      const s = S[i]
+      const al = Math.sqrt(f.A(s))
+      if (al <= 0) continue
+      const seed = i * 4.3
+      const pop = f.reduced ? 1 : Math.max(0, easeOutBack(clamp01(f.age(s) / 260)))
+      const tw = f.reduced ? 1 : 0.65 + 0.35 * Math.sin(clock * 0.007 + seed * 3)
+      const big = hash(seed) > 0.6
+      const R = (big ? 8 : 5) * m * pop * tw
+      glowDot(ctx, s.x, s.y, R * 1.4, C, 0.45 * al)
+      spikes(ctx, s.x, s.y, R, rgb(big ? Ac : lerp(C, WHITE, 0.4), 0.9 * al), 0.7 * m)
+      dot(ctx, s.x, s.y, (big ? 1.8 : 1.2) * m * pop, rgb(WHITE, al))
+    }
+  },
+
+  /** 灯管：带玻璃管和电极的霓虹灯，落笔闪几下才稳定，松手闪两下断电，只剩玻璃管淡出 */
+  tube(ctx, f) {
+    const { S, C, m, clock } = f
+    const n = S.length
+    let p = 1
+    if (!f.reduced) {
+      if (f.down) {
+        const on = clock - S[0].t
+        p = on < 260 ? (hash(Math.floor(on / 40) * 1.7) < 0.45 ? 0.15 : 1) : hash(Math.floor(clock / 70)) < 0.04 ? 0.6 : 1
+      } else p = f.released < 320 ? (hash(Math.floor(f.released / 45) + 3) < 0.55 ? 0.12 : 1) : 0
+    }
+    poly(ctx, f, { w: 5 * m, col: rgb(lerp(C, WHITE, 0.7), 0.12), alpha: f.A })
+    for (const side of [-1, 1]) poly(ctx, f, { w: 0.6 * m, col: 'rgba(255,255,255,0.22)', off: () => side * 2.4 * m, alpha: f.A })
+    if (p > 0) {
+      ctx.globalCompositeOperation = 'lighter'
+      for (const [w, a] of [[30, 0.025], [19, 0.045], [11, 0.09], [6.5, 0.2]]) poly(ctx, f, { w: w * m, col: rgb(C, a * p), alpha: f.A })
+      poly(ctx, f, { w: 3.2 * m, col: rgb(C, 0.9 * p), alpha: f.A })
+      poly(ctx, f, { w: 1.6 * m, col: rgb(lerp(C, WHITE, 0.6), 0.95 * p), alpha: f.A })
+      poly(ctx, f, { w: 0.7 * m, col: rgb(WHITE, 0.8 * p), alpha: f.A })
+      ctx.globalCompositeOperation = 'source-over'
+    }
+    // 两端的金属电极帽
+    const cap = (s: Sample, outward: number) => {
+      const al = f.A(s)
+      if (al <= 0) return
+      ctx.save()
+      ctx.translate(s.x, s.y)
+      ctx.rotate(Math.atan2(s.ty, s.tx) + (outward < 0 ? Math.PI : 0))
+      ctx.globalAlpha = al
+      ctx.fillStyle = '#4a4b52'
+      ctx.fillRect(0, -2 * m, 4.5 * m, 4 * m)
+      ctx.fillStyle = '#8b8d96'
+      ctx.fillRect(0, -2 * m, 4.5 * m, m)
+      ctx.restore()
+    }
+    cap(S[0], -1)
+    if (!f.down) cap(S[n - 1], 1)
+  },
+
+  /** 双管跑马：主色和点缀色两根平行灯管，亮度脉冲从起点跑向笔尖 */
+  dual(ctx, f) {
+    const { C, Ac, m, clock } = f
+    ctx.globalCompositeOperation = 'lighter'
+    const chase = (s: Sample) => (f.reduced ? 1 : 0.45 + 0.55 * Math.max(0, Math.sin(s.d * 0.045 - clock * 0.012)) ** 3)
+    const tubes: [RGB, number][] = [[C, -2.8 * m], [Ac, 2.8 * m]]
+    for (const [col, o] of tubes) {
+      const off = () => o
+      for (const [w, a] of [[16, 0.05], [9, 0.1], [4.5, 0.3]]) poly(ctx, f, { w: w * m, col: rgb(col, a), off, alpha: (s) => f.A(s) * chase(s) })
+      poly(ctx, f, { w: 2 * m, col: rgb(lerp(col, WHITE, 0.55), 0.95), off, alpha: (s) => f.A(s) * (0.6 + 0.4 * chase(s)) })
+    }
+  },
+
+  /** 光纤：几根细光纤互相缠绕，带拖尾的光脉冲不断从起点跑到笔尖 */
+  fiber(ctx, f) {
+    const { S, C, Ac, m, clock, D } = f
+    const n = S.length
+    const K = 4
+    ctx.globalCompositeOperation = 'lighter'
+    const twist = (k: number) => (s: Sample) => Math.sin(s.d * 0.05 + (k * TAU) / K + clock * 0.0015) * 3.5 * m
+    for (let k = 0; k < K; k++) poly(ctx, f, { w: 0.9 * m, col: rgb(lerp(C, Ac, k / (K - 1)), 0.45), off: twist(k), alpha: f.A })
+    const len = 34 * m
+    const gap = 90 * m
+    ctx.lineCap = 'butt'
+    ctx.lineWidth = 2.2 * m
+    const pulse = lerp(Ac, WHITE, 0.35)
+    for (let k = 0; k < K; k++) {
+      const o = twist(k)
+      for (let pos = ((clock * 0.3 + (k * gap) / K) % gap) - gap; pos < D + len; pos += gap) {
+        const a0 = Math.max(1, Math.floor((pos - len) / 3))
+        const a1 = Math.min(n - 1, Math.floor(pos / 3))
+        for (let i = a0; i <= a1; i++) {
+          const s = S[i]
+          const p = S[i - 1]
+          const al = f.A(s)
+          if (al <= 0) continue
+          ctx.strokeStyle = rgb(pulse, clamp01((s.d - (pos - len)) / len) ** 2 * al)
+          line(ctx, p.x + p.nx * o(p), p.y + p.ny * o(p), s.x + s.nx * o(s), s.y + s.ny * o(s))
+        }
+        if (pos >= 0 && pos <= D) {
+          const s = S[Math.min(n - 1, Math.round(pos / 3))]
+          glowDot(ctx, s.x + s.nx * o(s), s.y + s.ny * o(s), 5 * m, lerp(Ac, WHITE, 0.3), 0.6 * f.A(s))
+        }
+      }
+    }
+  },
+
+  /** 极光：轨迹上方垂着一片光幕，从主色渐变到点缀色，高度和亮度缓缓起伏 */
+  aurora(ctx, f) {
+    const { S, C, Ac, m, clock } = f
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.lineCap = 'butt'
+    ctx.lineWidth = 3.4 * m
+    for (const s of S) {
+      const al = f.A(s)
+      if (al <= 0) continue
+      const nz = noise(s.d / 45 + clock * 0.0003)
+      const b = 0.35 + 0.65 * noise(s.d / 14 - clock * 0.0011)
+      const h = (14 + 26 * nz) * m * (0.5 + 0.5 * al)
+      const sway = (noise(s.d / 60 + clock * 0.0005) - 0.5) * 10 * m
+      const g = ctx.createLinearGradient(s.x, s.y + 2 * m, s.x + sway, s.y - h)
+      g.addColorStop(0, rgb(lerp(C, WHITE, 0.3), 0.5 * b * al))
+      g.addColorStop(0.25, rgb(C, 0.28 * b * al))
+      g.addColorStop(1, rgb(lerp(C, Ac, nz), 0))
+      ctx.strokeStyle = g
+      line(ctx, s.x, s.y + 2 * m, s.x + sway, s.y - h)
+    }
+    ctx.lineCap = 'round'
+    poly(ctx, f, { w: 1.4 * m, col: rgb(lerp(C, WHITE, 0.6), 0.8), alpha: f.A })
+  },
+
+  /** 切割：笔尖白热并往后喷火花，切口从白热冷却成点缀色再变成主色 */
+  cutter(ctx, f) {
+    const { S, C, Ac, m, clock } = f
+    const n = S.length
+    const heat = (s: Sample) => (f.reduced ? 0.3 : Math.exp(-f.age(s) / 420))
+    poly(ctx, f, { w: 1.6 * m, col: rgb(lerp(C, BLACK, 0.2), 0.85), alpha: f.A })
+    ctx.globalCompositeOperation = 'lighter'
+    poly(ctx, f, { w: 4 * m, col: rgb(C, 0.12), alpha: f.A })
+    ctx.lineCap = 'butt'
+    for (let i = 1; i < n; i++) {
+      const s = S[i]
+      const p = S[i - 1]
+      const al = f.A(s)
+      const h = heat(s)
+      if (al <= 0 || h < 0.02) continue
+      const col = h > 0.5 ? lerp(Ac, WHITE, (h - 0.5) * 1.6) : lerp(C, Ac, h * 2)
+      ctx.globalAlpha = al
+      ctx.strokeStyle = rgb(col, 0.1 * h)
+      ctx.lineWidth = 10 * m
+      line(ctx, p.x, p.y, s.x, s.y)
+      ctx.strokeStyle = rgb(col, 0.55 * h)
+      ctx.lineWidth = 3.2 * m
+      line(ctx, p.x, p.y, s.x, s.y)
+      ctx.strokeStyle = rgb(WHITE, 0.9 * h * h)
+      ctx.lineWidth = 1.1 * m
+      line(ctx, p.x, p.y, s.x, s.y)
+    }
+    ctx.globalAlpha = 1
+    if (!f.down) return
+    const t = S[n - 1]
+    glowDot(ctx, t.x, t.y, 14 * m, Ac, 0.55)
+    glowDot(ctx, t.x, t.y, 5 * m, WHITE, 0.9)
+    if (f.reduced) return
+    // 火花按时间循环生成，每一轮换一组方向和速度，带重力下坠
+    const back = Math.atan2(-t.ty, -t.tx)
+    ctx.lineWidth = 0.9 * m
+    for (let j = 0; j < 16; j++) {
+      const c = clock / 420 + hash(j * 1.3)
+      const ph = c % 1
+      const cyc = Math.floor(c)
+      const a = back + (hash(j * 5.1 + cyc) - 0.5) * 2.2
+      const sp = (14 + 30 * hash(j * 2.7 + cyc)) * m
+      const x = t.x + Math.cos(a) * sp * ph
+      const y = t.y + Math.sin(a) * sp * ph + 26 * ph * ph * m
+      ctx.strokeStyle = rgb(lerp(Ac, WHITE, 0.4), 1 - ph)
+      line(ctx, x, y, x - Math.cos(a) * sp * 0.08, y - (Math.sin(a) * sp + 52 * ph * m) * 0.08)
+    }
+  },
+
+  /** 全息：扫描线光带、红青色差，偶尔横向错位的故障切片，笔尖是闪烁的方框光标 */
+  holo(ctx, f) {
+    const { S, C, Ac, m, clock } = f
+    const n = S.length
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (const s of S) {
+      x0 = Math.min(x0, s.x)
+      y0 = Math.min(y0, s.y)
+      x1 = Math.max(x1, s.x)
+      y1 = Math.max(y1, s.y)
+    }
+    const pad = 14 * m
+    const g = f.reduced ? 0 : Math.floor(clock / 80)
+    const core = (dx: number, col: RGB, w: number, a: number) => {
+      ctx.save()
+      ctx.translate(dx, 0)
+      poly(ctx, f, { w, col: rgb(col, a), alpha: f.A })
+      ctx.restore()
+    }
+    ctx.globalCompositeOperation = 'lighter'
+    // 宽光带只在一条条横线里显示，横线缓缓上移
+    ctx.save()
+    ctx.beginPath()
+    const ph = f.reduced ? 0 : (clock * 0.02) % 3
+    for (let y = y0 - pad - 3 + ph; y < y1 + pad; y += 3) ctx.rect(x0 - pad, y, x1 - x0 + pad * 2, 1.5)
+    ctx.clip()
+    poly(ctx, f, { w: 9 * m, col: rgb(C, 0.35), alpha: f.A })
+    ctx.restore()
+    core(-1.3 * m, [255, 60, 110], 1.3 * m, 0.55)
+    core(1.3 * m, [60, 220, 255], 1.3 * m, 0.55)
+    core(0, lerp(C, WHITE, 0.55), 1.2 * m, 0.95)
+    if (!f.reduced && hash(g * 1.37) < 0.4) {
+      for (let k = 0; k < 2; k++) {
+        const yy = y0 - pad + hash(g * 3.1 + k) * (y1 - y0 + pad * 2)
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(x0 - pad - 20 * m, yy, x1 - x0 + pad * 2 + 40 * m, (3 + 10 * hash(g * 5.7 + k)) * m)
+        ctx.clip()
+        ctx.translate((hash(g * 7.3 + k) - 0.5) * 16 * m, 0)
+        poly(ctx, f, { w: 3 * m, col: rgb(Ac, 0.9), alpha: f.A })
+        ctx.restore()
+      }
+    }
+    if (f.down && (f.reduced || Math.floor(clock / 260) % 2)) {
+      const t = S[n - 1]
+      const q = 4.5 * m
+      ctx.strokeStyle = rgb(Ac, 0.9)
+      ctx.lineWidth = m
+      ctx.strokeRect(t.x - q, t.y - q, q * 2, q * 2)
+    }
+  },
+
+  /** 方块：带倒角的立体方块，出现时弹一下；松手后从起点开始一块块掉下去 */
+  blocks(ctx, f) {
+    const { S, C, Ac, m, L } = f
+    const g = Math.max(6, Math.round(8 * m))
+    const tones = [C, lerp(C, Ac, 0.5), Ac, lerp(C, WHITE, 0.35)]
+    for (const c of pixelCells(S, g, false)) {
+      const seed = c.cx * 13.1 + c.cy * 7.7
+      let x = c.cx * g
+      let y = c.cy * g
+      let a = 1
+      let rot = 0
+      if (!f.down) {
+        if (f.reduced) {
+          a = f.A(c.s)
+          if (a <= 0) continue
+        } else {
+          const t = (f.released - L * (0.05 + 0.4 * c.s.u) - 120 * hash(seed)) / 1000
+          if (t > 0.55) continue
+          if (t > 0) {
+            y += 800 * t * t * m
+            x += (hash(seed + 1) - 0.5) * 60 * t * m
+            rot = (hash(seed + 2) - 0.5) * 5 * t
+            a = 1 - t / 0.55
+          }
+        }
+      }
+      const pop = f.reduced ? 1 : Math.max(0, easeOutBack(clamp01(f.age(c.s) / 180)))
+      const col = tones[Math.floor(hash(seed + 3) * 4)]
+      const h = g / 2 - 0.5
+      const b = Math.max(1, g * 0.18)
+      ctx.save()
+      ctx.globalAlpha = a
+      ctx.translate(x + g / 2, y + g / 2)
+      ctx.rotate(rot)
+      ctx.scale(pop, pop)
+      ctx.fillStyle = rgb(col)
+      ctx.fillRect(-h, -h, h * 2, h * 2)
+      ctx.fillStyle = rgb(lerp(col, WHITE, 0.45))
+      ctx.fillRect(-h, -h, h * 2, b)
+      ctx.fillRect(-h, -h, b, h * 2)
+      ctx.fillStyle = rgb(lerp(col, BLACK, 0.35))
+      ctx.fillRect(-h, h - b, h * 2, b)
+      ctx.fillRect(h - b, -h, b, h * 2)
+      ctx.restore()
     }
   },
 }
