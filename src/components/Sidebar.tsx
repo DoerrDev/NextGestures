@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import type { Update } from '@tauri-apps/plugin-updater'
 import {
   Ban,
-  BookOpen,
   Check,
   ChevronDown,
+  CircleHelp,
   Globe,
   Info,
   Languages,
@@ -20,7 +20,7 @@ import {
 import { api, type Profile } from '../api'
 import { AUTO, LANGS, t } from '../i18n'
 
-export type Page = 'gestures' | 'ai' | 'settings'
+export type Page = 'gestures' | 'ai' | 'help' | 'settings'
 
 interface Props {
   page: Page
@@ -38,9 +38,9 @@ interface Props {
   onToggleEnabled: () => void
   compact: boolean
   onToggleCompact: () => void
+  /** 作者的未读回复数，显示在「帮助」上 */
   unread: number
   onSettings: () => void
-  onDocs: () => void
   version: string
   update: Update | null
   onVersion: () => void
@@ -226,9 +226,16 @@ export function Sidebar(props: Props) {
 
         <div className="nav-sep" />
 
-        <button type="button" className="nv" title={tip(t('docs'))} onClick={props.onDocs}>
-          <BookOpen size={17} strokeWidth={1.8} />
-          <span className="lbl">{t('docs')} ↗</span>
+        <button
+          type="button"
+          className={page === 'help' ? 'nv on' : 'nv'}
+          title={tip(props.unread > 0 ? `${t('navHelp')} · ${props.unread} ${t('fbUnread')}` : t('navHelp'))}
+          aria-current={page === 'help' ? 'page' : undefined}
+          onClick={() => props.onPage('help')}
+        >
+          <CircleHelp size={17} strokeWidth={1.8} />
+          <span className="lbl">{t('navHelp')}</span>
+          {props.unread > 0 && <span className="udot" title={`${props.unread} ${t('fbUnread')}`} />}
         </button>
         <button
           type="button"
@@ -239,7 +246,6 @@ export function Sidebar(props: Props) {
         >
           <Settings2 size={17} strokeWidth={1.8} />
           <span className="lbl">{t('settings')}</span>
-          {props.unread > 0 && <span className="udot" title={`${props.unread} ${t('fbUnread')}`} />}
         </button>
       </div>
 

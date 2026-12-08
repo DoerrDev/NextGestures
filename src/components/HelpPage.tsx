@@ -1,0 +1,46 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Settings } from '../api'
+import { HelpPane } from './HelpPane'
+
+interface Props {
+  settings: Settings
+  onSaveSettings: (settings: Settings) => void
+  unread: number
+  onAiService: () => void
+  onDocs: () => void
+}
+
+/** 侧栏「帮助」页：AI 帮助、给作者留言和文档入口；留言昵称输入后防抖保存 */
+export function HelpPage({ settings, onSaveSettings, unread, onAiService, onDocs }: Props) {
+  const [nickname, setNickname] = useState(settings.feedback_nickname)
+  const pending = useRef<string | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  // 保存时以最新配置为底，只改昵称
+  const latest = useRef({ settings, onSaveSettings })
+  latest.current = { settings, onSaveSettings }
+
+  const flush = () => {
+    window.clearTimeout(timer.current)
+    const value = pending.current
+    if (value === null) return
+    pending.current = null
+    if (value === latest.current.settings.feedback_nickname) return
+    latest.current.onSaveSettings({ ...latest.current.settings, feedback_nickname: value })
+  }
+
+  // 离开帮助页时补存
+  useEffect(() => () => flush(), [])
+
+  const change = (value: string) => {
+    setNickname(value)
+    pending.current = value
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(flush, 400)
+  }
+
+  return (
+    <div className="help-page">
+      <HelpPane ai={settings.ai} unread={unread} nickname={nickname} onNickname={change} onAiService={onAiService} onDocs={onDocs} />
+    </div>
+  )
+}

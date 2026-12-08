@@ -7,37 +7,41 @@ import {
   FileText,
   Info,
   Keyboard,
-  MessageCircle,
+  KeyRound,
+  Link2,
   MessageSquareText,
   Moon,
   MousePointer2,
   Move,
   Palette,
   Pin,
+  PlugZap,
   Power,
   Ruler,
   RotateCcw,
+  Save,
   Search,
   Settings2,
   Shirt,
+  Sparkles,
   Spline,
   Sun,
   Target,
   Type,
   X,
 } from 'lucide-react'
-import { api, TRIGGERS, type Settings, type TriggerButton, type VirtualScreenSize } from '../../api'
+import { api, TRIGGERS, type AiCheck, type AiSettings, type Settings, type TriggerButton, type VirtualScreenSize } from '../../api'
 import { TRIGGER_SHORT } from '../../gestureMeta'
 import { t, type Key } from '../../i18n'
 import type { SkinsState } from '../../skins/useSkins'
 import { DEFAULT_SKIN } from '../../skins/skins'
-import { HelpPane } from '../HelpPane'
 import { HotkeyRecorder } from '../HotkeyRecorder'
+import { AiCheckResult, badField } from './AiCheckResult'
 import { AppearancePane } from './AppearancePane'
 import { ColorField, Group, PathField, Row, Slider, Switch } from './controls'
 import { HintScreen, MousePreview, ThresholdPreview, TrailPreview } from './previews'
 
-export type SettingsTab = 'trigger' | 'trail' | 'hint' | 'look' | 'general' | 'feedback' | 'about'
+export type SettingsTab = 'trigger' | 'trail' | 'hint' | 'look' | 'ai' | 'general' | 'about'
 
 interface TabDef {
   id: SettingsTab
@@ -57,11 +61,15 @@ const TABS: TabDef[] = [
     keys: ['setHintTopmost', 'setFontSize', 'hintColor', 'setHintX', 'setHintY'] },
   { id: 'look', label: 'setTabLook', desc: 'setDescLook', icon: Shirt, group: 'setGroupPersonal',
     keys: ['setModeTitle', 'darkMode', 'setSkinsPreset', 'setSkinsMine', 'setSkinDir', 'setAiTitle'] },
+  { id: 'ai', label: 'setTabAi', desc: 'setDescAi', icon: Sparkles, group: 'setGroupAi', keys: ['aiBaseUrl', 'aiApiKey', 'aiModel'] },
   { id: 'general', label: 'setTabGeneral', desc: 'setDescGeneral', icon: Settings2, group: 'setGroupApp', keys: ['autostart', 'toggleHotkey', 'configPath'] },
-  { id: 'feedback', label: 'tabFeedback', desc: 'setDescFeedback', icon: MessageCircle, group: 'setGroupApp', keys: [] },
   { id: 'about', label: 'tabAbout', desc: 'setDescAbout', icon: Info, group: 'setGroupApp', keys: ['setAboutCheck', 'setAboutNotes', 'setAboutDocs'] },
 ]
-const GROUPS: Key[] = ['setGroupGesture', 'setGroupPersonal', 'setGroupApp']
+const GROUPS: Key[] = ['setGroupGesture', 'setGroupPersonal', 'setGroupAi', 'setGroupApp']
+
+type AiService = Pick<AiSettings, 'base_url' | 'api_key' | 'model'>
+const serviceOf = ({ base_url, api_key, model }: AiSettings): AiService => ({ base_url, api_key, model })
+const sameService = (a: AiService, b: AiService) => a.base_url === b.base_url && a.api_key === b.api_key && a.model === b.model
 
 /** 与 crates/core/src/config.rs 的 Settings::default 保持一致 */
 const DEFAULTS: Partial<Record<SettingsTab, Partial<Settings>>> = {
@@ -85,24 +93,37 @@ function storedTab(): SettingsTab {
 interface Props {
   initial: Settings
   configPath: string
-  /** 来自开发者的未读回复数，用于页签红点 */
-  unread: number
+  /** 打开时直接显示的页签（从 AI 页或帮助页跳过来时）；不传则用上次停留的页签 */
+  initialTab?: SettingsTab
   onSave: (settings: Settings) => void
+  /** AI 模型点保存才提交，失败时抛回由页面内联显示 */
+  onSaveAi: (patch: Partial<AiSettings>) => Promise<void>
+  /** AI 模型有未保存的修改时为 true，离开设置页前由外层确认 */
+  onDirtyChange: (dirty: boolean) => void
   skins: SkinsState
   version: string
   update: Update | null
   updateStatus: 'checking' | 'checked' | 'failed'
   onVersion: () => void
   onDocs: () => void
-  onAiService: () => void
   onToast: (msg: string) => void
 }
 
 /** 设置页：占满内容区，左侧分组页签，右侧当前页；修改即自动保存 */
 export function SettingsPage(props: Props) {
-  const { initial, onSave, skins, onToast } = props
+  const { initial, onSave, skins, onToast, onDirtyChange } = props
   const [s, setS] = useState<Settings>(initial)
-  const [tab, setTabState] = useState<SettingsTab>(storedTab)
+  const [tab, setTabState] = useState<SettingsTab>(() => props.initialTab ?? storedTab())
+  // AI 模型的草稿放在这里，切换页签不会丢
+  const [service, setService] = useState<AiService>(() => serviceOf(initial.ai))
+  const [serviceError, setServiceError] = useState('')
+  const [serviceBusy, setServiceBusy] = useState(false)
+  const [check, setCheck] = useState<AiCheck | null>(null)
+  const [checking, setChecking] = useState(false)
+  // 测试期间又改了输入框，旧的结果作废
+  const checkRun = useRef(0)
+  const savedService = serviceOf(initial.ai)
+  const serviceDirty = !sameService(service, savedService)
   const [query, setQuery] = useState('')
   const [autostart, setAutostart] = useState(false)
   const [screen, setScreen] = useState<VirtualScreenSize>({ width: 1920, height: 1080 })
@@ -149,6 +170,43 @@ export function SettingsPage(props: Props) {
     void api.isAutostartEnabled().then(setAutostart)
     void api.virtualScreenSize().then(setScreen)
   }, [])
+
+  // AI 模型的未保存修改交给外层做离开确认；别处改了配置且这里没改动时跟着同步
+  useEffect(() => {
+    onDirtyChange(serviceDirty)
+  }, [onDirtyChange, serviceDirty])
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange])
+  const serviceDirtyRef = useRef(serviceDirty)
+  serviceDirtyRef.current = serviceDirty
+  useEffect(() => {
+    if (!serviceDirtyRef.current) setService(serviceOf(initial.ai))
+  }, [initial.ai.base_url, initial.ai.api_key, initial.ai.model])
+
+  const saveService = async () => {
+    setServiceError('')
+    setServiceBusy(true)
+    try {
+      await props.onSaveAi(service)
+    } catch (e) {
+      setServiceError(String(e))
+    } finally {
+      setServiceBusy(false)
+    }
+  }
+
+  const testService = async () => {
+    const run = ++checkRun.current
+    setCheck(null)
+    setChecking(true)
+    try {
+      const result = await api.testAi(service)
+      if (run === checkRun.current) setCheck(result)
+    } catch (e) {
+      if (run === checkRun.current) setCheck({ kind: 'rejected', status: null, detail: String(e), latency_ms: 0, model_listed: null, reply: '' })
+    } finally {
+      if (run === checkRun.current) setChecking(false)
+    }
+  }
 
   // 在「触发提示」页时，屏幕上实时显示提示的真实效果
   useEffect(() => {
@@ -341,12 +399,59 @@ export function SettingsPage(props: Props) {
         </>
       )
       break
-    case 'feedback':
+    case 'ai': {
+      const edit = (k: keyof AiService, v: string) => {
+        setServiceError('')
+        setService((prev) => ({ ...prev, [k]: v }))
+        checkRun.current++
+        setChecking(false)
+        setCheck(null)
+      }
+      const bad = badField(check)
+      const field = (k: keyof AiService) => (bad === k ? { 'aria-invalid': true, className: 'sp-text bad' } : { className: 'sp-text' })
       body = (
-        <HelpPane ai={initial.ai} unread={props.unread} nickname={s.feedback_nickname}
-          onNickname={(v) => set('feedback_nickname', v)} onAiService={props.onAiService} />
+        <>
+          <Group title={t('setSecAiConn')}>
+            <Row icon={Link2} label={t('aiBaseUrl')} desc={t('setAiBaseUrlDesc')} htmlFor="s-ai-base" full>
+              <input id="s-ai-base" {...field('base_url')} type="url" value={service.base_url} placeholder="https://api.openai.com/v1"
+                spellCheck={false} onChange={(e) => edit('base_url', e.target.value)} />
+            </Row>
+            <Row icon={KeyRound} label={t('aiApiKey')} desc={t('setAiKeyDesc')} htmlFor="s-ai-key" full>
+              <input id="s-ai-key" {...field('api_key')} type="password" value={service.api_key} autoComplete="off"
+                onChange={(e) => edit('api_key', e.target.value)} />
+            </Row>
+            <Row icon={Sparkles} label={t('aiModel')} desc={t('setAiModelDesc')} htmlFor="s-ai-model" full>
+              <input id="s-ai-model" {...field('model')} type="text" value={service.model} spellCheck={false}
+                onChange={(e) => edit('model', e.target.value)} />
+            </Row>
+          </Group>
+          <p className="sp-note">{t('aiServiceNote')}</p>
+          <AiCheckResult check={check} checking={checking} model={service.model} hasKey={!!service.api_key.trim()} unsaved={serviceDirty} />
+          {serviceError && <p className="error" role="alert">{serviceError}</p>}
+          <div className="sp-actions">
+            {/* 测试的是输入框里的当前值，可以先测再保存 */}
+            <button type="button" className="btn-outline btn-sm sp-test" disabled={checking || !service.base_url.trim()}
+              title={t('aiCkTestHint')} onClick={() => void testService()}>
+              <PlugZap size={14} strokeWidth={2} />
+              {t('aiCkTest')}
+            </button>
+            {serviceDirty && <span className="sp-unsaved">{t('setAiUnsaved')}</span>}
+            <button type="button" className="btn-outline btn-sm" disabled={!serviceDirty || serviceBusy}
+              onClick={() => {
+                setService(savedService)
+                setServiceError('')
+              }}>
+              {t('cancel')}
+            </button>
+            <button type="button" className="btn-primary btn-sm" disabled={!serviceDirty || serviceBusy} onClick={() => void saveService()}>
+              <Save size={14} strokeWidth={2} />
+              {t('save')}
+            </button>
+          </div>
+        </>
       )
       break
+    }
     case 'about': {
       const status = props.update
         ? t('setAboutNew', { v: props.update.version })
@@ -420,7 +525,7 @@ export function SettingsPage(props: Props) {
                     onClick={() => setTab(x.id)}>
                     <x.icon size={16} strokeWidth={1.9} />
                     <span>{t(x.label)}</span>
-                    {x.id === 'feedback' && props.unread > 0 && <span className="udot" title={`${props.unread} ${t('fbUnread')}`} />}
+                    {x.id === 'ai' && serviceDirty && <span className="udot" title={t('setAiUnsaved')} />}
                   </button>
                 ))}
               </div>
@@ -431,7 +536,7 @@ export function SettingsPage(props: Props) {
       </aside>
 
       <section className="sp-page" aria-labelledby="sp-title">
-        {tab !== 'feedback' && <header className="sp-head">
+        <header className="sp-head">
           <div className="sp-head-text">
             <h2 id="sp-title">
               <def.icon size={19} strokeWidth={1.9} />
@@ -439,18 +544,20 @@ export function SettingsPage(props: Props) {
             </h2>
             <p>{t(def.desc)}</p>
           </div>
-          <span className="sp-saved">
-            <Check size={13} strokeWidth={2.4} />
-            {t('setSaved')}
-          </span>
+          {tab !== 'ai' && (
+            <span className="sp-saved">
+              <Check size={13} strokeWidth={2.4} />
+              {t('setSaved')}
+            </span>
+          )}
           {canReset && (
             <button type="button" className="btn-outline btn-xs" onClick={reset}>
               <RotateCcw size={13} strokeWidth={2} />
               {t('setReset')}
             </button>
           )}
-        </header>}
-        <div className={tab === 'feedback' ? 'sp-body sp-help-body' : 'sp-body'} key={tab}>
+        </header>
+        <div className="sp-body" key={tab}>
           {preview ? (
             <div className="sp-split">
               <div className="sp-main">{body}</div>

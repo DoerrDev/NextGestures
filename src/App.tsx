@@ -32,7 +32,8 @@ import { GestureMap } from './components/GestureMap'
 import { GesturePane, type PaneConflict } from './components/GesturePane'
 import { ProfileDialog } from './components/ProfileDialog'
 import { PermissionBanner } from './components/PermissionBanner'
-import { SettingsPage } from './components/settings/SettingsPage'
+import { HelpPage } from './components/HelpPage'
+import { SettingsPage, type SettingsTab } from './components/settings/SettingsPage'
 import { Sidebar, type Page } from './components/Sidebar'
 import { VersionDialog } from './components/VersionDialog'
 import { useSkins } from './skins/useSkins'
@@ -87,7 +88,8 @@ export function App() {
   const [update, setUpdate] = useState<Update | null>(null)
   const [versionOpen, setVersionOpen] = useState(false)
   const [updateStatus, setUpdateStatus] = useState<'checking' | 'checked' | 'failed'>('checking')
-  const [openAiService, setOpenAiService] = useState(false)
+  /** 从别的页面跳进设置时指定的页签（如 AI 模型）；从侧栏进入时为 null，沿用上次的页签 */
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
   const checkingUpdate = useRef(false)
   const [version, setVersion] = useState('')
   const [hotkeyFailures, setHotkeyFailures] = useState<string[]>([])
@@ -106,7 +108,7 @@ export function App() {
   const pendingMutations = useRef(0)
   const aiHasDraft = useRef(false)
   const editorOpen = useRef(false)
-  editorOpen.current = !!(editing || profileOpen || page === 'settings' || confirmRemove || versionOpen || ioTab)
+  editorOpen.current = !!(editing || profileOpen || page === 'settings' || page === 'help' || confirmRemove || versionOpen || ioTab)
   const protectAiDraft = useCallback((protectedDraft: boolean) => {
     aiHasDraft.current = protectedDraft
   }, [])
@@ -366,6 +368,13 @@ export function App() {
 
   const openDocs = () => void openExternal(DOCS_URL).catch((e) => flash(String(e)))
 
+  /** AI 页和帮助页的「模型设置」都跳到 设置 › AI 模型 */
+  const openAiSettings = () =>
+    guardNav(() => {
+      setSettingsTab('ai')
+      setPage('settings')
+    })
+
   const saveProfile = (profile: Profile) =>
     trackMutation(async () => {
       await api.upsertProfile(profile)
@@ -481,8 +490,12 @@ export function App() {
           setNavPref(!compact)
         }}
         unread={unread}
-        onSettings={() => guardNav(() => setPage('settings'))}
-        onDocs={openDocs}
+        onSettings={() =>
+          guardNav(() => {
+            setSettingsTab(null)
+            setPage('settings')
+          })
+        }
         version={version}
         update={update}
         onVersion={() => {
@@ -495,9 +508,11 @@ export function App() {
         {page === 'settings' && (
           <SettingsPage
             initial={config.settings}
-            unread={unread}
+            initialTab={settingsTab ?? undefined}
             configPath={configPath}
             onSave={saveSettings}
+            onSaveAi={saveAi}
+            onDirtyChange={onDirtyChange}
             skins={skins}
             version={version}
             update={update}
@@ -507,19 +522,20 @@ export function App() {
               void checkForUpdates()
             }}
             onDocs={openDocs}
-            onAiService={() => guardNav(() => { setOpenAiService(true); setPage('ai') })}
             onToast={flash}
           />
         )}
+        {page === 'help' && (
+          <HelpPage settings={config.settings} onSaveSettings={saveSettings} unread={unread}
+            onAiService={openAiSettings} onDocs={openDocs} />
+        )}
         {page === 'ai' && (
           <AiPage
-            openService={openAiService}
-            onServiceOpened={() => setOpenAiService(false)}
             saved={config.settings.ai}
             profiles={config.profiles}
             onSaveActions={(actions) => saveAi({ actions })}
             onRemoveAction={removeAiAction}
-            onSaveService={saveAi}
+            onOpenService={openAiSettings}
             onBind={bindAiAction}
             onProtectDraft={protectAiDraft}
           />

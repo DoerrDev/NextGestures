@@ -102,10 +102,13 @@ interface Props {
   unread: number
   nickname: string
   onNickname: (name: string) => void
+  /** 打开 设置 › AI 模型 */
   onAiService: () => void
+  /** 在浏览器打开使用文档 */
+  onDocs: () => void
 }
 
-export function HelpPane({ ai, unread, nickname, onNickname, onAiService }: Props) {
+export function HelpPane({ ai, unread, nickname, onNickname, onAiService, onDocs }: Props) {
   const [chats, setChats] = useState(loadChats)
   const [chat, setChat] = useState<Conversation | null>(null)
   const [page, setPage] = useState<'home' | 'chat' | 'author'>('home')
@@ -249,7 +252,7 @@ export function HelpPane({ ai, unread, nickname, onNickname, onAiService }: Prop
           setPage('home')
           setHistory(false)
         }}><ArrowLeft size={15} />{t('haBack')}</button>}
-        <h2 id="sp-title">{page === 'author' ? t('haAuthor') : page === 'chat' && chat ? t(MODES[chat.mode].title) : t('tabFeedback')}</h2>
+        <h2 id="sp-title">{page === 'author' ? t('haAuthor') : page === 'chat' && chat ? t(MODES[chat.mode].title) : t('navHelp')}</h2>
         <span className={`ha-model ${modelReady ? '' : 'missing'}`} title={t('haShared')}>
           <Sparkles size={13} />{modelReady ? ai.model : t('haNoModel')}
         </span>
@@ -282,6 +285,12 @@ export function HelpPane({ ai, unread, nickname, onNickname, onAiService }: Prop
             <span className="ha-icon"><UserRound size={19} /></span>
             <strong>{t('haAuthor')}</strong><span className="ha-desc">{t('haAuthorDesc')}</span>
             <span className="ha-action">{t('haAuthorGo')}<ChevronRight size={14} />{unread > 0 && <b>{unread}</b>}</span>
+          </button>
+          {/* 文档不依赖 AI 配置，没配模型时也能用 */}
+          <button type="button" className="ha-card docs" onClick={onDocs}>
+            <span className="ha-icon"><BookOpen size={19} /></span>
+            <strong>{t('haDocs')}</strong><span className="ha-desc">{t('haDocsDesc')}</span>
+            <span className="ha-action">{t('haDocsGo')}<ExternalLink size={13} /></span>
           </button>
         </div>
         <h3 className="ha-section">{t('haCommon')}</h3>

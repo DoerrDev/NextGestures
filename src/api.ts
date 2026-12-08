@@ -116,6 +116,21 @@ export interface AiSettings {
   presets_seeded: boolean
 }
 
+/** 测试连接的结论，对应 src-tauri/src/ai_check.rs 的 Kind */
+export type AiCheckKind =
+  | 'ok' | 'url' | 'network' | 'timeout' | 'key' | 'quota' | 'model' | 'rate_limit' | 'server' | 'response' | 'rejected'
+
+export interface AiCheck {
+  kind: AiCheckKind
+  status: number | null
+  /** 服务返回的错误原文或连接错误描述 */
+  detail: string
+  latency_ms: number
+  /** 所填模型是否在接口的模型列表里；列不出来为 null */
+  model_listed: boolean | null
+  reply: string
+}
+
 export interface RecordedPayload {
   trigger: TriggerButton | null
   region: Region | null
@@ -147,6 +162,9 @@ export const api = {
   configPath: () => invoke<string>('config_path'),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
   removeAiAction: (id: string) => invoke<void>('remove_ai_action', { id }),
+  /** 用填写中的（可以未保存）地址、密钥和模型试连一次，失败时指出是哪一项的问题 */
+  testAi: (s: Pick<AiSettings, 'base_url' | 'api_key' | 'model'>) =>
+    invoke<AiCheck>('ai_test_connection', { baseUrl: s.base_url, apiKey: s.api_key, model: s.model }),
   upsertGesture: (profileId: string, gesture: Gesture) =>
     invoke<void>('upsert_gesture', { profileId, gesture }),
   removeGesture: (profileId: string, gestureId: string) =>

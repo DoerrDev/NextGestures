@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod action;
+mod ai_check;
 mod autostart;
 mod capture;
 mod commands;
@@ -198,6 +199,7 @@ fn main() {
             commands::feedback_submit,
             commands::feedback_ack_unread,
             help_agent::help_answer,
+            ai_check::ai_test_connection,
             help_agent::help_open_source,
             config_io::export_config,
             config_io::pick_import_file,

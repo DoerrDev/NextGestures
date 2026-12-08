@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Check, Plug, Plus, Search, TextCursorInput, Trash2, X } from 'lucide-react'
+import { Check, Plug, Plus, Search, TextCursorInput, Trash2 } from 'lucide-react'
 import type { AiAction, AiSettings, Profile } from '../api'
 import { ALL_AI_ICON_NAMES, COMMON_AI_ICONS, DEFAULT_AI_ICON, aiIcon } from './aiIcons'
 import { t } from '../i18n'
@@ -11,7 +11,8 @@ interface Props {
   profiles: Profile[]
   onSaveActions: (actions: AiAction[]) => Promise<void>
   onRemoveAction: (id: string) => Promise<void>
-  onSaveService: (patch: Partial<AiSettings>) => Promise<void>
+  /** 跳到 设置 › AI 模型 */
+  onOpenService: () => void
   onProtectDraft: (protectedDraft: boolean) => void
   /** 保存完成后，新建一条绑定该动作的手势 */
   onBind: (id: string) => void
@@ -55,66 +56,14 @@ function IconPicker({ value, onChange }: { value: string; onChange: (icon: strin
   )
 }
 
-function ServiceDialog({ saved, onSave, onClose }: {
-  saved: AiSettings
-  onSave: (patch: Partial<AiSettings>) => Promise<void>
-  onClose: () => void
-}) {
-  const [s, setS] = useState({
-    base_url: saved.base_url,
-    api_key: saved.api_key,
-    model: saved.model,
-  })
-  const [error, setError] = useState('')
-  const submit = async () => {
-    try {
-      await onSave(s)
-      onClose()
-    } catch (e) {
-      setError(String(e))
-    }
-  }
-  return (
-    <div className="mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog narrow">
-        <div className="dialog-head">
-          <h2>{t('aiService')}</h2>
-          <button type="button" className="btn-icon" onClick={onClose} title={t('close')}><X size={16} /></button>
-        </div>
-        <div className="dialog-body">
-          <div className="field"><label htmlFor="ai-base-url">{t('aiBaseUrl')}</label>
-            <input id="ai-base-url" type="url" value={s.base_url} placeholder="https://api.openai.com/v1" spellCheck={false}
-              onChange={(e) => setS({ ...s, base_url: e.target.value })} /></div>
-          <div className="field"><label htmlFor="ai-api-key">{t('aiApiKey')}</label>
-            <input id="ai-api-key" type="password" value={s.api_key} autoComplete="off"
-              onChange={(e) => setS({ ...s, api_key: e.target.value })} /></div>
-          <div className="field"><label htmlFor="ai-model">{t('aiModel')}</label>
-            <input id="ai-model" type="text" value={s.model} spellCheck={false}
-              onChange={(e) => setS({ ...s, model: e.target.value })} /></div>
-          <p className="field-note">{t('aiServiceNote')}</p>
-          {error && <p className="error">{error}</p>}
-        </div>
-        <div className="dialog-foot">
-          <button type="button" className="btn-outline subtle" onClick={onClose}>{t('cancel')}</button>
-          <button type="button" className="btn-primary" onClick={() => void submit()}><Check size={16} />{t('save')}</button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/** 「AI 动作」页：左侧动作库，右侧编辑器与实时预览 */
-export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveService, onBind, onProtectDraft, openService, onServiceOpened }: Props & {
-  openService?: boolean
-  onServiceOpened?: () => void
-}) {
+/** 「AI 动作」页：左侧动作库，右侧编辑器与实时预览；模型接口在 设置 › AI 模型 */
+export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenService, onBind, onProtectDraft }: Props) {
   const [list, setList] = useState<AiAction[]>(saved.actions ?? [])
   const [selected, select] = useState(saved.actions?.[0]?.id ?? '')
   const [sample, setSample] = useState('报价单今天发我一下。')
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-  const [serviceOpen, setServiceOpen] = useState(Boolean(openService))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -123,9 +72,9 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
   const dirtyRef = useRef(dirty)
   dirtyRef.current = dirty
   useLayoutEffect(() => {
-    onProtectDraft(dirty || serviceOpen || busy || deleting)
+    onProtectDraft(dirty || busy || deleting)
     return () => onProtectDraft(false)
-  }, [onProtectDraft, dirty, serviceOpen, busy, deleting])
+  }, [onProtectDraft, dirty, busy, deleting])
   // 后端配置变化（例如别处保存）时，没有未保存改动才同步
   useEffect(() => {
     if (!dirtyRef.current) setList(saved.actions ?? [])
@@ -206,8 +155,8 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
           <span className="ai-dot" />{configured ? saved.model || t('aiConfigured') : t('aiNotConfigured')}
         </span>
         <span className="grow" />
-        <button type="button" className="btn-outline btn-sm" onClick={() => setServiceOpen(true)}>
-          <Plug size={14} strokeWidth={2} />{t('aiService')}
+        <button type="button" className="btn-outline btn-sm" title={t('aiServiceGoHint')} onClick={onOpenService}>
+          <Plug size={14} strokeWidth={2} />{t('aiServiceGo')}
         </button>
         <button type="button" className="btn-primary btn-sm" onClick={add}>
           <Plus size={14} strokeWidth={2} />{t('aiAddAction')}
@@ -323,10 +272,6 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onSaveS
           </button>
         </div>
       </dialog>}
-      {serviceOpen && <ServiceDialog saved={saved} onSave={onSaveService} onClose={() => {
-        setServiceOpen(false)
-        onServiceOpened?.()
-      }} />}
     </div>
   )
 }

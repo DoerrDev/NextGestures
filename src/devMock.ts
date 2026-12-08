@@ -261,6 +261,15 @@ export function installDevMock() {
           ]
         case 'feedback_chat':
           return []
+        case 'ai_test_connection': {
+          // 按输入模拟几种结论：地址含 offline → 网络，密钥含 bad → 密钥，模型含 bad → 模型
+          const base = String(a.baseUrl), key = String(a.apiKey), model = String(a.model)
+          const result = { status: null as number | null, detail: '', latency_ms: 0, model_listed: null as boolean | null, reply: '' }
+          if (base.includes('offline')) return { ...result, kind: 'network', detail: 'error sending request: tcp connect error: 由于目标计算机积极拒绝，无法连接。 (os error 10061)' }
+          if (!key || key.includes('bad')) return { ...result, kind: 'key', status: 401, detail: 'Incorrect API key provided · invalid_api_key' }
+          if (model.includes('bad')) return { ...result, kind: 'model', status: 404, model_listed: false, detail: `The model \`${model}\` does not exist or you do not have access to it. · model_not_found` }
+          return { ...result, kind: 'ok', status: 200, latency_ms: 642, model_listed: true, reply: 'OK' }
+        }
         case 'plugin:app|version':
           return '1.8.2'
         case 'plugin:updater|check':
