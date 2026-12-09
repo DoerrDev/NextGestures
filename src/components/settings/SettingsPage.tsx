@@ -30,6 +30,7 @@ import {
   Type,
   X,
 } from 'lucide-react'
+import appIcon from '../../../src-tauri/icons/128x128.png'
 import { api, TRIGGERS, type AiCheck, type AiSettings, type Settings, type TriggerButton, type VirtualScreenSize } from '../../api'
 import { TRIGGER_SHORT } from '../../gestureMeta'
 import { t, type Key } from '../../i18n'
@@ -463,7 +464,7 @@ export function SettingsPage(props: Props) {
       body = (
         <>
           <div className="sp-card sp-about">
-            <span className="sp-about-logo">N</span>
+            <img className="sp-about-logo" src={appIcon} alt="" width={48} height={48} />
             <div className="sp-about-text">
               <b>{t('appName')}</b>
               <span className={props.update ? 'new' : ''}>

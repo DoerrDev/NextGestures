@@ -5653,14 +5653,8 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
 }
 
 .sp-about-logo {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: 800 22px var(--display);
+  flex-shrink: 0;
+  object-fit: contain;
 }
 
 .sp-about-text {
