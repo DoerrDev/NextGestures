@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 use crate::i18n;
-use std::sync::RwLock;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::time::SystemTime;
+use std::sync::{Mutex, RwLock};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, bail};
 use gesture_core::Config;
@@ -17,11 +17,31 @@ pub struct AppState {
     mtime: RwLock<Option<SystemTime>>,
     pub recording: AtomicBool,
     shortcuts_paused: AtomicBool,
+    /// 累计成功触发次数，到 LEARNING_FIRES 就不再增加（也不再写盘）
+    fired: AtomicU32,
+    fired_path: PathBuf,
+    /// 保存手势后的验证期截止时间，期间未识别和命中都给详细提示
+    verify_until: Mutex<Option<Instant>>,
 }
+
+/// 成功触发这么多次之前算"上手期"，未识别时给出文字提示
+const LEARNING_FIRES: u32 = 20;
+pub const VERIFY_WINDOW: Duration = Duration::from_secs(60);
 
 impl AppState {
     pub fn load(path: PathBuf) -> Result<Self> {
+        // 配置文件已存在说明不是新装，老用户升级上来直接算熟练
+        let fresh = !path.exists();
         let config = Config::load(&path)?;
+        let fired_path = path.with_file_name("fired_count");
+        let fired = std::fs::read_to_string(&fired_path)
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+            .unwrap_or_else(|| {
+                let n = if fresh { 0 } else { LEARNING_FIRES };
+                let _ = std::fs::write(&fired_path, n.to_string());
+                n
+            });
         let state = Self {
             mtime: RwLock::new(mtime_of(&path)),
             path,
@@ -29,9 +49,33 @@ impl AppState {
             config_revision: AtomicU64::new(0),
             recording: AtomicBool::new(false),
             shortcuts_paused: AtomicBool::new(false),
+            fired: AtomicU32::new(fired),
+            fired_path,
+            verify_until: Mutex::new(None),
         };
         state.push_to_hook();
         Ok(state)
+    }
+
+    /// 上手期或验证期内，未识别时显示文字
+    pub fn learning(&self) -> bool {
+        self.fired.load(Relaxed) < LEARNING_FIRES || self.verifying()
+    }
+
+    pub fn count_fire(&self) {
+        let n = self.fired.load(Relaxed);
+        if n < LEARNING_FIRES {
+            self.fired.store(n + 1, Relaxed);
+            let _ = std::fs::write(&self.fired_path, (n + 1).to_string());
+        }
+    }
+
+    pub fn verifying(&self) -> bool {
+        self.verify_until.lock().unwrap().is_some_and(|until| Instant::now() < until)
+    }
+
+    pub fn set_verify(&self, on: bool) {
+        *self.verify_until.lock().unwrap() = on.then(|| Instant::now() + VERIFY_WINDOW);
     }
 
     pub fn config_revision(&self) -> u64 {

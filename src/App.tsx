@@ -700,6 +700,7 @@ export function App() {
               profileName={active.exe ? t('mainProfileConfig', { name: active.name }) : t('mainGlobalConfig')}
               conflicts={paneConflicts}
               hotkeyFailures={hotkeyFailures}
+              paused={!enabled}
               onSave={saveGesture}
               onClose={() => guardNav(() => setEditing(null))}
               onToggle={toggleGesture}

@@ -42,6 +42,13 @@ pub fn best_above<'a>(
     best_of(app, input, threshold).or_else(|| best_of(global, input, threshold))
 }
 
+/// 当前程序里没命中时，看这一笔是不是别的程序专属配置组里的手势，
+/// 用来提示"这个手势只在某某程序里有效"。直通的配置组在它自己的程序里也不触发，不算。
+pub fn best_elsewhere<'a>(cfg: &'a Config, exe: &str, input: Input<'_>) -> Option<Matched<'a>> {
+    let others = cfg.profiles.iter().filter(|p| !p.is_global() && !p.passthrough && !matches_exe(p, exe));
+    best_of(others, input, cfg.settings.match_threshold)
+}
+
 fn matches_exe(p: &Profile, exe: &str) -> bool {
     p.matches_exe(exe)
 }
@@ -202,6 +209,17 @@ mod tests {
         let (cfg, stroke) = cfg_with_app();
         let m = best(&cfg, "PhotoShop.EXE", input(TriggerButton::Right, &stroke)).unwrap();
         assert_eq!(m.gesture.id, "ps-right");
+    }
+
+    #[test]
+    fn elsewhere_finds_gestures_of_other_app_profiles_only() {
+        let (mut cfg, stroke) = cfg_with_app();
+        let input = input(TriggerButton::Right, &stroke);
+        // 全局组不算"别的程序"
+        assert_eq!(best_elsewhere(&cfg, "other.exe", input).unwrap().gesture.id, "ps-right");
+        assert!(best_elsewhere(&cfg, "photoshop.exe", input).is_none());
+        cfg.profile_mut("ps").unwrap().passthrough = true;
+        assert!(best_elsewhere(&cfg, "other.exe", input).is_none());
     }
 
     #[test]

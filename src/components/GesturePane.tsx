@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { isPageActive, onPageActiveChange } from '../pageActive'
 import {
@@ -43,6 +43,7 @@ import { ActionEditor, canTestAction, kindLabel } from './ActionEditor'
 import { actionIcon } from './actionIcons'
 import { polyPath } from './GestureGlyph'
 import { HotkeyRecorder } from './HotkeyRecorder'
+import { VerifyStrip } from './VerifyStrip'
 
 export interface PaneConflict {
   other: Gesture
@@ -59,6 +60,8 @@ interface Props {
   profileName: string
   conflicts: PaneConflict[]
   hotkeyFailures: string[]
+  /** 手势总开关已关闭 */
+  paused: boolean
   onSave: (gesture: Gesture) => Promise<Gesture>
   onClose: () => void
   onToggle: (gesture: Gesture) => void
@@ -330,6 +333,12 @@ export function GesturePane(props: Props) {
   const [showIssues, setShowIssues] = useState(false)
   const [menu, setMenu] = useState(false)
   const [replay, setReplay] = useState(0)
+  /** 保存后验证期的截止时间，0 表示不在验证期 */
+  const [verifyUntil, setVerifyUntil] = useState(0)
+  const closeVerify = useCallback(() => {
+    setVerifyUntil(0)
+    void api.stopVerify().catch(() => {})
+  }, [])
   const liveRef = useRef<LivePayload | null>(null)
   const rafRef = useRef(0)
   const titleRef = useRef<HTMLInputElement>(null)
@@ -531,6 +540,10 @@ export function GesturePane(props: Props) {
       const saved = await props.onSave(out)
       // 采用实际保存的内容，同时保留请求进行中用户继续输入的草稿。
       setDraft((current) => current === draft ? saved : current)
+      // 鼠标手势保存后进入验证期，引导用户马上去别的窗口画一下
+      if (mouseSet && saved.enabled) {
+        void api.startVerify().then((secs) => setVerifyUntil(Date.now() + secs * 1000)).catch(() => {})
+      }
     } catch (e) {
       setError(String(e))
     } finally {
@@ -920,6 +933,10 @@ export function GesturePane(props: Props) {
 
         {error && <p ref={errRef} className="error d-err" role="alert">{error}</p>}
       </div>
+
+      {verifyUntil > 0 && !dirty && (
+        <VerifyStrip until={verifyUntil} gestureId={draft.id} paused={props.paused} onClose={closeVerify} />
+      )}
 
       <footer className="d-foot">
         <span className={dirty ? 'dirty on' : 'dirty'}>

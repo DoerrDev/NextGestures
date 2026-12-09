@@ -76,6 +76,11 @@
       #label[data-motion="none"].visible, #label[data-motion="none"].leaving {
         animation-duration: 1ms;
       }
+      /* 熟练用户没识别出来时的简短提示：比手势名更淡、更小 */
+      #label.brief {
+        filter: opacity(0.72);
+        font-weight: 500;
+      }
       @media (prefers-reduced-motion: reduce) {
         #label.visible,
         #label.leaving {

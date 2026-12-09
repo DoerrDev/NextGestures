@@ -199,6 +199,7 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
     let mut session: Option<Session> = None;
     let mut trail = TrailBuf { pts: Vec::new(), last: Instant::now() };
     let mut hover: Option<Hover> = None;
+    let mut last_miss: Option<(Instant, String)> = None;
     loop {
         let deadline = match (trail.deadline(), hover.as_ref().map(|h| h.dwell_at)) {
             (Some(a), Some(b)) => Some(a.min(b)),
@@ -339,11 +340,9 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                         fire(&app, &exe, hit, show_hint.then(|| point.unwrap_or_else(input::cursor_pos)))
                     }
                     None => {
-                        let candidate = nearest(&app, &exe, button, region, &wheel, left_click, &points);
-                        crate::help_agent::record(&exe, format!(
-                            "unmatched: {button:?} {region:?} {wheel:?}, samples={}, nearest={candidate}", points.len()
-                        ));
-                        log::debug!("手势结束未命中 @ {exe} 最接近: {candidate}");
+                        let start = s.as_ref().map(|s| s.start).or_else(|| points.first().copied());
+                        let miss = Miss { button, region, wheel: &wheel, left_click, raw: &points, start };
+                        on_miss(&app, &exe, miss, &mut last_miss);
                     }
                 }
                 overlay::emit(&app, "trail:end", ());
@@ -635,50 +634,115 @@ fn lookup_input(cfg: &Config, exe: &str, input: matcher::Input<'_>) -> Option<Hi
     })
 }
 
-/// 未命中时给出最接近的候选，方便调阈值
-fn nearest(
-    app: &AppHandle,
-    exe: &str,
+/// 相似度比识别阈值低这么多以内，才说"最接近某某"，差太远说了反而误导
+const NEAR_MARGIN: f32 = 0.12;
+/// 熟练用户在这段时间内连续两次没画出同一个手势，第二次给文字提示
+const STREAK_WINDOW: Duration = Duration::from_secs(10);
+
+struct Miss<'a> {
     button: Option<TriggerButton>,
     region: Option<Region>,
-    wheel: &[WheelDir],
+    wheel: &'a [WheelDir],
     left_click: bool,
-    raw: &[(i32, i32)],
-) -> String {
-    let Some(norm) = norm_of(raw) else {
-        return "轨迹无效".into();
-    };
+    raw: &'a [(i32, i32)],
+    start: Option<(i32, i32)>,
+}
+
+#[derive(Serialize, Clone)]
+struct Missed {
+    text: String,
+    exe: String,
+}
+
+/// 画了轨迹但没命中。上手期、验证期或连续失败时说明原因，其余时候只在提示条位置简短地说"未识别"
+fn on_miss(app: &AppHandle, exe: &str, miss: Miss<'_>, last_miss: &mut Option<(Instant, String)>) {
+    // 纯滚轮、太短的轨迹不提示
+    let Some(Some(norm)) = norm_of(miss.raw) else { return };
+    let placement = miss.start.and_then(|p| overlay::gesture_geometry(app, p).1);
     let state = app.state::<AppState>();
     let cfg = state.config.read().unwrap();
-    match matcher::best_above(&cfg, exe, to_input(button, region, wheel, left_click, norm.as_deref()), 0.0) {
-        Some(m) => format!("{} ({:.3})", m.gesture.name, m.score),
-        None => "无候选手势".into(),
+    let input = to_input(miss.button, miss.region, miss.wheel, miss.left_click, Some(&norm));
+    let nearest = matcher::best_above(&cfg, exe, input, 0.0);
+    let candidate = nearest.as_ref().map_or("-".into(), |m| format!("{} ({:.3})", m.gesture.name, m.score));
+    crate::help_agent::record(exe, format!(
+        "unmatched: {:?} {:?} {:?}, samples={}, nearest={candidate}", miss.button, miss.region, miss.wheel, miss.raw.len()
+    ));
+    log::debug!("手势结束未命中 @ {exe} 最接近: {candidate}");
+
+    let elsewhere = matcher::best_elsewhere(&cfg, exe, input);
+    let close = nearest.filter(|m| m.score >= cfg.settings.match_threshold - NEAR_MARGIN);
+    let text = if let Some(m) = &elsewhere {
+        let app_name = cfg.profiles.iter().find(|p| p.id == m.profile_id).map_or(m.profile_id, |p| p.name.as_str());
+        i18n::t_with("a.engine.missElsewhere", &[("name", &m.gesture.name), ("app", app_name)])
+    } else if let Some(m) = &close {
+        i18n::t_with("a.engine.missNearest", &[("name", &m.gesture.name)])
+    } else {
+        i18n::t("a.engine.miss").to_string()
+    };
+
+    let now = Instant::now();
+    let key = elsewhere.or(close).map(|m| m.gesture.id.clone());
+    let streak = key.is_some()
+        && last_miss.as_ref().is_some_and(|(at, k)| now - *at <= STREAK_WINDOW && Some(k) == key.as_ref());
+    *last_miss = key.map(|k| (now, k));
+
+    let verifying = state.verifying();
+    let verbose = streak || state.learning();
+    let silent = cfg.settings.quiet_mode && !verifying;
+    // 熟练用户只在提示条位置看到一个淡淡的"未识别"，不说原因
+    let shown = if verbose { text.clone() } else { i18n::t("a.engine.miss").to_string() };
+    let hint = MissHint { hint: hint_of(&cfg, shown, placement), brief: !verbose };
+    drop(cfg);
+
+    let _ = app.emit_to("main", "gesture:missed", Missed { text, exe: exe.to_string() });
+    if !silent {
+        overlay::emit(app, "trail:miss", hint);
+    }
+}
+
+#[derive(Serialize, Clone)]
+struct MissHint {
+    #[serde(flatten)]
+    hint: GestureHint,
+    /// 熟练用户的简短提示：更淡、更小、停留更短
+    brief: bool,
+}
+
+fn hint_of(cfg: &Config, name: String, placement: Option<overlay::HintPlacement>) -> GestureHint {
+    GestureHint {
+        name,
+        font_size: cfg.settings.gesture_hint_font_size,
+        color: cfg.settings.gesture_hint_color.clone(),
+        offset_x: cfg.settings.gesture_hint_offset_x,
+        offset_y: cfg.settings.gesture_hint_offset_y,
+        placement,
     }
 }
 
 fn fire(app: &AppHandle, exe: &str, hit: Hit, hint_at: Option<(i32, i32)>) {
     log::info!("命中手势 {} (score {:.3}) @ {}", hit.name, hit.score, exe);
     crate::help_agent::record(exe, format!("matched: {} (score {:.3})", hit.name, hit.score));
+    let state = app.state::<AppState>();
+    state.count_fire();
+    let verifying = state.verifying();
     if let Some(point) = hint_at
         && show_match_hint(app)
+        && !verifying
     {
         let (_, placement) = overlay::gesture_geometry(app, point);
-        let state = app.state::<AppState>();
         let cfg = state.config.read().unwrap();
-        overlay::emit(
-            app,
-            "gesture:hint-show",
-            GestureHint {
-                name: hit.name.clone(),
-                font_size: cfg.settings.gesture_hint_font_size,
-                color: cfg.settings.gesture_hint_color.clone(),
-                offset_x: cfg.settings.gesture_hint_offset_x,
-                offset_y: cfg.settings.gesture_hint_offset_y,
-                placement,
-            },
-        );
+        overlay::emit(app, "gesture:hint-show", hint_of(&cfg, hit.name.clone(), placement));
     }
     overlay::emit(app, "gesture:execute", ());
+    // 验证期：不管有没有显示过名称，都在执行后明确告诉用户"这一笔成功了"
+    if verifying {
+        let point = hint_at.unwrap_or_else(input::cursor_pos);
+        let (_, placement) = overlay::gesture_geometry(app, point);
+        let cfg = state.config.read().unwrap();
+        let hint = hint_of(&cfg, i18n::t_with("a.engine.verifyHit", &[("name", &hit.name)]), placement);
+        drop(cfg);
+        overlay::emit(app, "gesture:toast", hint);
+    }
     let _ = app.emit(
         "gesture:fired",
         Fired {
@@ -696,18 +760,7 @@ fn fire(app: &AppHandle, exe: &str, hit: Hit, hint_at: Option<(i32, i32)>) {
 pub fn toast(app: &AppHandle, text: &str) {
     let state = app.state::<AppState>();
     let cfg = state.config.read().unwrap();
-    overlay::emit(
-        app,
-        "gesture:toast",
-        GestureHint {
-            name: text.to_string(),
-            font_size: cfg.settings.gesture_hint_font_size,
-            color: cfg.settings.gesture_hint_color.clone(),
-            offset_x: cfg.settings.gesture_hint_offset_x,
-            offset_y: cfg.settings.gesture_hint_offset_y,
-            placement: None,
-        },
-    );
+    overlay::emit(app, "gesture:toast", hint_of(&cfg, text.to_string(), None));
 }
 
 fn to_points(raw: &[(i32, i32)]) -> Vec<Point> {

@@ -252,6 +252,16 @@ onOverlayEvent<GestureHint>('gesture:toast', (hint) => {
   }, 1400)
 })
 
+/** 没识别出来：在手势名提示的位置显示文字。熟练用户只看到淡淡的"未识别"，新手、验证期和连续失败时带上原因 */
+onOverlayEvent<GestureHint & { brief: boolean }>('trail:miss', (hint) => {
+  if (labelMode === 'settings') return
+  setLabelStyle(hint.font_size, hint.color, hint.offset_x, hint.offset_y)
+  showLabel(hint.name, 'toast', hint.placement, hint.brief)
+  labelTimer = window.setTimeout(() => {
+    if (labelMode === 'toast') hideLabel(true)
+  }, hint.brief ? 900 : 2200)
+})
+
 onOverlayEvent<GestureHintPreview>('gesture:hint-preview', (hint) => {
   setLabelStyle(hint.font_size, hint.color, hint.offset_x, hint.offset_y)
   if (labelMode !== 'settings') showLabel(t('hintSample'), 'settings')
@@ -308,6 +318,10 @@ function placeLabel() {
   label.style.top = `${Math.round((bounds?.y ?? 0) / scale + y)}px`
 }
 
+function hintFontSize() {
+  return appearance.hintSize ?? baseHint.fontSize
+}
+
 function applyHintAppearance() {
   const decoration = hintDecoration(appearance)
   label.style.backgroundColor = decoration.backgroundColor ?? ''
@@ -315,7 +329,7 @@ function applyHintAppearance() {
   label.style.fontFamily = decoration.fontFamily ?? ''
   label.style.boxShadow = decoration.boxShadow ?? ''
   label.style.borderRadius = decoration.borderRadius ?? ''
-  label.style.fontSize = (appearance.hintSize ?? baseHint.fontSize) + 'px'
+  label.style.fontSize = hintFontSize() + 'px'
   label.style.color = appearance.hintColor ?? baseHint.color
   label.dataset.motion = appearance.hintMotion ?? 'slide'
 }
@@ -342,13 +356,15 @@ function labelPosition(space: number, offset: number) {
   return Math.max(inset, Math.min(centered, space - inset))
 }
 
-function showLabel(text: string, mode: 'preview' | 'toast' | 'settings', placement: HintPlacement | null = null) {
+function showLabel(text: string, mode: 'preview' | 'toast' | 'settings', placement: HintPlacement | null = null, brief = false) {
   window.clearTimeout(labelTimer)
   window.clearTimeout(leaveTimer)
   labelMode = mode
   labelPlacement = placement
   label.textContent = text
   label.classList.remove('visible', 'leaving', 'static')
+  label.classList.toggle('brief', brief)
+  label.style.fontSize = hintFontSize() * (brief ? 0.8 : 1) + 'px'
   placeLabel()
   if (mode === 'settings') {
     label.classList.add('static')

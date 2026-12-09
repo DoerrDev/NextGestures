@@ -244,6 +244,8 @@ export function installDevMock() {
           config.settings = a.settings as Config['settings']
           changed()
           return
+        case 'start_verify':
+          return 60
         case 'start_recording':
           fakeRecording()
           return

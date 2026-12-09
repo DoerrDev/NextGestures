@@ -220,6 +220,18 @@ pub fn cancel_recording(state: State<AppState>) {
     state.push_to_hook();
 }
 
+/// 保存手势后进入验证期，返回时长（秒）。期间去别的窗口画手势会得到详细的命中/未命中提示
+#[tauri::command]
+pub fn start_verify(state: State<AppState>) -> u64 {
+    state.set_verify(true);
+    crate::state::VERIFY_WINDOW.as_secs()
+}
+
+#[tauri::command]
+pub fn stop_verify(state: State<AppState>) {
+    state.set_verify(false);
+}
+
 /// 准心拾取：下一次左键松开时通过 `pick:result` 事件回报 exe
 #[tauri::command]
 pub fn begin_pick() {

@@ -173,6 +173,8 @@ fn main() {
             commands::hotkey_failures,
             commands::start_recording,
             commands::cancel_recording,
+            commands::start_verify,
+            commands::stop_verify,
             commands::begin_pick,
             commands::cancel_pick,
             commands::begin_key_recording,
