@@ -17,6 +17,26 @@ export function intersection(a: Rect, b: Rect): Rect | undefined {
   return w > 0 && h > 0 ? { x, y, w, h } : undefined
 }
 
+export function encloses(outer: Rect, inner: Rect) {
+  return outer.x <= inner.x && outer.y <= inner.y
+    && outer.x + outer.w >= inner.x + inner.w && outer.y + outer.h >= inner.y + inner.h
+}
+
+/** Strictly growing, nested regions from `base` outwards, each clipped to `bounds`. */
+export function parentChain(base: Rect, parents: Rect[], bounds: Rect): Rect[] {
+  const area = (rect: Rect) => rect.w * rect.h
+  const chain = [base]
+  const sorted = parents
+    .map(rect => intersection(rect, bounds))
+    .filter((rect): rect is Rect => !!rect)
+    .sort((a, b) => area(a) - area(b))
+  for (const rect of sorted) {
+    const last = chain[chain.length - 1]
+    if (area(rect) > area(last) && encloses(rect, last)) chain.push(rect)
+  }
+  return chain
+}
+
 export function dragRectangle(start: Point, end: Point, bounds: Rect): Rect | undefined {
   return intersection({
     x: Math.min(start.x, end.x), y: Math.min(start.y, end.y),

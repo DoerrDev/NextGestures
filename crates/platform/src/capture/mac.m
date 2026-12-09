@@ -60,6 +60,9 @@ static uint8_t priority(NSString *role) {
     if ([@[@"AXButton", @"AXTextField", @"AXTextArea", @"AXComboBox", @"AXCheckBox", @"AXRadioButton",
             @"AXTab", @"AXMenuItem", @"AXSlider", @"AXLink", @"AXImage", @"AXPopUpButton"] containsObject:role]) return 1;
     if ([@[@"AXGroup", @"AXToolbar"] containsObject:role]) return 2;
+    // Containers are never picked on hover; they are the parents the wheel expands to.
+    if ([@[@"AXScrollArea", @"AXList", @"AXTable", @"AXOutline", @"AXSplitGroup", @"AXWebArea",
+            @"AXTabGroup"] containsObject:role]) return 3;
     return UINT8_MAX;
 }
 

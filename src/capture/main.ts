@@ -3,7 +3,7 @@ import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { InkEditor, type ToolbarCommandId } from '../ink'
 import { Toolbar, toolbarSize } from '../toolbar/Toolbar'
 import { fetchImage, position, uploadImage, type Monitor, type Rect } from '../common/image'
-import { clamp, contains, dragRectangle, intersection, resize, type Edge, type Point } from './geometry'
+import { clamp, contains, dragRectangle, intersection, parentChain, resize, type Edge, type Point } from './geometry'
 import { initLang } from '../langInit'
 import './style.css'
 import { initFloatSkin } from '../skins/float'
@@ -115,6 +115,8 @@ async function run() {
   let queued = false
   const cache = new Map<number, ElementTarget[]>()
   let querying = false
+  // Wheel-up steps the hover selection out to enclosing parents; it resets once the hovered element changes.
+  let expand = { key: '', level: 0 }
 
   const point = (event: PointerEvent | MouseEvent): Point => ({
     x: bounds.x + Math.round(event.clientX * css), y: bounds.y + Math.round(event.clientY * css),
@@ -124,13 +126,24 @@ async function run() {
     w: rect.w / css, h: rect.h / css,
   })
 
-  function fallback(p: Point): Rect {
+  function hoverChain(p: Point): Rect[] {
     const target = windows.find(item => contains(item.rect, p))
-    if (!target) return bounds
-    const hit = cache.get(target.id)?.filter(item => contains(item.rect, p)).sort(
+    if (!target) return [bounds]
+    const items = cache.get(target.id)?.filter(item => contains(item.rect, p)) ?? []
+    // Priority 3 marks containers, which are only reachable by expanding with the wheel.
+    const hit = items.filter(item => item.priority < 3).sort(
       (a, b) => a.priority - b.priority || a.rect.w * a.rect.h - b.rect.w * b.rect.h,
     )[0]
-    return intersection(hit?.rect ?? target.rect, bounds) ?? bounds
+    const base = intersection(hit?.rect ?? target.rect, bounds) ?? bounds
+    return parentChain(base, [...items.map(item => item.rect), target.rect, bounds], bounds)
+  }
+
+  function fallback(p: Point): Rect {
+    const chain = hoverChain(p)
+    const base = chain[0]
+    const key = [base.x, base.y, base.w, base.h].join(',')
+    if (expand.key !== key) expand = { key, level: 0 }
+    return chain[Math.min(expand.level, chain.length - 1)]
   }
 
   function query(p: Point) {
@@ -378,6 +391,16 @@ async function run() {
   })
   document.addEventListener('contextmenu', event => event.preventDefault())
   document.addEventListener('wheel', event => {
+    if (!crop && !busy && !background && !drag && event.deltaY) {
+      event.preventDefault()
+      const p = point(event)
+      pointer = p
+      const top = hoverChain(p).length - 1
+      fallback(p)
+      expand.level = clamp(Math.min(expand.level, top) + (event.deltaY < 0 ? 1 : -1), 0, top)
+      schedule()
+      return
+    }
     if (crop && !busy && !inTools(event) && ink.wheel(event.deltaY)) event.preventDefault()
   }, { passive: false })
   document.addEventListener('keydown', event => {

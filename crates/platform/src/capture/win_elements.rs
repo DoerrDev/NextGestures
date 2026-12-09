@@ -151,6 +151,17 @@ fn priority(kind: UIA_CONTROLTYPE_ID) -> Option<u8> {
         | UIA_HeaderItemControlTypeId
         | UIA_ImageControlTypeId => Some(1),
         UIA_GroupControlTypeId | UIA_ToolBarControlTypeId => Some(2),
+        // Containers are never picked on hover; they are the parents the wheel expands to.
+        UIA_PaneControlTypeId
+        | UIA_DocumentControlTypeId
+        | UIA_ListControlTypeId
+        | UIA_TableControlTypeId
+        | UIA_DataGridControlTypeId
+        | UIA_TreeControlTypeId
+        | UIA_TabControlTypeId
+        | UIA_MenuBarControlTypeId
+        | UIA_StatusBarControlTypeId
+        | UIA_CustomControlTypeId => Some(3),
         _ => None,
     }
 }
