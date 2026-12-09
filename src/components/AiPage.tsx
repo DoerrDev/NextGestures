@@ -15,7 +15,7 @@ interface Props {
   onOpenService: () => void
   onProtectDraft: (protectedDraft: boolean) => void
   /** 保存完成后，新建一条绑定该动作的手势 */
-  onBind: (id: string) => void
+  onBind: (action: AiAction) => void
 }
 
 function IconPicker({ value, onChange }: { value: string; onChange: (icon: string) => void }) {
@@ -85,6 +85,11 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
     setError('')
     setList(list.map((a) => (a.id === action.id ? { ...a, ...change } : a)))
   }
+  useEffect(() => {
+    const fill = () => setList(current => current.map(a => a.id === action?.id ? { ...a, prompt: t('tourExample') } : a))
+    window.addEventListener('coach:prompt', fill)
+    return () => window.removeEventListener('coach:prompt', fill)
+  }, [action?.id])
   const countBindings = (id: string) =>
     profiles.flatMap((p) => p.gestures
       .filter((g) => g.action.kind === 'ai_custom' && g.action.id === id)
@@ -111,7 +116,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
 
   const add = () => {
     const id = crypto.randomUUID()
-    setList([...list, { id, name: '', prompt: SELECTION, mode: 'bubble', icon: '', notes: false }])
+    setList([...list, { id, name: '', prompt: document.querySelector('[data-coach-step="aiAdd"]') ? '' : SELECTION, mode: 'bubble', icon: '', notes: false }])
     select(id)
     setError('')
   }
@@ -136,7 +141,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
     setBusy(true)
     try {
       await onSaveActions(list)
-      if (bindAfter && action) onBind(action.id)
+      if (bindAfter && action) onBind(action)
     } catch (e) {
       setError(String(e))
     } finally {
@@ -151,14 +156,14 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
     <div className="ai-page">
       <header className="ai-top">
         <h2>{t('navAi')}</h2>
-        <span className={configured ? 'ai-chip ok' : 'ai-chip'}>
+        <span data-tour="chip" className={configured ? 'ai-chip ok' : 'ai-chip'}>
           <span className="ai-dot" />{configured ? saved.model || t('aiConfigured') : t('aiNotConfigured')}
         </span>
         <span className="grow" />
-        <button type="button" className="btn-outline btn-sm" title={t('aiServiceGoHint')} onClick={onOpenService}>
+        <button type="button" className="btn-outline btn-sm" title={t('aiServiceGoHint')} data-tour="settings" onClick={onOpenService}>
           <Plug size={14} strokeWidth={2} />{t('aiServiceGo')}
         </button>
-        <button type="button" className="btn-primary btn-sm" onClick={add}>
+        <button type="button" className="btn-primary btn-sm" data-tour="aiAdd" onClick={add}>
           <Plus size={14} strokeWidth={2} />{t('aiAddAction')}
         </button>
       </header>
@@ -188,7 +193,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
             <div className="ai-form">
               <div className="ai-meta">
                 <div className="field ai-name"><label htmlFor="ai-name">{t('colName')}</label>
-                  <input id="ai-name" type="text" value={action.name} maxLength={80} autoFocus={!action.name}
+                  <input data-tour="name" id="ai-name" type="text" value={action.name} maxLength={80} autoFocus={!action.name}
                     onChange={(e) => update({ name: e.target.value })} /></div>
                 <div className="field ai-icon-field"><label>{t('aiIcon')}</label>
                   <IconPicker value={action.icon ?? ''} onChange={(icon) => update({ icon })} /></div>
@@ -200,7 +205,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
                     <button type="button" className="btn-outline btn-sm" onMouseDown={(e) => e.preventDefault()} onClick={insert}>
                       <TextCursorInput size={14} />{t('aiInsertSelection')}
                     </button></div>
-                  <textarea ref={input} id="custom-prompt" rows={12} value={action.prompt}
+                  <textarea data-tour="prompt" ref={input} id="custom-prompt" rows={12} value={action.prompt}
                     onChange={(e) => update({ prompt: e.target.value })} />
                 </div>
                 <div className="ai-preview">
@@ -244,7 +249,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
                 deleteDialog.current?.showModal()
               }}><Trash2 size={16} />{t('remove')}</button>
               <span className="field-note ai-bound">{bindings.length ? t('aiBoundGestures', { list: bindings.join('、') }) : t('aiUnboundGestures')}</span>
-              <button type="button" className="btn-outline" disabled={busy} onClick={() => void save(true)}>{t('aiSaveAndBind')}</button>
+              <button type="button" className="btn-outline" disabled={busy} data-tour="bind" onClick={() => void save(true)}>{t('aiSaveAndBind')}</button>
               <button type="button" className="btn-primary" disabled={busy || !dirty} onClick={() => void save()}>
                 <Check size={16} />{t('save')}</button>
             </div>

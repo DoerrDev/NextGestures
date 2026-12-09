@@ -33,6 +33,8 @@ import { GesturePane, type PaneConflict } from './components/GesturePane'
 import { ProfileDialog } from './components/ProfileDialog'
 import { PermissionBanner } from './components/PermissionBanner'
 import { HelpPage } from './components/HelpPage'
+import { CoachTour } from './components/onboarding/CoachTour'
+import { parseProgress, type ObProgress } from './components/onboarding/common'
 import { SettingsPage, type SettingsTab } from './components/settings/SettingsPage'
 import { Sidebar, type Page } from './components/Sidebar'
 import { VersionDialog } from './components/VersionDialog'
@@ -93,6 +95,20 @@ export function App() {
   const checkingUpdate = useRef(false)
   const [version, setVersion] = useState('')
   const [hotkeyFailures, setHotkeyFailures] = useState<string[]>([])
+  const [progress, setProgress] = useState<ObProgress>({ pending: false, done: [] })
+  const progressRef = useRef(progress)
+  const writes = useRef(Promise.resolve())
+  const saveProgress = useCallback((patch: Partial<ObProgress>) => {
+    const next = { ...progressRef.current, ...patch }
+    progressRef.current = next
+    setProgress(next)
+    writes.current = writes.current.then(() => api.setOnboarding(JSON.stringify(next))).catch(e => flash(String(e)))
+  }, [])
+  const configured = !!config?.settings.ai.base_url.trim() && !!config?.settings.ai.model.trim()
+  useEffect(() => {
+    if (configured && progress.aiRemind) saveProgress({ aiRemind: false })
+  }, [configured, progress.aiRemind, saveProgress])
+  const [tutorial, setTutorial] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [view, setView] = useState<View>(() => (localStorage.getItem('view') === 'map' ? 'map' : 'list'))
@@ -108,7 +124,7 @@ export function App() {
   const pendingMutations = useRef(0)
   const aiHasDraft = useRef(false)
   const editorOpen = useRef(false)
-  editorOpen.current = !!(editing || profileOpen || page === 'settings' || page === 'help' || confirmRemove || versionOpen || ioTab)
+  editorOpen.current = !!(editing || profileOpen || page === 'settings' || page === 'help' || confirmRemove || versionOpen || ioTab || tutorial)
   const protectAiDraft = useCallback((protectedDraft: boolean) => {
     aiHasDraft.current = protectedDraft
   }, [])
@@ -181,6 +197,11 @@ export function App() {
 
   useEffect(() => {
     void reload()
+    // 全新安装第一次打开，或者上次教程没学完也没关掉：自动打开新手教程
+    void api.getOnboarding().then((text) => {
+      const p = parseProgress(text)
+      if (p) { progressRef.current = p; setProgress(p); if (p.pending) setTutorial(true) }
+    }).catch((e) => console.error('读取教程进度失败', e))
     void api.configPath().then(setConfigPath)
     void api.isEnabled().then(setEnabled)
     const offs = [
@@ -430,12 +451,17 @@ export function App() {
     })
 
   /** 为 AI 动作新建一条手势：跳回手势页并打开新建面板 */
-  const bindAiAction = (id: string) => {
-    const action = aiActions.find((a: AiAction) => a.id === id)
-    if (!action) return
+  const bindAiAction = (action: AiAction) => {
     if (activePassthrough) setActiveId('global')
     openNew({ ...emptyGesture(), name: action.name, action: { kind: 'ai_custom', id: action.id } })
   }
+
+  /** 帮助页打开教程：先关掉编辑面板，免得教程里的录制写进正在编辑的手势 */
+  const openTutorial = () =>
+    guardNav(() => {
+      setEditing(null)
+      setTutorial(true)
+    })
 
   const toggleMaster = async (on: boolean) => {
     await api.setEnabled(on)
@@ -497,7 +523,7 @@ export function App() {
           })
         }
         onRemoveProfile={setConfirmRemove}
-        aiCount={aiActions.length}
+        aiCount={aiActions.length} aiRemind={!!progress.aiRemind && !configured}
         enabled={enabled}
         onToggleEnabled={() => void toggleMaster(!enabled).catch((e) => flash(String(e)))}
         language={config.settings.language}
@@ -545,7 +571,7 @@ export function App() {
         )}
         {page === 'help' && (
           <HelpPage settings={config.settings} onSaveSettings={saveSettings} unread={unread}
-            onAiService={openAiSettings} onDocs={openDocs} />
+            onAiService={openAiSettings} onDocs={openDocs} onTutorial={openTutorial} />
         )}
         {page === 'ai' && (
           <AiPage
@@ -603,7 +629,7 @@ export function App() {
                   </>
                 )}
               </div>
-              <button type="button" className="btn-primary" onClick={() => openNew(emptyGesture())}>
+              <button type="button" data-tour="add" className="btn-primary" onClick={() => openNew(emptyGesture())}>
                 <Plus size={14} strokeWidth={2.2} />
                 {t('addGesture')}
               </button>
@@ -834,6 +860,16 @@ export function App() {
           updateStatus={updateStatus}
           onCheck={checkForUpdates}
           onClose={() => setVersionOpen(false)}
+        />
+      )}
+      {tutorial && (
+        <CoachTour config={config} configured={configured} enabled={enabled} progress={progress}
+          editing={editing?.gesture.id} isNew={!!editing?.isNew} page={page} saveProgress={saveProgress}
+          onClose={() => setTutorial(false)} onAiSettings={openAiSettings}
+          onAiPage={() => guardNav(() => setPage('ai'))}
+          onGestures={() => guardNav(() => {
+            setPage('gestures'); setView('list'); setFilter('all'); setQuery(''); setActiveId('global')
+          })}
         />
       )}
       <EffectsLayer effects={skins.active.effects} enabled={skins.enabled} page={page} />

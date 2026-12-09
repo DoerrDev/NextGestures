@@ -139,6 +139,13 @@ fn size_window(win: &WebviewWindow) {
 pub fn hide(app: &AppHandle) {
     gesture_platform::keyrec::sequence::cancel(None);
     crate::overlay::hide_preview(app);
+    // 窗口关掉后没人接收录制结果（编辑面板、新手教程都会进入录制），别让引擎停在录制状态吞掉手势
+    {
+        let state = app.state::<crate::state::AppState>();
+        if state.recording.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            state.push_to_hook();
+        }
+    }
     let Some(win) = app.get_webview_window(LABEL) else {
         return;
     };

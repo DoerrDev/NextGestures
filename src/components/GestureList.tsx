@@ -118,7 +118,7 @@ export function GestureList(props: Props) {
                   aria-selected={selectedId === g.id}
                   tabIndex={0}
                   data-id={g.id}
-                  className={['g-row', selectedId === g.id ? 'on' : '', off ? 'off' : '', isDraft ? 'draft' : '']
+                  data-tour={`row-${g.id}`} className={['g-row', selectedId === g.id ? 'on' : '', off ? 'off' : '', isDraft ? 'draft' : '']
                     .filter(Boolean)
                     .join(' ')}
                   onClick={() => !isDraft && props.onSelect(g)}

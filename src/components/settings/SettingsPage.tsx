@@ -40,6 +40,7 @@ import { HotkeyRecorder } from '../HotkeyRecorder'
 import { AiCheckResult, badField } from './AiCheckResult'
 import { AppearancePane } from './AppearancePane'
 import { ColorField, Group, PathField, Row, Slider, Switch } from './controls'
+import handLicense from '../../assets/fonts/OFL.txt?raw'
 import { HintScreen, MousePreview, SkinGesturePad, ThresholdPreview, TrailPreview } from './previews'
 
 export type SettingsTab = 'trigger' | 'trail' | 'hint' | 'look' | 'ai' | 'general' | 'about'
@@ -422,7 +423,7 @@ export function SettingsPage(props: Props) {
         <>
           <Group title={t('setSecAiConn')}>
             <Row icon={Link2} label={t('aiBaseUrl')} desc={t('setAiBaseUrlDesc')} htmlFor="s-ai-base" full>
-              <input id="s-ai-base" {...field('base_url')} type="url" value={service.base_url} placeholder="https://api.openai.com/v1"
+              <input data-tour="service" id="s-ai-base" {...field('base_url')} type="url" value={service.base_url} placeholder="https://api.openai.com/v1"
                 spellCheck={false} onChange={(e) => edit('base_url', e.target.value)} />
             </Row>
             <Row icon={KeyRound} label={t('aiApiKey')} desc={t('setAiKeyDesc')} htmlFor="s-ai-key" full>
@@ -430,7 +431,7 @@ export function SettingsPage(props: Props) {
                 onChange={(e) => edit('api_key', e.target.value)} />
             </Row>
             <Row icon={Sparkles} label={t('aiModel')} desc={t('setAiModelDesc')} htmlFor="s-ai-model" full>
-              <input id="s-ai-model" {...field('model')} type="text" value={service.model} spellCheck={false}
+              <input data-tour="model" id="s-ai-model" {...field('model')} type="text" value={service.model} spellCheck={false}
                 onChange={(e) => edit('model', e.target.value)} />
             </Row>
           </Group>
@@ -474,6 +475,7 @@ export function SettingsPage(props: Props) {
           <div className="sp-card sp-about">
             <img className="sp-about-logo" src={appIcon} alt="" width={48} height={48} />
             <div className="sp-about-text">
+              <details><summary>NG Hand · LXGW WenKai GB · OFL 1.1</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{handLicense}</pre></details>
               <b>{t('appName')}</b>
               <span className={props.update ? 'new' : ''}>
                 {props.version && `v${props.version} · `}

@@ -23,6 +23,8 @@ pub struct AppState {
     fired_path: PathBuf,
     /// 保存手势后的验证期截止时间，期间未识别和命中都给详细提示
     verify_until: Mutex<Option<Instant>>,
+    /// 新手教程进度（前端定义的 JSON），全新安装时写入待学状态
+    pub onboarding_path: PathBuf,
 }
 
 /// 成功触发这么多次之前算"上手期"，未识别时给出文字提示
@@ -43,6 +45,10 @@ impl AppState {
                 let _ = std::fs::write(&fired_path, n.to_string());
                 n
             });
+        let onboarding_path = path.with_file_name("onboarding.json");
+        if fresh && !onboarding_path.exists() {
+            let _ = std::fs::write(&onboarding_path, r#"{"pending":true,"done":[]}"#);
+        }
         let state = Self {
             mtime: RwLock::new(mtime_of(&path)),
             path,
@@ -53,6 +59,7 @@ impl AppState {
             fired: AtomicU32::new(fired),
             fired_path,
             verify_until: Mutex::new(None),
+            onboarding_path,
         };
         state.push_to_hook();
         Ok(state)

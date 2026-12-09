@@ -2,7 +2,7 @@
  * 仅用于 `vite dev` 在普通浏览器里预览界面：模拟 Tauri 后端命令和事件。
  * 打包进 Tauri 时不会加载（见 main.tsx）。
  */
-import { mockIPC } from '@tauri-apps/api/mocks'
+import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 import { emit } from '@tauri-apps/api/event'
 import type { Action, Config, Gesture, Point, Profile, Region, TriggerButton, WheelDir } from './api'
 import { evenTimes, normalizeStroke } from './gestureMeta'
@@ -92,9 +92,9 @@ const config: Config = {
     feedback_nickname: '',
     ai: {
       actions: [
-        { id: 'ai-tr', name: 'AI 翻译', prompt: '翻译为中文', mode: 'bubble', icon: 'Languages' },
-        { id: 'ai-pol', name: 'AI 润色', prompt: '润色为正式语气', mode: 'replace', icon: 'PenLine' },
-        { id: 'ai-jy', name: '粤拼标注', prompt: '为文字标注粤拼', mode: 'bubble' },
+        { id: 'ai-tr', name: 'AI 翻译', prompt: '翻译为中文：{{selection}}', mode: 'bubble', icon: 'Languages' },
+        { id: 'ai-pol', name: 'AI 润色', prompt: '润色为正式语气：{{selection}}', mode: 'replace', icon: 'PenLine' },
+        { id: 'ai-jy', name: '粤拼标注', prompt: '为文字标注粤拼：{{selection}}', mode: 'bubble' },
       ],
       base_url: 'https://api.openai.com/v1',
       api_key: '',
@@ -143,11 +143,14 @@ function profile(pid: unknown): Profile {
 
 const changed = () => void emit('config:changed')
 
-/** 模拟一次录制：右键画一条「↑→」 */
+/** 模拟一次录制：默认右键画一条「↑→」；调试时可以给 window.__mockStroke 指定折线拐点 */
 function fakeRecording() {
-  const raw: Point[] = []
-  for (let i = 0; i <= 20; i++) raw.push([400, 500 - i * 8])
-  for (let i = 1; i <= 20; i++) raw.push([400 + i * 8, 340])
+  const corners = (window as { __mockStroke?: Point[] }).__mockStroke ?? [[400, 500], [400, 340], [560, 340]]
+  const raw: Point[] = [corners[0]]
+  for (let k = 1; k < corners.length; k++) {
+    const [a, b] = [corners[k - 1], corners[k]]
+    for (let i = 1; i <= 20; i++) raw.push([a[0] + ((b[0] - a[0]) * i) / 20, a[1] + ((b[1] - a[1]) * i) / 20])
+  }
   let i = 0
   void emit('gesture:live', { trigger: 'Right', region: null, wheel: [], left_click: false, points: [raw[0]] })
   const timer = window.setInterval(() => {
@@ -166,6 +169,7 @@ function fakeRecording() {
 }
 
 export function installDevMock() {
+  mockWindows('main')
   mockIPC(
     (cmd, args) => {
       const a = (args ?? {}) as Record<string, unknown>
@@ -246,6 +250,15 @@ export function installDevMock() {
           return
         case 'start_verify':
           return 60
+        case 'get_onboarding':
+          return localStorage.getItem('mock-onboarding') ?? '{"pending":true,"done":[]}'
+        case 'set_onboarding':
+          localStorage.setItem('mock-onboarding', String(a.data))
+          return null
+        case 'self_exe':
+          return 'C:\\Program Files\\NextGestures\\NextGestures.exe'
+        case 'onboarding_reveal':
+          return null
         case 'start_recording':
           fakeRecording()
           return

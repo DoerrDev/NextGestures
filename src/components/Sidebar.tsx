@@ -33,6 +33,7 @@ interface Props {
   onAddProfile: () => void
   onPassthrough: (profile: Profile, passthrough: boolean) => void
   onRemoveProfile: (profile: Profile) => void
+  aiRemind?: boolean
   aiCount: number
   enabled: boolean
   onToggleEnabled: () => void
@@ -214,7 +215,7 @@ export function Sidebar(props: Props) {
 
         <button
           type="button"
-          className={page === 'ai' ? 'nv on' : 'nv'}
+          data-tour="aiNav" data-remind={props.aiRemind || undefined} className={page === 'ai' ? 'nv on' : 'nv'}
           title={tip(t('navAi'))}
           aria-current={page === 'ai' ? 'page' : undefined}
           onClick={() => props.onPage('ai')}

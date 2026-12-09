@@ -84,7 +84,7 @@ function KindTiles({ action, aiActions, onPick, onPickCustom }: {
 }) {
   const kind = action.kind === 'command' ? 'launch_app' : action.kind
   const tile = ({ kind: k, label, icon: Icon }: Tile) => (
-    <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'atile on' : 'atile'}
+    <button key={k} data-tour={k === 'launch_app' ? 'program' : undefined} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'atile on' : 'atile'}
       style={tileStyle(blank(k))} title={t(KIND_LABEL[k])} onClick={() => kind !== k && onPick(k)}>
       <span className="ai"><Icon size={15} strokeWidth={2} /></span>
       <span>{t(label)}</span>
@@ -176,7 +176,7 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
           selected={action.kind === 'launch_app' && action.app_id
             ? { id: action.app_id, name: action.name }
             : undefined}
-          onSelect={(app) => onChange({ kind: 'launch_app', app_id: app.id, name: app.name })}
+          onSelect={(app) => onChange(app.id ? { kind: 'launch_app', app_id: app.id, name: app.name } : { kind: 'command', program: app.path, args: [], shell: false })}
         />
       )}
 

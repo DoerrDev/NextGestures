@@ -39,6 +39,8 @@ import {
 import { actionCat, ARROW, CAT_COLOR, CAT_LABEL, fitPoints, REGION_ARROW, runsOf, TRIGGER_SHORT, type Dir } from '../gestureMeta'
 import { t, type Key } from '../i18n'
 import { isMac, keyLabel } from '../keyLabels'
+import { N_PATH } from './onboarding/shapes'
+import { normalizeStroke, evenTimes } from '../gestureMeta'
 import { ActionEditor, canTestAction, kindLabel } from './ActionEditor'
 import { actionIcon } from './actionIcons'
 import { polyPath } from './GestureGlyph'
@@ -162,7 +164,7 @@ function ScreenPicker({ draft, used, onPick }: { draft: Gesture; used: Set<Regio
           const c = CORNERS[k]
           const e = EDGES[k]
           return (
-            <g key={k} className={['szone', k === z ? 'on' : '', used.has(k) && k !== z ? 'used' : ''].join(' ')} onClick={() => onPick(k)}>
+            <g key={k} data-tour="zoneChoice" className={['szone', k === z ? 'on' : '', used.has(k) && k !== z ? 'used' : ''].join(' ')} onClick={() => onPick(k)}>
               <title>{t(`region${k}`) + (used.has(k) ? t('gpZoneUsed') : '')}</title>
               {c ? <circle cx={c[0]} cy={c[1]} r={SR} /> : <rect x={e![0]} y={e![1]} width={e![2]} height={e![3]} rx={ST / 2} />}
             </g>
@@ -320,8 +322,16 @@ function PathReplay({ points, nonce }: { points: Point[]; nonce: number }) {
 export function GesturePane(props: Props) {
   const { initial, isNew, aiActions, hotkeyFailures } = props
   const [draft, setDraft] = useState<Gesture>(() => ({ ...initial, hotkey: initial.hotkey ?? [] }))
-  const [mode, setMode] = useState<Mode>(() => modeOf(initial))
+  const [mode, setMode] = useState<Mode>(() => document.querySelector('[data-coach-step="bind"]') && initial.action.kind === 'ai_custom' ? 'hot' : modeOf(initial))
   const stash = useRef<Partial<Record<Mode, MouseFields>>>({})
+  useEffect(() => {
+    const draw = () => {
+      const points = normalizeStroke(N_PATH.map(([x,y]) => [x*200,y*200])) ?? []
+      setDraft(d => ({ ...d, trigger: 'Right', points, times: evenTimes(points.length) }))
+    }
+    window.addEventListener('coach:draw', draw)
+    return () => window.removeEventListener('coach:draw', draw)
+  }, [])
   const [recording, setRecording] = useState(false)
   const [sequenceRecording, setSequenceRecording] = useState(false)
   const [keyRecording, setKeyRecording] = useState(false)
@@ -581,7 +591,7 @@ export function GesturePane(props: Props) {
   const seg = <T extends string>(value: T, opts: [T, string][], onPick: (v: T) => void, disabled?: (v: T) => boolean) => (
     <div className="seg">
       {opts.map(([v, l]) => (
-        <button key={v} type="button" className={value === v ? 'on' : ''} disabled={disabled?.(v)} onClick={() => value !== v && onPick(v)}>
+        <button key={v} data-tour={v === 'edge' ? 'edgeMode' : undefined} type="button" className={value === v ? 'on' : ''} disabled={disabled?.(v)} onClick={() => value !== v && onPick(v)}>
           {l}
         </button>
       ))}
@@ -699,7 +709,7 @@ export function GesturePane(props: Props) {
                 {t('gpReplay')}
               </button>
             )}
-            <button type="button" className={recording ? 'mini rec' : 'mini'} disabled={!recording && busy}
+            <button type="button" data-tour="recordButton" className={recording ? 'mini rec' : 'mini'} disabled={!recording && busy}
               onClick={recording ? cancelRecord : () => void startRecord()}>
               {recording ? <Square size={11} strokeWidth={2.4} /> : <PenLine size={12} strokeWidth={2} />}
               {recording ? t('cancel') : recorded ? t('reRecord') : t('record')}
@@ -764,7 +774,7 @@ export function GesturePane(props: Props) {
               <span>{t('gpTriggerZone')}</span>
               <span className="val">{draft.region ? `${REGION_ARROW[draft.region]} ${t(`region${draft.region}`)}` : t('gpNotSelected')}</span>
             </div>
-            <div className="p-field">
+            <div data-tour="edgeKind" className="p-field">
               <span>{t('gpTriggerMode')}</span>
               {seg(edgeKind, [['wheel', t('wheel')], ['click', t('click')], ['dwell', t('dwell')]], setEdgeKind)}
             </div>
@@ -902,10 +912,10 @@ export function GesturePane(props: Props) {
             <b>{t('gpTriggerMode')}</b>
             {seg(mode, [['draw', t('gpModeDraw')], ['edge', t('screenEdge')], ['hot', t('hotkeyOnly')]], switchMode, (m) => busy && m !== mode)}
           </div>
-          <div ref={heroRef} className={`hero mode-${mode}${recording ? ' rec' : ''}${shown.trigger ? ' invalid' : ''}`}>{hero()}</div>
+          <div data-tour={mode === 'edge' ? 'zone' : 'record'} ref={heroRef} className={`hero mode-${mode}${recording ? ' rec' : ''}${shown.trigger ? ' invalid' : ''}`}>{hero()}</div>
           {fieldErr('trigger')}
           {heroBelow()}
-          <div className="hotbox">
+          <div data-tour="hotkey" data-ready={hotkey.length > 0} className="hotbox">
             <div className="hl">
               <b>{t('tabHotkey')}</b>
               <span className="muted">{mode === 'hot' ? t('gpRequired') : t('gpOptionalAlt')}</span>
@@ -919,7 +929,7 @@ export function GesturePane(props: Props) {
           </div>
         </section>
 
-        <section className="sec" ref={actionRef}>
+        <section className="sec" data-tour="actions" ref={actionRef}>
           <div className="sec-h">
             <span className="step">2</span>
             <b>{t('gpExecAction')}</b>
@@ -927,7 +937,11 @@ export function GesturePane(props: Props) {
           </div>
           {fieldErr('action')}
           <ActionEditor aiActions={aiActions} action={draft.action}
-            onChange={(action) => setDraft((d) => ({ ...d, action }))}
+            onChange={(action) => {
+              const picked = !!document.querySelector('[data-coach-step="pick"], [data-coach-step="save"]') &&
+                (action.kind === 'command' || (action.kind === 'launch_app' && !!action.app_id))
+              setDraft(d => ({ ...d, action, name: picked && !d.name.trim() ? t('tourGestureName') : d.name }))
+            }}
             onError={setError} onRecordingChange={setSequenceRecording} recordDisabled={busy} />
         </section>
 
@@ -944,7 +958,7 @@ export function GesturePane(props: Props) {
           {dirty ? (isNew ? t('gpUnsavedNew') : t('gpUnsaved')) : t('saved')}
         </span>
         {isNew ? (
-          <button type="button" className="btn-ghost" onClick={props.onClose}>
+          <button type="button" data-tour="discard" className="btn-ghost" onClick={props.onClose}>
             {t('gpDiscard')}
           </button>
         ) : (
@@ -960,7 +974,7 @@ export function GesturePane(props: Props) {
             {t('test')}
           </button>
         )}
-        <button type="button" className="btn-primary" onClick={() => void submit()} disabled={busy || saving || !dirty}>
+        <button type="button" className="btn-primary" data-tour="save" onClick={() => void submit()} disabled={busy || saving || !dirty}>
           {t('save')} <kbd>{isMac ? '⌘ S' : 'Ctrl S'}</kbd>
         </button>
       </footer>

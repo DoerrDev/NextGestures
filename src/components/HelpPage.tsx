@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { GraduationCap } from 'lucide-react'
 import type { Settings } from '../api'
 import { HelpPane } from './HelpPane'
+import { t } from '../i18n'
 
 interface Props {
   settings: Settings
@@ -8,10 +10,11 @@ interface Props {
   unread: number
   onAiService: () => void
   onDocs: () => void
+  onTutorial: () => void
 }
 
 /** 侧栏「帮助」页：AI 帮助、给作者留言和文档入口；留言昵称输入后防抖保存 */
-export function HelpPage({ settings, onSaveSettings, unread, onAiService, onDocs }: Props) {
+export function HelpPage({ settings, onSaveSettings, unread, onAiService, onDocs, onTutorial }: Props) {
   const [nickname, setNickname] = useState(settings.feedback_nickname)
   const pending = useRef<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
@@ -40,6 +43,14 @@ export function HelpPage({ settings, onSaveSettings, unread, onAiService, onDocs
 
   return (
     <div className="help-page">
+      <div className="help-tutorial">
+        <GraduationCap size={20} strokeWidth={1.8} />
+        <div>
+          <b>{t('tourHelpTitle')}</b>
+          <span>{t('tourHelpDesc')}</span>
+        </div>
+        <button type="button" className="btn-outline btn-sm" onClick={onTutorial}>{t('tourHelpOpen')}</button>
+      </div>
       <HelpPane ai={settings.ai} unread={unread} nickname={nickname} onNickname={change} onAiService={onAiService} onDocs={onDocs} />
     </div>
   )

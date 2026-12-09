@@ -1,6 +1,6 @@
-﻿import { useId, useLayoutEffect, useRef, useState } from 'react'
+﻿import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { AppWindow, Check, X } from 'lucide-react'
-import type { InstalledApp } from '../api'
+import { api, type InstalledApp } from '../api'
 import { t } from '../i18n'
 import { useInstalledApps } from './useInstalledApps'
 
@@ -37,7 +37,7 @@ export function ProgramPicker({ selected, onSelect }: Props) {
           </span>
         </div>
       )}
-      <button type="button" className="btn-outline subtle" ref={buttonRef} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" className="btn-outline subtle" data-tour="choose" ref={buttonRef} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <AppWindow size={16} />
         {t(selected ? 'changeInstalledApp' : 'chooseInstalledApp')}
       </button>
@@ -48,6 +48,7 @@ export function ProgramPicker({ selected, onSelect }: Props) {
           onConfirm={(app) => {
             setPicked(app)
             onSelect(app)
+            window.dispatchEvent(new Event('coach:picked'))
             close()
           }}
         />
@@ -75,10 +76,15 @@ function ProgramDialog({ selectedId, onDismiss, onConfirm }: {
     searchRef.current?.focus()
   }, [])
 
+  const guided = !!document.querySelector('[data-coach-step="search"],[data-coach-step="pick"]')
+  const [self, setSelf] = useState('')
+  useEffect(() => { if (guided) void api.selfExe().then(setSelf).catch(() => {}) }, [guided])
+  const mine = (app: InstalledApp) => /nextgestures/i.test(app.name) || (!!self && self.toLowerCase() === app.path.toLowerCase())
+  const apps = catalog.status === 'ready' ? catalog.apps : []
+  const options = guided && self && !apps.some(mine)
+    ? [{ id: '', name: 'NextGestures', path: self, profile_target: null, icon: null }, ...apps] : apps
   const search = query.trim().toLowerCase()
-  const matches = catalog.status === 'ready'
-    ? catalog.apps.filter((app) => app.name.toLowerCase().includes(search) || app.path.toLowerCase().includes(search))
-    : []
+  const matches = options.filter((app) => app.name.toLowerCase().includes(search) || app.path.toLowerCase().includes(search))
   const candidate = matches.find((app) => app.id === candidateId)
 
   return (
@@ -97,7 +103,7 @@ function ProgramDialog({ selectedId, onDismiss, onConfirm }: {
       </header>
       <div className="dialog-body program-dialog-body">
         <input
-          ref={searchRef}
+          data-tour="search" ref={searchRef}
           type="text"
           aria-label={t('searchInstalledApps')}
           placeholder={t('searchInstalledApps')}
@@ -114,16 +120,16 @@ function ProgramDialog({ selectedId, onDismiss, onConfirm }: {
             <button type="button" className="btn-ghost" onClick={retry}>{t('retryInstalledApps')}</button>
           </div>
         )}
-        {catalog.status === 'ready' && (matches.length ? (
+        {(catalog.status === 'ready' || options.length > 0) && (matches.length ? (
           <ul ref={listRef} className="program-picker-list" aria-label={t('chooseInstalledApp')}>
             {matches.map((app) => (
               <li key={app.id}>
                 <button
                   type="button"
-                  className="program-row"
+                  data-tour={mine(app) ? "pick" : "otherProgram"} className="program-row"
                   aria-pressed={candidateId === app.id}
-                  onClick={() => setCandidateId(app.id)}
-                  onDoubleClick={() => onConfirm(app)}
+                  onClick={() => guided && mine(app) ? onConfirm(app) : setCandidateId(app.id)}
+                  onDoubleClick={() => !guided && onConfirm(app)}
                 >
                   <ProgramIcon icon={app.icon} />
                   <span className="program-row-details">
@@ -139,7 +145,7 @@ function ProgramDialog({ selectedId, onDismiss, onConfirm }: {
       </div>
       <footer className="dialog-foot">
         <button type="button" className="btn-ghost" onClick={onDismiss}>{t('cancel')}</button>
-        <button type="button" className="btn-primary" disabled={!candidate} onClick={() => {
+        <button type="button" className="btn-primary" disabled={!candidate || (guided && !mine(candidate))} onClick={() => {
           if (candidate) onConfirm(candidate)
         }}>{t('confirm')}</button>
       </footer>

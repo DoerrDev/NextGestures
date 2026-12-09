@@ -1,0 +1,138 @@
+@font-face {
+  font-family: 'NG Hand';
+  src: url('../../assets/fonts/ng-hand.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+.coach {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: none;
+  font:
+    19px/1.45 'NG Hand',
+    'KaiTi',
+    'STKaiti',
+    cursive;
+  color: #3b2f0b;
+  color-scheme: light;
+}
+.coach.centered {
+  display: grid;
+  place-items: center;
+  background: rgba(12, 16, 26, 0.13);
+}
+.coach-note {
+  box-sizing: border-box;
+  pointer-events: auto;
+  position: absolute;
+  width: min(264px, calc(100vw - 30px));
+  max-height: calc(100vh - 32px);
+  padding: 16px 17px 12px;
+  background: #fff0a6;
+  border-radius: 2px 2px 14px 2px;
+  transform: rotate(-1deg);
+  box-shadow: 0 10px 22px -10px #3c280078;
+  overflow-wrap: anywhere;
+}
+.centered .coach-note {
+  position: relative;
+  width: min(350px, 88vw);
+  padding: 24px;
+  font-size: 22px;
+}
+.coach-note::before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 35px);
+  top: -8px;
+  width: 70px;
+  height: 17px;
+  background: #ffffff96;
+  transform: rotate(3deg);
+  border: 1px solid #0001;
+}
+.coach-note.warn,
+.coach-reminder {
+  background: #ffd9cf;
+}
+.coach-reminder {
+  font-size: 16px;
+  padding: 9px;
+  margin-top: 10px;
+}
+.coach-note button {
+  font: inherit;
+  font-size: 15px;
+  border: 1px solid #3b2f0b66;
+  background: #fff5;
+  color: inherit;
+  border-radius: 6px;
+  padding: 3px 9px;
+  cursor: pointer;
+  margin: 8px 6px 0 0;
+}
+.coach-note button:last-of-type {
+  margin-right: 0;
+}
+.coach-note footer {
+  margin-top: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  border-top: 1px solid #3b2f0b33;
+  padding-top: 4px;
+}
+.coach-note footer button {
+  border: none;
+  text-decoration: underline;
+  background: none;
+  margin: 0;
+}
+.coach-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: #d54436;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.coach-ink[hidden] {
+  display: none;
+}
+.coach-ring {
+  stroke-dasharray: 1;
+  animation: coach-draw 0.55s ease-out;
+}
+@keyframes coach-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-ring {
+    animation: none;
+  }
+}
+[data-tour='aiNav'][data-remind] {
+  position: relative;
+}
+[data-tour='aiNav'][data-remind]::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 20px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e24640;
+}

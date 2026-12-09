@@ -227,6 +227,30 @@ pub fn start_verify(state: State<AppState>) -> u64 {
     crate::state::VERIFY_WINDOW.as_secs()
 }
 
+/// 新手教程进度；没有记录（老用户）时返回 None
+#[tauri::command]
+pub fn get_onboarding(state: State<AppState>) -> Option<String> {
+    std::fs::read_to_string(&state.onboarding_path).ok()
+}
+
+#[tauri::command]
+pub fn set_onboarding(state: State<AppState>, data: String) -> R<()> {
+    serde_json::from_str::<serde_json::Value>(&data).map_err(err)?;
+    std::fs::write(&state.onboarding_path, data).map_err(err)
+}
+
+/// 教程里画出 N 之后把主窗口带回前台（主窗口此前被最小化）
+#[tauri::command]
+pub fn onboarding_reveal(app: AppHandle) {
+    crate::settings_window::show(&app);
+}
+
+/// 本程序的可执行文件路径，教程在程序列表里找不到自己时用它建「打开程序」动作
+#[tauri::command]
+pub fn self_exe() -> R<String> {
+    std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).map_err(err)
+}
+
 #[tauri::command]
 pub fn stop_verify(state: State<AppState>) {
     state.set_verify(false);

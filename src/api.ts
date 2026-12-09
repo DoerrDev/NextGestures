@@ -182,6 +182,12 @@ export const api = {
   /** 保存后进入验证期，返回时长（秒） */
   startVerify: () => invoke<number>('start_verify'),
   stopVerify: () => invoke<void>('stop_verify'),
+  /** 新手教程进度（JSON 文本）；老用户没有记录时为 null */
+  getOnboarding: () => invoke<string | null>('get_onboarding'),
+  setOnboarding: (data: string) => invoke<void>('set_onboarding', { data }),
+  /** 把最小化的主窗口带回前台 */
+  onboardingReveal: () => invoke<void>('onboarding_reveal'),
+  selfExe: () => invoke<string>('self_exe'),
   beginPick: () => invoke<void>('begin_pick'),
   cancelPick: () => invoke<void>('cancel_pick'),
   /** 结果通过 `hotkey:mods` / `hotkey:recorded` 事件回报 */
