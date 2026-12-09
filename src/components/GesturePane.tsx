@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { isPageActive, onPageActiveChange } from '../pageActive'
 import {
@@ -59,7 +59,7 @@ interface Props {
   profileName: string
   conflicts: PaneConflict[]
   hotkeyFailures: string[]
-  onSave: (gesture: Gesture) => Promise<void>
+  onSave: (gesture: Gesture) => Promise<Gesture>
   onClose: () => void
   onToggle: (gesture: Gesture) => void
   onDelete: (gesture: Gesture) => void
@@ -91,7 +91,11 @@ const pickMouse = (g: Gesture): MouseFields => ({
 
 const modeOf = (g: Gesture): Mode => (g.region ? 'edge' : isHotkeyOnly(g) ? 'hot' : 'draw')
 const edgeKindOf = (g: Gesture): EdgeKind => (g.dwell_ms > 0 ? 'dwell' : g.trigger ? 'click' : 'wheel')
-const norm = (g: Gesture) => JSON.stringify({ ...g, enabled: undefined, hotkey: g.hotkey ?? [] })
+// 对象字段的顺序与编辑内容无关，数组的顺序仍有意义（如轨迹点、按键序列）。
+const norm = (g: Gesture) => JSON.stringify({ ...g, enabled: undefined, hotkey: g.hotkey ?? [] }, (_, value) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]))
+})
 const fx = (n: number) => Math.round(n * 10) / 10
 
 /* ---------------- 屏幕边角示意图 ---------------- */
@@ -338,10 +342,10 @@ export function GesturePane(props: Props) {
   }, [error])
 
   const enabled = isNew ? draft.enabled : initial.enabled
-  const dirty = isNew || norm(draft) !== norm({ ...initial, hotkey: initial.hotkey ?? [] })
+  const dirty = isNew || norm(draft) !== norm(initial)
   const onDirtyChange = props.onDirtyChange
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange])
+  useLayoutEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
+  useLayoutEffect(() => () => onDirtyChange(false), [onDirtyChange])
 
   useEffect(() => {
     /** 鼠标事件频率远高于刷新率，合并到每帧刷一次 */
@@ -501,7 +505,7 @@ export function GesturePane(props: Props) {
     )
 
   const submit = async () => {
-    if (busy || saving) return
+    if (busy || saving || !dirty) return
     const first = FIELD_ORDER.find((k) => issues[k])
     if (first) {
       setShowIssues(true)
@@ -524,7 +528,9 @@ export function GesturePane(props: Props) {
     setError('')
     setSaving(true)
     try {
-      await props.onSave(out)
+      const saved = await props.onSave(out)
+      // 采用实际保存的内容，同时保留请求进行中用户继续输入的草稿。
+      setDraft((current) => current === draft ? saved : current)
     } catch (e) {
       setError(String(e))
     } finally {

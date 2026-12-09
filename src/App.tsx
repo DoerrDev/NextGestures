@@ -114,6 +114,8 @@ export function App() {
   }, [])
   const onDirtyChange = useCallback((d: boolean) => {
     dirtyRef.current = d
+    // 保存完成时，关闭等待保存期间弹出的放弃更改确认。
+    if (!d) setPendingNav(null)
   }, [])
 
   // 托盘关闭时保留打开的编辑面板、未保存的草稿和进行中的保存操作。
@@ -320,10 +322,10 @@ export function App() {
           })
       : []
 
-  const trackMutation = async (fn: () => Promise<void>) => {
+  const trackMutation = async <T,>(fn: () => Promise<T>) => {
     pendingMutations.current += 1
     try {
-      await fn()
+      return await fn()
     } finally {
       pendingMutations.current -= 1
     }
@@ -343,10 +345,26 @@ export function App() {
   const saveGesture = (gesture: Gesture) =>
     trackMutation(async () => {
       await api.upsertGesture(active.id, gesture)
-      dirtyRef.current = false
-      setEditing({ gesture, isNew: false })
-      flash(t('saved'))
-      await reload().catch((e) => flash(String(e)))
+      let saved = gesture
+      try {
+        const cfg = await reload()
+        saved = cfg.profiles.find((p) => p.id === active.id)?.gestures.find((g) => g.id === gesture.id) ?? gesture
+        flash(t('saved'))
+      } catch (e) {
+        // 写入已成功，即使刷新失败也要更新本地的已保存版本。
+        setConfig((cfg) => cfg && ({
+          ...cfg,
+          profiles: cfg.profiles.map((p) => p.id !== active.id ? p : {
+            ...p,
+            gestures: p.gestures.some((g) => g.id === gesture.id)
+              ? p.gestures.map((g) => g.id === gesture.id ? gesture : g)
+              : [...p.gestures, gesture],
+          }),
+        }))
+        flash(String(e))
+      }
+      setEditing((current) => current === editing ? { gesture: saved, isNew: false } : current)
+      return saved
     })
 
   const removeGesture = (g: Gesture) => {
@@ -674,7 +692,7 @@ export function App() {
 
           {editing && editLive ? (
             <GesturePane
-              key={`${editing.isNew ? 'new' : 'edit'}:${editing.gesture.id}`}
+              key={`${active.id}:${editing.gesture.id}`}
               initial={editLive}
               isNew={editing.isNew}
               aiActions={aiActions}
