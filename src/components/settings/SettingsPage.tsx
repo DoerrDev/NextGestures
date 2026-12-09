@@ -40,7 +40,7 @@ import { HotkeyRecorder } from '../HotkeyRecorder'
 import { AiCheckResult, badField } from './AiCheckResult'
 import { AppearancePane } from './AppearancePane'
 import { ColorField, Group, PathField, Row, Slider, Switch } from './controls'
-import { HintScreen, MousePreview, ThresholdPreview, TrailPreview } from './previews'
+import { HintScreen, MousePreview, SkinGesturePad, ThresholdPreview, TrailPreview } from './previews'
 
 export type SettingsTab = 'trigger' | 'trail' | 'hint' | 'look' | 'ai' | 'general' | 'about'
 
@@ -376,9 +376,17 @@ export function SettingsPage(props: Props) {
         </>
       )
       break
-    case 'look':
+    case 'look': {
+      const shown = skins.preview ?? skins.active
       body = <AppearancePane skins={skins} onToast={onToast} />
+      preview = (
+        <>
+          <SkinGesturePad s={s} appearance={shown.appearance} skinKey={shown.id} />
+          <p className="sp-pv-note">{t('setPvSkinTip')}</p>
+        </>
+      )
       break
+    }
     case 'general':
       body = (
         <>

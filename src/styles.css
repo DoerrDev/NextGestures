@@ -5510,6 +5510,209 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
   margin-top: 2px;
 }
 
+/* 外观：预设皮肤小色块，悬停即预览 */
+.sp-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sp-swatch {
+  position: relative;
+  width: 52px;
+  height: 40px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid;
+  border-radius: 8px;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.sp-swatch > span {
+  position: absolute;
+  top: 10px;
+  right: -4px;
+  bottom: -4px;
+  left: 9px;
+  border: 1px solid;
+  border-radius: 6px 0 0 0;
+}
+
+.sp-swatch b {
+  position: absolute;
+  top: 7px;
+  height: 5px;
+  border-radius: 3px;
+}
+
+.sp-swatch b:first-child {
+  left: 6px;
+  width: 14px;
+}
+
+.sp-swatch b:last-child {
+  left: 23px;
+  width: 6px;
+}
+
+.sp-swatch:hover,
+.sp-swatch:focus-visible {
+  transform: translateY(-2px);
+}
+
+.sp-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sp-swatch.on {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.sp-swatch.broken {
+  border-style: dashed;
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.sp-swatch-status {
+  min-height: 58px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.sp-swatch-status-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.sp-swatch-status-head em {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-style: normal;
+  line-height: 16px;
+}
+
+.sp-swatch-status-head em.pv {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sp-swatch-status-head b {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.sp-swatch-status-head .fx {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+}
+
+.sp-swatch-status p {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+/* 外观：右侧手势预览板（轨迹 + 提示框都按皮肤绘制） */
+.sp-gpad {
+  height: 240px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.sp-gpad.bg-light {
+  background: radial-gradient(circle at 30% 20%, #ffffff, #dde3ec 70%);
+}
+
+.sp-gpad.bg-app {
+  background: radial-gradient(circle, var(--line) 1px, transparent 1.4px) 0 0 / 16px 16px, var(--surface-2);
+}
+
+.sp-gpad canvas {
+  pointer-events: none;
+}
+
+.sp-gpad-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  max-width: calc(100% - 24px);
+  padding: 0.45em 0.9em;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(18, 21, 27, 0.88);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+/* 不透明度写在状态类上：减少动态效果时动画被关掉，提示框也照样显示和隐藏 */
+.sp-gpad-hint.visible {
+  visibility: visible;
+  opacity: 1;
+  animation: sp-hint-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sp-gpad-hint.leaving {
+  visibility: visible;
+  opacity: 0;
+  animation: sp-hint-out 320ms ease both;
+}
+
+.sp-gpad-hint[data-motion='fade'],
+.sp-gpad-hint[data-motion='none'] {
+  --hint-entry-y: 0px;
+  --hint-exit-y: 0px;
+}
+
+.sp-gpad-hint[data-motion='none'].visible,
+.sp-gpad-hint[data-motion='none'].leaving {
+  animation-duration: 1ms;
+}
+
+@keyframes sp-hint-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--hint-entry-y, -14px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes sp-hint-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 0 var(--hint-exit-y, 6px);
+  }
+}
+
+
+
 /* ---------- 皮肤特效（skins/EffectsLayer.tsx） ---------- */
 /* 动态背景画在内容区下面：内容区背景改透明，由画布自己铺 --bg 再画粒子 */
 :root[data-fx-bg] .content {

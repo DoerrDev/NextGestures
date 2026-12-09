@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { TRIGGERS, type Point, type Settings, type TriggerButton, type VirtualScreenSize } from '../../api'
 import { TRIGGER_SHORT } from '../../gestureMeta'
-import { t } from '../../i18n'
+import { t, type Key } from '../../i18n'
 import { isPageActive, onPageActiveChange } from '../../pageActive'
 
 import { hintDecoration, resolveTrail, type Appearance, type TrailStyle } from '../../skins/appearance'
-import { drawStroke, effectiveLifetime, type Stroke, type TrailPoint } from '../../skins/brushes'
+import { drawStroke, effectiveLifetime, strokeAlive, type BrushStyle, type Stroke, type TrailPoint } from '../../skins/brushes'
 
 /** 预览用的「2」字轨迹 */
 const PREVIEW_STROKE: Point[] = (() => {
@@ -135,6 +135,329 @@ function BrushPreview({ trail, miss }: { trail: TrailStyle; miss: boolean }) {
 
   const filter = !miss && glowBlur > 0 ? `drop-shadow(0 0 ${glowBlur}px ${glowColor})` : undefined
   return <canvas ref={ref} style={{ filter }} />
+}
+
+/* ---------- 外观页：皮肤手势预览板 ---------- */
+
+/** 演示路径：e∈[0,1] 时笔尖在 W×H 画板里的位置 */
+type DemoPath = (e: number, W: number, H: number) => [number, number]
+
+const polyline = (pts: Point[]): DemoPath => (e, W, H) => {
+  const P = pts.map(([x, y]) => [x * W, y * H])
+  const lens = P.slice(1).map((p, i) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1]))
+  let d = e * lens.reduce((a, b) => a + b, 0)
+  for (let i = 0; i < lens.length; i++) {
+    if (d <= lens[i] || i === lens.length - 1) {
+      const k = lens[i] ? Math.min(1, d / lens[i]) : 0
+      return [P[i][0] + (P[i + 1][0] - P[i][0]) * k, P[i][1] + (P[i + 1][1] - P[i][1]) * k]
+    }
+    d -= lens[i]
+  }
+  return [P[0][0], P[0][1]]
+}
+
+const DEMOS: [DemoPath, Key][] = [
+  [(e, W, H) => {
+    const r = Math.min(W, H) * 0.28
+    const a = -Math.PI / 2 + e * Math.PI * 2.08
+    return [W / 2 + r * 1.15 * Math.cos(a), H * 0.44 + r * Math.sin(a)]
+  }, 'setPvDemoAi'],
+  [polyline([[0.32, 0.14], [0.32, 0.66], [0.72, 0.66]]), 'setPvDemoClose'],
+  [polyline([[0.26, 0.16], [0.5, 0.7], [0.74, 0.16]]), 'setPvDemoLaunch'],
+  [(e, W, H) => [W * (0.16 + 0.68 * e), H * (0.42 + 0.05 * Math.sin(e * Math.PI))], 'setPvDemoNext'],
+]
+const DEMO_MS = 800
+/** 留痕为 0 的笔刷（实线）演示时，画完先停一下再清除 */
+const DEMO_HOLD_MS = 700
+/** 停在一个皮肤上时，隔多久重画一次 */
+const DEMO_REPEAT_MS = 2400
+/** 自己画完后，多久不碰才恢复自动演示 */
+const DEMO_IDLE_MS = 3000
+/** 手绘时移动超过这个距离才记一个方向 */
+const DIR_STEP = 24
+const ARROWS = { R: '→', L: '←', U: '↑', D: '↓' } as const
+type Dir = keyof typeof ARROWS
+type PadStroke = Stroke & { matched: boolean }
+
+/**
+ * 预览板的绘制：和桌面浮层一样用 drawStroke，最多保留几笔正在消退的笔画。
+ * 不放进 React 状态，每帧只动画布和提示框的 DOM。
+ */
+class GesturePad {
+  style: BrushStyle
+  miss = ''
+  strokes: PadStroke[] = []
+  cur: PadStroke | null = null
+  demo: { path: DemoPath; label: string; t0: number; shown: boolean; done: boolean } | null = null
+  demoIndex = 0
+  dirs: Dir[] = []
+  anchor: Point = [0, 0]
+  /** 最近一次手绘的时刻，自动演示据此让路 */
+  touched = 0
+  raf = 0
+  hideTimer = 0
+  reduced = matchMedia('(prefers-reduced-motion: reduce)')
+
+  constructor(private canvas: HTMLCanvasElement, private hint: HTMLDivElement, style: BrushStyle) {
+    this.style = style
+  }
+
+  private size() {
+    const dpr = window.devicePixelRatio || 1
+    const W = this.canvas.clientWidth
+    const H = this.canvas.clientHeight
+    if (this.canvas.width !== Math.round(W * dpr) || this.canvas.height !== Math.round(H * dpr)) {
+      this.canvas.width = Math.round(W * dpr)
+      this.canvas.height = Math.round(H * dpr)
+    }
+    return { W, H, dpr }
+  }
+
+  private begin(): PadStroke {
+    this.stopDemo()
+    const stroke: PadStroke = { points: [], down: true, end: 0, style: { ...this.style }, matched: true }
+    this.strokes = [...this.strokes.slice(-3), stroke]
+    this.cur = stroke
+    this.kick()
+    return stroke
+  }
+
+  private add(x: number, y: number) {
+    this.cur?.points.push({ x, y, t: performance.now() })
+  }
+
+  private end(matched = true) {
+    if (!this.cur) return
+    this.cur.down = false
+    this.cur.end = performance.now()
+    this.cur.matched = matched
+    this.cur = null
+  }
+
+  private stopDemo() {
+    if (!this.demo) return
+    this.demo = null
+    this.end()
+    this.hideHint()
+  }
+
+  get busy() {
+    return !!this.demo || !!this.cur
+  }
+
+  play() {
+    const [path, key] = DEMOS[this.demoIndex++ % DEMOS.length]
+    this.begin()
+    this.demo = { path, label: t(key), t0: performance.now(), shown: false, done: false }
+  }
+
+  showHint(text: string) {
+    const el = this.hint
+    window.clearTimeout(this.hideTimer)
+    if (el.textContent === text && el.classList.contains('visible')) return
+    el.textContent = text
+    el.classList.remove('leaving', 'visible')
+    void el.offsetWidth // 重新触发入场动画
+    el.classList.add('visible')
+  }
+
+  hideHint(delay = 0) {
+    window.clearTimeout(this.hideTimer)
+    this.hideTimer = window.setTimeout(() => {
+      if (!this.hint.classList.contains('visible')) return
+      this.hint.classList.remove('visible')
+      this.hint.classList.add('leaving')
+    }, delay)
+  }
+
+  down(x: number, y: number) {
+    this.touched = Infinity
+    this.dirs = []
+    this.anchor = [x, y]
+    this.begin()
+    this.add(x, y)
+    this.hideHint()
+  }
+
+  move(x: number, y: number) {
+    if (!this.cur || this.demo) return
+    this.add(x, y)
+    const dx = x - this.anchor[0]
+    const dy = y - this.anchor[1]
+    if (Math.hypot(dx, dy) >= DIR_STEP) {
+      const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : dy > 0 ? 'D' : 'U'
+      if (dir !== this.dirs[this.dirs.length - 1]) {
+        this.dirs.push(dir)
+        if (this.dirs.length <= 4) this.showHint(this.dirs.map((d) => ARROWS[d]).join(' '))
+        else this.hideHint()
+      }
+      this.anchor = [x, y]
+    }
+    this.kick()
+  }
+
+  /** 1～4 个方向算识别成功；太短或太乱按未识别处理，换成未识别色 */
+  up() {
+    if (!this.cur || this.demo) return
+    const ok = this.dirs.length > 0 && this.dirs.length <= 4
+    this.end(ok)
+    this.hideHint(ok ? 800 : 0)
+    this.touched = performance.now()
+  }
+
+  kick() {
+    if (!this.raf) this.raf = requestAnimationFrame(this.tick)
+  }
+
+  private tick = (now: number) => {
+    this.raf = 0
+    const { W, H, dpr } = this.size()
+    const reduced = this.reduced.matches
+    const demo = this.demo
+    if (demo) {
+      const k = Math.min(1, (now - demo.t0) / DEMO_MS)
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
+      if (k < 1) this.add(...demo.path(e, W, H))
+      else if (!demo.done) {
+        demo.done = true
+        this.add(...demo.path(1, W, H))
+      }
+      if (k > 0.4 && !demo.shown) {
+        demo.shown = true
+        this.showHint(demo.label)
+      }
+      const hold = effectiveLifetime(this.style, reduced) === 0 ? DEMO_HOLD_MS : 0
+      if (now - demo.t0 >= DEMO_MS + hold) {
+        this.demo = null
+        this.end()
+        this.hideHint(900)
+      }
+    }
+    const ctx = this.canvas.getContext('2d')
+    if (!ctx) return
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    this.strokes = this.strokes.filter((s) => strokeAlive(s, now, reduced))
+    for (const s of this.strokes) drawStroke(ctx, s, now, reduced, s.matched ? undefined : this.miss)
+    if (this.strokes.length || this.demo) this.kick()
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.raf)
+    window.clearTimeout(this.hideTimer)
+  }
+}
+
+type PadBg = 'desk' | 'light' | 'app'
+const PAD_BG_KEY = 'skinPadBg'
+const PAD_BGS: [PadBg, Key][] = [['desk', 'setPvBgDesk'], ['light', 'setPvBgLight'], ['app', 'setPvBgApp']]
+
+function readPadBg(): PadBg {
+  try {
+    const v = localStorage.getItem(PAD_BG_KEY)
+    return v === 'light' || v === 'app' ? v : 'desk'
+  } catch {
+    return 'desk'
+  }
+}
+
+/**
+ * 外观页右侧的手势预览板：换皮肤（包括悬停预览）时立刻用新皮肤画一笔并弹出提示框，
+ * 停在一个皮肤上会隔一会儿重画；也可以按住左键自己画。
+ */
+export function SkinGesturePad({ s, appearance, skinKey }: { s: Settings; appearance: Appearance; skinKey: string }) {
+  const trail = resolveTrail({ color: s.trail_color, missColor: s.miss_color, width: s.trail_width, glowColor: s.glow_color, glowBlur: s.glow_blur }, appearance)
+  const { brush, color, accent, width, lifetime, missColor, glowBlur, glowColor } = trail
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const hintRef = useRef<HTMLDivElement>(null)
+  const pad = useRef<GesturePad | null>(null)
+  const [bg, setBg] = useState<PadBg>(readPadBg)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const hint = hintRef.current
+    if (!canvas || !hint) return
+    const p = new GesturePad(canvas, hint, { brush, color, accent, width, lifetime })
+    pad.current = p
+    let inView = true
+    const io = new IntersectionObserver((entries) => {
+      inView = entries.some((e) => e.isIntersecting)
+    })
+    io.observe(canvas)
+    const timer = window.setInterval(() => {
+      if (!inView || !isPageActive() || p.busy || p.reduced.matches) return
+      if (performance.now() - p.touched < DEMO_IDLE_MS) return
+      p.play()
+    }, DEMO_REPEAT_MS)
+    return () => {
+      io.disconnect()
+      window.clearInterval(timer)
+      p.destroy()
+      pad.current = null
+    }
+    // 只建一次；笔刷样式由下一个 effect 同步
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 换皮肤或改了轨迹设置：同步样式并马上重画一笔（自己正在画时不打断）
+  useEffect(() => {
+    const p = pad.current
+    if (!p) return
+    p.style = { brush, color, accent, width, lifetime }
+    p.miss = missColor
+    if (p.cur && !p.demo) return
+    const id = window.setTimeout(() => p.play(), 60)
+    return () => window.clearTimeout(id)
+  }, [skinKey, brush, color, accent, width, lifetime, missColor])
+
+  const pos = (e: React.PointerEvent<HTMLDivElement>): Point => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return [e.clientX - r.left, e.clientY - r.top]
+  }
+  const pickBg = (v: PadBg) => {
+    setBg(v)
+    try {
+      localStorage.setItem(PAD_BG_KEY, v)
+    } catch {
+      // 存不了就只在本次生效
+    }
+  }
+
+  return (
+    <div
+      className={`sp-desk sp-gpad bg-${bg}`}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        pad.current?.down(...pos(e))
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) pad.current?.move(...pos(e))
+      }}
+      onPointerUp={() => pad.current?.up()}
+      onPointerCancel={() => pad.current?.up()}
+    >
+      <canvas ref={canvasRef} style={{ filter: glowBlur > 0 ? `drop-shadow(0 0 ${glowBlur}px ${glowColor})` : undefined }} />
+      <div
+        ref={hintRef}
+        className="sp-gpad-hint"
+        data-motion={appearance.hintMotion ?? 'slide'}
+        style={{
+          ...hintDecoration(appearance),
+          color: appearance.hintColor ?? s.gesture_hint_color,
+          fontSize: Math.max(12, (appearance.hintSize ?? s.gesture_hint_font_size) * 0.8),
+        }}
+      />
+      <div className="seg sp-desk-seg">
+        {PAD_BGS.map(([v, key]) => (
+          <button key={v} type="button" className={bg === v ? 'on' : ''} onClick={() => pickBg(v)}>
+            {t(key)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 /** 屏幕缩略图：拖动提示文字直接改 X/Y 偏移（以屏幕中心为原点） */

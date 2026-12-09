@@ -279,6 +279,13 @@ function brushGuide(col: 0 | 1 | 2) {
     + '\n\n' + PRESET_HEAD[col] + '\n' + presets.join('\n')
 }
 
+/** 笔刷的显示名：取笔刷目录里冒号前的部分，跟随界面语言 */
+export function brushLabel(id: BrushId): string {
+  const lang = getLang()
+  const text = BRUSH_INFO[id][lang === 'en' ? 2 : lang === 'zh-TW' ? 1 : 0]
+  return text.split(/[：:]/)[0]
+}
+
 export function buildSkinPrompt(dir: string, style: string): string {
   const s = style.trim()
   const lang = getLang()

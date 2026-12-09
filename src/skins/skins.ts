@@ -183,8 +183,11 @@ function styleEl(id: string): HTMLStyleElement {
   return el
 }
 
-/** 应用皮肤，并缓存一份，下次启动在 React 渲染前先套上，避免闪一下默认皮肤 */
-export function applySkin(skinId: string, css: string, tone: Tone) {
+/**
+ * 应用皮肤，并缓存一份，下次启动在 React 渲染前先套上，避免闪一下默认皮肤。
+ * 悬停预览传 persist=false：只换样式，不写缓存，预览中途关窗也不会把预览的皮肤带到下次启动。
+ */
+export function applySkin(skinId: string, css: string, tone: Tone, persist = true) {
   const root = document.documentElement
   root.dataset.theme = tone
   root.dataset.skin = skinId
@@ -193,6 +196,7 @@ export function applySkin(skinId: string, css: string, tone: Tone) {
   if (el.textContent !== safe) el.textContent = safe
   const guard = styleEl(GUARD_ID)
   if (guard.textContent !== GUARD) guard.textContent = GUARD
+  if (!persist) return
   try {
     localStorage.setItem(CACHE, JSON.stringify({ skinId, css: safe, tone }))
   } catch {

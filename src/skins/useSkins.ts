@@ -39,6 +39,9 @@ export interface SkinsState {
   /** 总开关，关闭时保留选中的皮肤 */
   enabled: boolean
   setEnabled: (on: boolean) => void
+  /** 悬停预览中的皮肤：临时套到窗口上，不保存、不影响桌面浮层；没有预览时为 null */
+  preview: Skin | null
+  setPreview: (id: string | null) => void
 }
 
 /** 明暗模式 + 皮肤选择。选择存在 localStorage，皮肤文件每次从皮肤目录读取 */
@@ -52,6 +55,7 @@ export function useSkins(): SkinsState {
   const [customSkins, setCustomSkins] = useState<Skin[] | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [dir, setDir] = useState('')
+  const [previewId, setPreviewId] = useState<string | null>(null)
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
 
   useEffect(() => {
@@ -95,9 +99,15 @@ export function useSkins(): SkinsState {
     setSkinId(migratedId)
   }, [migratedId])
 
+  // 皮肤关闭时选中也不会生效，预览同样不生效，保持"所见即所选"
+  const preview = (enabled && previewId && [...presets, ...userSkins].find((s) => s.id === previewId && !s.error)) || null
+  const shown = preview ?? active
+  const shownTone = preview ? resolveTone(preview, mode, systemDark) : tone
+  const previewing = !!preview
+
   useEffect(() => {
-    if (!waiting) applySkin(active.id, active.css, tone)
-  }, [waiting, active.id, active.css, tone])
+    if (!waiting) applySkin(shown.id, shown.css, shownTone, !previewing)
+  }, [waiting, shown.id, shown.css, shownTone, previewing])
 
   const appearance = JSON.stringify(active.appearance)
   useEffect(() => {
@@ -127,5 +137,7 @@ export function useSkins(): SkinsState {
       write(ENABLED_KEY, on ? '1' : '0')
       setEnabledState(on)
     },
+    preview,
+    setPreview: setPreviewId,
   }
 }
