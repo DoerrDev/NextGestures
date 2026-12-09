@@ -3,6 +3,9 @@ import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { Toolbar, type ToolbarState } from '../toolbar/Toolbar'
 import { initLang } from '../langInit'
 import './style.css'
+import { initFloatSkin } from '../skins/float'
+
+initFloatSkin('toolbar')
 
 const host = document.querySelector<HTMLElement>('#toolbar')!
 let pinId: number | undefined

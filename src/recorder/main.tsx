@@ -6,6 +6,9 @@ import { createRoot } from 'react-dom/client'
 import { initLang } from '../langInit'
 import { t } from '../i18n'
 import './styles.css'
+import { initFloatSkin } from '../skins/float'
+
+initFloatSkin('recorder')
 
 type Quality = 'hd' | 'full_hd' | 'original'
 type State = {

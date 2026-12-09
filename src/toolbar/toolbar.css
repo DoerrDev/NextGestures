@@ -1,11 +1,14 @@
+@import '../skins/float.css';
+
 .ng-ink-toolbar {
   position: relative;
   box-sizing: border-box;
-  border-radius: 9px;
-  background: white;
-  box-shadow: inset 0 0 0 1px #d9e1ea;
-  font: 12px system-ui, sans-serif;
-  color: #334155;
+  /* 四周只有 5~8px 留白，圆角再大会切到角上的按钮；皮肤的大圆角在这里封顶 */
+  border-radius: min(var(--float-radius), 12px);
+  background: var(--float-bg);
+  box-shadow: inset 0 0 0 1px var(--float-line-strong);
+  font: 12px var(--float-font);
+  color: var(--float-text);
   user-select: none;
   -webkit-user-select: none;
   pointer-events: auto;
@@ -21,7 +24,7 @@
   left: 8px;
   right: 8px;
   height: 1px;
-  background: #e8ecf1;
+  background: var(--float-line);
   pointer-events: none;
 }
 
@@ -39,40 +42,40 @@
 .ng-ink-button {
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--float-radius-sm);
   background: transparent;
   cursor: pointer;
 }
 
 .ng-ink-button:hover,
 .ng-ink-button:focus-visible {
-  background: #eef2f7;
+  background: var(--float-hover);
 }
 
 .ng-ink-button[data-selected='true']:not(.ng-ink-swatch) {
-  background: #dbeafe;
+  background: var(--float-accent-soft);
 }
 
 .ng-ink-button[data-selected='true'],
 .ng-ink-button[data-id='pin'] {
-  color: #1d64d2;
+  color: var(--float-accent);
 }
 
 .ng-ink-button[data-id='close'] {
-  color: #c83c3c;
+  color: var(--float-danger);
 }
 
 .ng-ink-button[data-id='done'],
 .ng-ink-button[data-feedback='true'] {
-  color: #169650;
+  color: var(--float-ok);
 }
 
 .ng-ink-button:active:not(:disabled) {
-  background: #cbdef5;
+  background: var(--float-active);
 }
 
 .ng-ink-button:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--float-accent);
   outline-offset: -2px;
 }
 
@@ -90,11 +93,11 @@
 }
 
 .ng-ink-swatch[data-id='color:#ffffff'] > span {
-  box-shadow: inset 0 0 0 1px #cbd5e1;
+  box-shadow: inset 0 0 0 1px var(--float-line-strong);
 }
 
 .ng-ink-swatch[data-selected='true'] > span {
-  outline: 1.6px solid #2563eb;
+  outline: 1.6px solid var(--float-accent);
   outline-offset: 2px;
 }
 
@@ -108,7 +111,7 @@
   right: 4px;
   width: 6px;
   height: 6px;
-  border: 1px solid #94a3b8;
+  border: 1px solid var(--float-line-strong);
   border-radius: 50%;
   background: var(--ng-ink-color);
 }
@@ -118,8 +121,8 @@
   z-index: 1;
   border-radius: 4px;
   padding: 4px 6px;
-  background: #1e293b;
-  color: white;
+  background: var(--float-tip-bg);
+  color: var(--float-tip-text);
   font-size: 11px;
   white-space: nowrap;
   pointer-events: none;
@@ -137,7 +140,7 @@
   position: relative;
   flex: 1;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--float-radius-sm);
   background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
   cursor: crosshair;
   touch-action: none;
@@ -191,15 +194,16 @@
 .ng-ink-palette-value > span {
   width: 16px;
   height: 16px;
-  box-shadow: inset 0 0 0 1px #cbd5e1;
+  box-shadow: inset 0 0 0 1px var(--float-line-strong);
   border-radius: 4px;
 }
 
 .ng-ink-palette-value > input {
   width: 76px;
   padding: 3px 5px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--float-line-strong);
   border-radius: 4px;
+  background: var(--float-bg-2);
   font: inherit;
   color: inherit;
 }
@@ -208,25 +212,4 @@
   position: relative;
   align-self: center;
   width: 30px;
-}
-
-@media (prefers-color-scheme: dark) {
-  .ng-ink-toolbar {
-    background: #1e2633;
-    color: #e1e9f5;
-    box-shadow: inset 0 0 0 1px #45536a;
-  }
-
-  .ng-ink-divider { background: #374459; }
-  .ng-ink-button:hover,
-  .ng-ink-button:focus-visible { background: #334258; }
-  .ng-ink-button:focus-visible { outline-color: #9ac0ff; }
-  .ng-ink-button[data-selected='true']:not(.ng-ink-swatch),
-  .ng-ink-button:active:not(:disabled) { background: #395278; }
-  .ng-ink-button[data-selected='true'],
-  .ng-ink-button[data-id='pin'] { color: #a8ceff; }
-  .ng-ink-button[data-id='close'] { color: #ffa5a5; }
-  .ng-ink-button[data-id='done'],
-  .ng-ink-button[data-feedback='true'] { color: #70dca6; }
-  .ng-ink-palette-value > input { background: #263346; border-color: #56657c; }
 }

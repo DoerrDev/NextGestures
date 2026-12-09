@@ -1,16 +1,17 @@
-:root { color-scheme: light; font-family: system-ui, sans-serif; }
+@import '../skins/float.css';
+:root { font-family: var(--float-font); }
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; user-select: none; }
 body { cursor: crosshair; touch-action: none; }
 #frame, #mask { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #editor, #grips, #tools { position: absolute; }
 #editor { border: 0; }
 #tools { z-index: 2; cursor: default; transform-origin: top left; filter: drop-shadow(0 4px 10px #0006); }
-#grips { z-index: 1; pointer-events: none; outline: 1px solid #3498eb; box-shadow: 0 0 0 1px #172c45aa; }
-.grip { position: absolute; background: white; box-sizing: border-box; border: 1px solid #267cd3; border-radius: 2px; width: 9px; height: 9px; transform: translate(-50%, -50%); }
+#grips { z-index: 1; pointer-events: none; outline: 1px solid var(--float-frame); box-shadow: 0 0 0 1px #172c45aa; }
+.grip { position: absolute; background: var(--float-bg); box-sizing: border-box; border: 1px solid var(--float-frame); border-radius: 2px; width: 9px; height: 9px; transform: translate(-50%, -50%); }
 .grip.nw, .grip.n, .grip.ne { top: 0; }
 .grip.w, .grip.e { top: 50%; }
 .grip.sw, .grip.s, .grip.se { top: 100%; }
 .grip.nw, .grip.w, .grip.sw { left: 0; }
 .grip.n, .grip.s { left: 50%; }
 .grip.ne, .grip.e, .grip.se { left: 100%; }
-#status { position: absolute; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1e293b; color: white; padding: 8px 12px; border-radius: 8px; font-size: 13px; }
+#status { position: absolute; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--float-tip-bg); color: var(--float-tip-text); padding: 8px 12px; border-radius: var(--float-radius-sm); box-shadow: var(--float-shadow); font-size: 13px; }

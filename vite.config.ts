@@ -18,6 +18,7 @@ export default defineConfig({
         toolbar: resolve(__dirname, 'toolbar.html'),
         card: resolve(__dirname, 'card.html'),
         recorder: resolve(__dirname, 'recorder.html'),
+        tray: resolve(__dirname, 'tray.html'),
       },
     },
   },

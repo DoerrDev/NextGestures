@@ -57,6 +57,9 @@ const TABLE: &[(&str, [&str; 3])] = &[
     ("tray.pause", ["暂停手势和快捷键", "暫停手勢和快速鍵", "Pause gestures and hotkeys"]),
     ("tray.pausedTip", ["已暂停", "已暫停", "Paused"]),
     ("tray.quit", ["退出", "結束", "Quit"]),
+    ("tray.screenshot", ["截图", "截圖", "Screenshot"]),
+    ("tray.record", ["录屏", "錄影", "Record screen"]),
+    ("tray.running", ["运行中", "執行中", "Running"]),
     ("toast.paused", ["手势和快捷键已暂停", "手勢和快速鍵已暫停", "Gestures and hotkeys paused"]),
     ("toast.resumed", ["手势和快捷键已恢复", "手勢和快速鍵已恢復", "Gestures and hotkeys resumed"]),
     (

@@ -7,6 +7,7 @@
 import { appearanceCss, parseAppearance, ENABLED_KEY, type Appearance } from './appearance'
 import { NO_EFFECTS, parseEffects, type SkinEffects } from './effects'
 import { sanitizeCss } from './sanitize'
+import { persistFloatSkin } from './float'
 
 export type Tone = 'light' | 'dark'
 export type ThemeMode = 'system' | Tone
@@ -197,6 +198,7 @@ export function applySkin(skinId: string, css: string, tone: Tone, persist = tru
   const guard = styleEl(GUARD_ID)
   if (guard.textContent !== GUARD) guard.textContent = GUARD
   if (!persist) return
+  persistFloatSkin(safe, tone)
   try {
     localStorage.setItem(CACHE, JSON.stringify({ skinId, css: safe, tone }))
   } catch {

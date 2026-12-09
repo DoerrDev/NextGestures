@@ -171,3 +171,43 @@
   0%, 100% { box-shadow: 0 0 0 1px var(--accent-line); }
   50%      { box-shadow: 0 0 0 1px var(--accent-soft); }
 }
+
+/* ── 浮层（托盘菜单、标注工具栏、录屏条、截图选区）──
+   和主窗口同一套图纸语言：四角定位标记、等宽小标签、选中项左侧一道刻线；录屏框待机是虚线，录制时变实线并明灭。 */
+[data-float='tray'] .tm,
+[data-float] .ng-ink-toolbar,
+[data-float] .record-toolbar {
+  background-image:
+    linear-gradient(var(--gr-tick), var(--gr-tick)), linear-gradient(var(--gr-tick), var(--gr-tick)),
+    linear-gradient(var(--gr-tick), var(--gr-tick)), linear-gradient(var(--gr-tick), var(--gr-tick)),
+    linear-gradient(var(--gr-tick), var(--gr-tick)), linear-gradient(var(--gr-tick), var(--gr-tick)),
+    linear-gradient(var(--gr-tick), var(--gr-tick)), linear-gradient(var(--gr-tick), var(--gr-tick));
+  background-repeat: no-repeat;
+  background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px;
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+}
+[data-float='tray'] .tm { box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-lg); }
+[data-float] .tm-status {
+  border-radius: 0;
+  font-family: var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+[data-float] .tm-ver { font-family: var(--display); }
+[data-float] .tm-item:hover,
+[data-float] .tm-item.tm-focus { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--accent); }
+[data-float] .tm-switch,
+[data-float] .tm-switch::after { border-radius: 1px; }
+[data-float] .tm-item[aria-checked='true'] .tm-switch { background: var(--gr-switch); }
+[data-float] .ng-ink-tip { border-radius: 0; font-family: var(--display); box-shadow: inset 2px 0 0 var(--accent); }
+[data-float] .ng-ink-button[data-selected='true']:not(.ng-ink-swatch) { box-shadow: inset 0 -2px 0 var(--accent); }
+[data-float] .record-border { border-style: dashed; border-color: var(--gr-tick); }
+[data-float] .record-border[data-phase='recording'] { border-style: solid; border-color: var(--accent); animation: gr-float-led 2s ease-in-out infinite; }
+@keyframes gr-float-led {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}
+[data-float] .grip { border-radius: 0; background: var(--accent); border-color: var(--surface); }
+[data-float] #status { border-radius: 0; font-family: var(--display); box-shadow: inset 2px 0 0 var(--accent), var(--shadow-lg); }

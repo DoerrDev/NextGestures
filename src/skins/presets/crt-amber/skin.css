@@ -165,3 +165,40 @@
   0%, 100% { box-shadow: inset 0 0 30px -10px rgba(0, 0, 0, 0.6), 0 0 16px -8px var(--accent-line); }
   50%      { box-shadow: inset 0 0 30px -10px rgba(0, 0, 0, 0.6), 0 0 30px -6px var(--accent-line); }
 }
+
+/* ── 浮层（托盘菜单、标注工具栏、录屏条、截图选区）──
+   一小块显像管：扫描线、四角暗角、文字带一点荧光；悬停项像被电子束多扫了几遍。 */
+[data-float='tray'] .tm,
+[data-float] .ng-ink-toolbar,
+[data-float] .record-toolbar { background-image: var(--am-vignette), var(--am-tube), var(--am-scan); }
+[data-float='tray'] .tm { box-shadow: 0 0 0 1px var(--line-strong), inset 0 0 24px -10px rgba(0, 0, 0, 0.6), var(--shadow-lg); }
+[data-float] .tm-name,
+[data-float] .tm-status,
+[data-float] .tm-ver { font-family: var(--display); }
+[data-float] .tm-name,
+[data-float] .tm-status { text-shadow: var(--am-bloom); }
+[data-float] .tm-status { color: var(--accent); background: var(--accent-soft); border-radius: var(--r); }
+[data-float] .tm-status::before { box-shadow: 0 0 6px var(--accent); animation: am-float-blink 1.6s steps(2, jump-none) infinite; }
+[data-float] .tm[data-paused] .tm-status::before { animation: none; box-shadow: none; }
+@keyframes am-float-blink {
+  50% { opacity: 0.25; }
+}
+[data-float] .tm-item { transition: background-color 0.3s ease, box-shadow 0.3s ease; }
+[data-float] .tm-item:hover,
+[data-float] .tm-item.tm-focus {
+  background: var(--accent-soft);
+  color: var(--accent);
+  text-shadow: var(--am-bloom);
+  box-shadow: inset 0 0 14px -4px var(--accent-line);
+}
+[data-float] .tm-item[aria-checked='true'] .tm-switch { background: var(--am-switch); box-shadow: 0 0 8px -1px var(--accent-line); }
+[data-float] .ng-ink-tip { font-family: var(--display); text-shadow: var(--am-bloom); }
+[data-float] .ng-ink-button[data-selected='true']:not(.ng-ink-swatch) { box-shadow: inset 0 0 10px -3px var(--accent-line); }
+[data-float] .record-actions .primary { text-shadow: 0 0 4px rgba(255, 255, 255, 0.4); }
+[data-float] .record-border { border-color: var(--accent-line); }
+[data-float] .record-border[data-phase='recording'] { animation: am-float-warm 3.2s ease-in-out infinite; }
+@keyframes am-float-warm {
+  0%, 100% { box-shadow: inset 0 0 10px -4px var(--float-rec); }
+  50%      { box-shadow: inset 0 0 22px -2px var(--float-rec); }
+}
+[data-float] #status { font-family: var(--display); background: var(--surface-2); color: var(--accent); text-shadow: var(--am-bloom); box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-lg); }

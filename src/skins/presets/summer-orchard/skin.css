@@ -162,3 +162,34 @@
   0%, 100% { box-shadow: 0 0 0 2px var(--accent), 4px 4px 0 var(--so-sun); }
   50%      { box-shadow: 0 0 0 2px var(--so-sun), 4px 4px 0 var(--accent); }
 }
+
+/* ── 浮层（托盘菜单、标注工具栏、录屏条、截图选区）──
+   深色粗轮廓 + 往右下错开的硬阴影，悬停项是一块柠檬黄，按下会弹一下。 */
+[data-float='tray'] .tm { box-shadow: 0 0 0 1.5px var(--so-ink), 5px 5px 0 var(--so-ink); }
+[data-float] .ng-ink-toolbar { box-shadow: inset 0 0 0 1.5px var(--so-ink); }
+[data-float] .record-toolbar { border-color: var(--so-ink); box-shadow: inset 0 0 0 0.5px var(--so-ink); }
+[data-float] .tm-status { color: #2a2522; background: var(--so-sun); box-shadow: 0 0 0 1.5px var(--so-ink); }
+[data-float] .tm[data-paused] .tm-status { background: var(--surface-2); color: var(--text-2); }
+[data-float] .tm-item { transition: transform 0.28s var(--so-spring), background-color 0.12s ease; }
+[data-float] .tm-item:hover,
+[data-float] .tm-item.tm-focus { background: var(--so-sun-soft); }
+[data-float] .tm-item:active { transform: scale(0.97); transition-duration: 0.06s; }
+[data-float] .tm-item:hover svg,
+[data-float] .tm-item.tm-focus svg { color: var(--accent); transform: rotate(-8deg); transition: transform 0.28s var(--so-spring); }
+[data-float] .tm-switch { box-shadow: 0 0 0 1.5px var(--so-ink); }
+[data-float] .tm-switch::after { transition: transform 0.3s var(--so-spring); }
+[data-float] .tm-item[aria-checked='true'] .tm-switch { background: var(--so-leaf); }
+[data-float] .tm-item[aria-checked='true'] .tm-switch::after { background: #ffffff; }
+[data-float] .ng-ink-button { transition: transform 0.28s var(--so-spring), background-color 0.12s ease; }
+[data-float] .ng-ink-button:active:not(:disabled) { transform: scale(0.9); transition-duration: 0.06s; }
+[data-float] .ng-ink-button[data-selected='true']:not(.ng-ink-swatch) { background: var(--so-sun-soft); box-shadow: inset 0 0 0 1.5px var(--so-ink); }
+[data-float] .ng-ink-tip { background: var(--so-sun); color: #2a2522; box-shadow: inset 0 0 0 1.5px #2a2522; }
+[data-float] .record-actions .primary { box-shadow: inset 0 0 0 1.5px var(--so-ink), inset 0 -3px 0 rgba(0, 0, 0, 0.25); }
+[data-float] .record-options button[aria-pressed='true'] { background: var(--so-sun); color: #2a2522; box-shadow: inset 0 0 0 1.5px var(--so-ink); }
+[data-float] .record-border[data-phase='recording'] { animation: so-float-rec 2.4s ease-in-out infinite; }
+@keyframes so-float-rec {
+  0%, 100% { border-color: var(--float-rec); }
+  50%      { border-color: var(--so-sun); }
+}
+[data-float] .grip { background: var(--so-sun); border: 1.5px solid #2a2522; border-radius: 50%; }
+[data-float] #status { background: var(--so-sun); color: #2a2522; box-shadow: 0 0 0 1.5px #2a2522, 3px 3px 0 #2a2522; }

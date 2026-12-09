@@ -6,6 +6,9 @@ import { fetchImage, position, uploadImage, type Monitor, type Rect } from '../c
 import { clamp, contains, dragRectangle, intersection, resize, type Edge, type Point } from './geometry'
 import { initLang } from '../langInit'
 import './style.css'
+import { initFloatSkin } from '../skins/float'
+
+initFloatSkin('capture')
 
 interface Target { id: number; rect: Rect }
 interface ElementTarget { priority: number; rect: Rect }

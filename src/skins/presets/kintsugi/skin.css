@@ -235,3 +235,34 @@
 .nv .tg.on::after {
   background: var(--on-accent);
 }
+
+/* ── 浮层（托盘菜单、标注工具栏、录屏条、截图选区）──
+   釉面高光 + 一道金缮线：托盘菜单顶边一线金，悬停项左侧描金；录制时金框缓慢呼吸。 */
+[data-float='tray'] .tm {
+  background-image:
+    linear-gradient(90deg, transparent 6%, var(--kg-mid) 24%, var(--kg-hi) 50%, var(--kg-mid) 76%, transparent 94%),
+    var(--kg-glaze);
+  background-repeat: no-repeat;
+  background-size: 100% 2px, 100% 100%;
+}
+[data-float] .ng-ink-toolbar,
+[data-float] .record-toolbar { background-image: var(--kg-glaze); }
+[data-float] .tm-name { font-family: var(--display); letter-spacing: 0.02em; }
+[data-float] .tm-status { color: var(--kg-mid); background: var(--accent-soft); }
+[data-float] .tm-item:hover,
+[data-float] .tm-item.tm-focus { box-shadow: inset 2px 0 0 var(--kg-mid); }
+[data-float] .tm-item:hover svg,
+[data-float] .tm-item.tm-focus svg { color: var(--kg-mid); filter: drop-shadow(0 0 3px var(--kg-glow)); }
+[data-float] .tm-item[aria-checked='true'] .tm-switch { background: var(--kg-btn); box-shadow: var(--kg-btn-edge); }
+[data-float] .tm-sep { background: linear-gradient(90deg, transparent, var(--line) 20%, var(--line) 80%, transparent); }
+[data-float] .ng-ink-tip { box-shadow: inset 0 -2px 0 var(--kg-mid); }
+[data-float] .ng-ink-button[data-selected='true']:not(.ng-ink-swatch) { box-shadow: inset 0 0 0 1px var(--kg-mid); }
+[data-float] .record-actions .primary { background: var(--kg-btn); color: var(--on-accent); box-shadow: var(--kg-btn-edge); }
+[data-float] .record-border { border-color: var(--kg-mid); }
+[data-float] .record-border[data-phase='recording'] { border-color: var(--kg-hi); animation: kg-float-breathe 3.8s ease-in-out infinite; }
+@keyframes kg-float-breathe {
+  0%, 100% { box-shadow: inset 0 0 0 1px var(--kg-glow); }
+  50%      { box-shadow: inset 0 0 14px 2px var(--kg-glow); }
+}
+[data-float] .grip { background: var(--kg-hi); border-color: var(--kg-mid); border-radius: 50%; }
+[data-float] #status { box-shadow: var(--shadow-lg), inset 0 -2px 0 var(--kg-mid); }

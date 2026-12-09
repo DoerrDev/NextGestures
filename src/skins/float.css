@@ -1,0 +1,55 @@
+/*
+ * 浮层令牌：托盘菜单、截图框选、标注工具栏、贴图、录屏条共用。
+ * 每个令牌先取皮肤里同义的主窗口变量（老皮肤不用改也能带过来），没有再用这里的默认值。
+ * 写在 :where() 里优先级为 0，皮肤在 :root 或 :root[data-theme] 里直接写 --float-* 就能覆盖。
+ */
+:where(:root) {
+  color-scheme: light;
+  --float-bg: var(--surface, #ffffff);
+  --float-bg-2: var(--surface-2, #eef2f7);
+  --float-hover: var(--hover, #eef2f7);
+  --float-active: var(--subtle-2, #cbdef5);
+  --float-line: var(--line, #e3e8ef);
+  --float-line-strong: var(--line-strong, #cbd5e1);
+  --float-text: var(--text, #2b3648);
+  --float-text-2: var(--text-3, #5b6b82);
+  --float-accent: var(--accent, #1d64d2);
+  --float-accent-soft: var(--accent-soft, #dbeafe);
+  --float-on-accent: var(--on-accent, #ffffff);
+  --float-ok: var(--ok, #169650);
+  --float-danger: var(--danger, #c83c3c);
+  /* 录制按钮和录制中的边框；不跟皮肤的 --danger，保证白字清晰 */
+  --float-rec: #ba2c2f;
+  --float-on-rec: #ffffff;
+  /* 截图选区、贴图选中、录屏待开始的边框 */
+  --float-frame: var(--accent, #2983e8);
+  /* 提示气泡（工具提示、截图状态、贴图缩放比例） */
+  --float-tip-bg: var(--text, #1e293b);
+  --float-tip-text: var(--surface, #ffffff);
+  --float-radius: var(--r-lg, 10px);
+  --float-radius-sm: var(--r, 6px);
+  --float-shadow: var(--shadow-lg, 0 10px 28px -6px rgb(15 23 42 / 28%), 0 2px 6px rgb(15 23 42 / 10%));
+  --float-font: var(--sans, 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei UI', 'PingFang SC', sans-serif);
+}
+
+:where(:root[data-theme='dark']) {
+  color-scheme: dark;
+  --float-bg: var(--surface, #1e2633);
+  --float-bg-2: var(--surface-2, #263346);
+  --float-hover: var(--hover, #334258);
+  --float-active: var(--subtle-2, #395278);
+  --float-line: var(--line, #374459);
+  --float-line-strong: var(--line-strong, #56657c);
+  --float-text: var(--text, #e1e9f5);
+  --float-text-2: var(--text-3, #a7b4c8);
+  --float-accent: var(--accent, #a8ceff);
+  --float-accent-soft: var(--accent-soft, #395278);
+  --float-on-accent: var(--on-accent, #0f1115);
+  --float-ok: var(--ok, #70dca6);
+  --float-danger: var(--danger, #ffa5a5);
+  --float-rec: #b92d33;
+  --float-frame: var(--accent, #4f9cf0);
+  --float-tip-bg: var(--text, #0b0f16);
+  --float-tip-text: var(--surface, #ffffff);
+  --float-shadow: var(--shadow-lg, 0 12px 32px -6px rgb(0 0 0 / 60%), 0 2px 6px rgb(0 0 0 / 35%));
+}

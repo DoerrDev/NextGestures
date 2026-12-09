@@ -1,4 +1,5 @@
-:root { color-scheme: light; font-family: system-ui, sans-serif; }
+@import '../skins/float.css';
+:root { font-family: var(--float-font); }
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; user-select: none; }
 .pin { touch-action: none; cursor: grab; }
 #picture { position: absolute; inset: 0; overflow: hidden; }
@@ -18,10 +19,10 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   transition: box-shadow .12s ease-out;
 }
 .selected #outline {
-  box-shadow: inset 0 0 0 1px rgb(30 144 255 / 100%), inset 0 0 8px 2px rgb(30 144 255 / 55%);
+  box-shadow: inset 0 0 0 1px var(--float-frame), inset 0 0 8px 2px color-mix(in srgb, var(--float-frame) 55%, transparent);
 }
-#zoom { position: absolute; left: 6px; top: 6px; min-width: 52px; border-radius: 5px; line-height: 26px; text-align: center; color: white; background: #202832ee; font-size: 14px; pointer-events: none; }
-#error { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); background: #1e293b; color: white; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+#zoom { position: absolute; left: 6px; top: 6px; min-width: 52px; border-radius: 5px; line-height: 26px; text-align: center; color: var(--float-tip-text); background: color-mix(in srgb, var(--float-tip-bg) 93%, transparent); font-size: 14px; pointer-events: none; }
+#error { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); background: var(--float-tip-bg); color: var(--float-tip-text); padding: 6px 10px; border-radius: var(--float-radius-sm); font-size: 13px; }
 #toolbar { transform-origin: top left; }
 
 #resize-handles {

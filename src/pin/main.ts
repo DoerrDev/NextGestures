@@ -5,6 +5,9 @@ import { fetchImage, uploadImage, position, type Rect, type Monitor } from '../c
 import { clamp } from '../capture/geometry'
 import { renderText } from './text'
 import './style.css'
+import { initFloatSkin } from '../skins/float'
+
+initFloatSkin('pin')
 
 interface View { zoom: number; alpha: number; folded: boolean; shapes: Shape[] }
 interface Init { host?: Rect; url?: string; text?: string; rtf?: number[]; view: View; rect: Rect; monitor: Monitor }

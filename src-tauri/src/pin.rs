@@ -722,10 +722,15 @@ pub struct ToolbarPayload {
     scale: f64,
 }
 
+/// 贴图工具栏的 CSS 尺寸，必须和前端 toolbarSize('pin') 一致（src/toolbar/layout.test.ts 会核对），
+/// 窗口比工具栏窄时右边会被切掉一截。
+pub const TOOLBAR_CSS_SIZE: (f64, f64) = (380.0, 74.0);
+
 fn toolbar_position(pin: Rect, work: Rect, dpi: f64) -> (Rect, f64) {
-    let scale = dpi.min(((f64::from(work.w) - 16.0) / 376.0).max(0.1));
-    let w = (376.0 * scale).round() as u32;
-    let h = (74.0 * scale).round() as u32;
+    let (css_w, css_h) = TOOLBAR_CSS_SIZE;
+    let scale = dpi.min(((f64::from(work.w) - 16.0) / css_w).max(0.1));
+    let w = (css_w * scale).round() as u32;
+    let h = (css_h * scale).round() as u32;
     let gap = (8.0 * scale).round() as i32;
     let x = (pin.x + (pin.w as i32 - w as i32) / 2)
         .clamp(work.x, (work.right() - w as i32).max(work.x));

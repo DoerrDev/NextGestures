@@ -1,6 +1,6 @@
 import { appearanceGuide } from './appearance'
 import { getLang } from '../i18n'
-import { SKIN_HOOKS } from './hooks'
+import { FLOAT_HOOKS, FLOAT_VARS, SKIN_HOOKS } from './hooks'
 import { BRUSH_IDS, MAX_LIFETIME, type BrushId } from './brushes'
 import { presetTrails } from './presets'
 
@@ -30,6 +30,8 @@ const VARS: [string, string, string, string][] = [
 
 const vars = (col: 1 | 2 | 3) => VARS.map((v) => `${v[0].padEnd(48)}${v[col]}`).join('\n')
 const hooks = (col: 1 | 2 | 3) => SKIN_HOOKS.map((v) => `${v[0].padEnd(40)}${v[col]}`).join('\n')
+const floatVars = (col: 1 | 2 | 3) => FLOAT_VARS.map((v) => `${v[0].padEnd(48)}${v[col]}`).join('\n')
+const floatHooks = (col: 1 | 2 | 3) => FLOAT_HOOKS.map((v) => `${v[0].padEnd(48)}${v[col]}`).join('\n')
 
 const ZH_CN = (dir: string, style: string) => `你是一名 UI 设计师，请为桌面应用 NextGestures（鼠标手势工具，Tauri + React）设计一套皮肤。
 
@@ -73,6 +75,15 @@ ${vars(1)}
 
 ## 可以加样式的组件（这些选择器会长期保持不变）
 ${hooks(1)}
+
+## 浮层窗口（托盘菜单、截图、标注工具栏、贴图、录屏条）
+这些小窗口不加载主窗口样式，只认下面的 --float-* 令牌。不写也行：它们默认取你在 :root 里写的 --surface、--accent、--text 等变量。
+想单独定制，就在 :root（和 :root[data-theme='dark']）里写 --float-*；要给浮层加专门的样式，选择器必须以 [data-float] 开头，
+例如 [data-float='tray'] .tm { ... }，这类规则只在浮层生效，不影响主窗口。浮层窗口是透明的，不要给 html/body 设背景。
+${floatVars(1)}
+
+可以加样式的浮层组件：
+${floatHooks(1)}
 
 ## 特效（写在 skin.json 的 effects 里，由程序实现，只能选种类和调参数）
 click        点击按钮时的涟漪。{ "type": "ripple", "color": 颜色 }，也可以简写成 "ripple"
@@ -130,6 +141,15 @@ ${vars(2)}
 ## 可以加樣式的元件（這些選擇器會長期保持不變）
 ${hooks(2)}
 
+## 浮動視窗（系統匣選單、截圖、標註工具列、貼圖、錄影條）
+這些小視窗不載入主視窗樣式，只認下面的 --float-* 令牌。不寫也可以：它們預設取你在 :root 裡寫的 --surface、--accent、--text 等變數。
+想單獨自訂，就在 :root（和 :root[data-theme='dark']）裡寫 --float-*；要給浮動視窗加專屬樣式，選擇器必須以 [data-float] 開頭，
+例如 [data-float='tray'] .tm { ... }，這類規則只在浮動視窗生效，不影響主視窗。浮動視窗是透明的，不要給 html/body 設背景。
+${floatVars(2)}
+
+可以加樣式的浮動視窗元件：
+${floatHooks(2)}
+
 ## 特效（寫在 skin.json 的 effects 裡，由程式實作，只能選種類和調參數）
 click        點擊按鈕時的漣漪。{ "type": "ripple", "color": 顏色 }，也可以簡寫成 "ripple"
 background   內容區的動態背景，畫在卡片下面。
@@ -185,6 +205,16 @@ ${vars(3)}
 
 ## Components you can style (these selectors are kept stable)
 ${hooks(3)}
+
+## Floating windows (tray menu, screenshot, annotation toolbar, pinned images, recording bar)
+These small windows don't load the main window styles; they only read the --float-* tokens below. You can skip them:
+by default they reuse --surface, --accent, --text and the other variables you set in :root.
+To tune them separately, set --float-* in :root (and :root[data-theme='dark']). Rules just for these windows must start with
+[data-float], e.g. [data-float='tray'] .tm { ... }; they never affect the main window. These windows are transparent, so don't give html/body a background.
+${floatVars(3)}
+
+Floating components you can style:
+${floatHooks(3)}
 
 ## Effects (in "effects" in skin.json; built into the app, you only pick a type and tune it)
 click        ripple when a button is clicked. { "type": "ripple", "color": color }, or just "ripple"

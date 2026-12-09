@@ -172,3 +172,48 @@
   background-position: 0 0, 24px calc(100% - 24px), 80px calc(100% - 42px);
 }
 .hero.rec { box-shadow: 0 0 0 2px var(--ba-red), 6px 6px 0 var(--ba-yellow); }
+
+/* ── 浮层（托盘菜单、标注工具栏、录屏条、截图选区）──
+   粗黑框、直角、红黄蓝三色条；悬停项是一块色面，没有圆角和渐变。 */
+[data-float='tray'] .tm {
+  border-radius: 0;
+  background-image: linear-gradient(90deg, var(--ba-red) 0 33.3%, var(--ba-yellow) 33.3% 66.6%, var(--ba-blue) 66.6%);
+  background-repeat: no-repeat;
+  background-size: 100% 6px;
+  box-shadow: 0 0 0 2px var(--ba-ink), 6px 6px 0 var(--ba-ink);
+}
+[data-float] .ng-ink-toolbar { border-radius: 0; box-shadow: inset 0 0 0 2px var(--ba-ink); }
+[data-float] .record-toolbar { border-radius: 0; border-color: var(--ba-ink); box-shadow: inset 0 3px 0 var(--ba-yellow); }
+[data-float] .tm-head { padding-top: 10px; }
+[data-float] .tm-logo { border-radius: 50%; }
+[data-float] .tm-name { font-family: var(--display); text-transform: uppercase; letter-spacing: 0.04em; }
+[data-float] .tm-status { border-radius: 0; background: var(--ba-blue); color: #ffffff; }
+[data-float] .tm[data-paused] .tm-status { background: var(--ba-yellow); color: #111111; }
+[data-float] .tm-sep { height: 2px; background: var(--ba-ink); }
+[data-float] .tm-item { border-radius: 0; }
+[data-float] .tm-item:hover,
+[data-float] .tm-item.tm-focus { background: var(--ba-yellow); color: #111111; }
+[data-float] .tm-item:hover svg,
+[data-float] .tm-item.tm-focus svg { color: #111111; }
+[data-float] .tm-quit:hover,
+[data-float] .tm-quit.tm-focus { background: var(--ba-red); color: #ffffff; }
+[data-float] .tm-quit:hover svg,
+[data-float] .tm-quit.tm-focus svg { color: #ffffff; }
+[data-float] .tm-switch,
+[data-float] .tm-switch::after { border-radius: 0; }
+[data-float] .tm-switch { box-shadow: inset 0 0 0 1.5px var(--ba-ink); background: var(--surface); }
+[data-float] .tm-switch::after { background: var(--ba-ink); box-shadow: none; }
+[data-float] .tm-item[aria-checked='true'] .tm-switch { background: var(--ba-red); }
+[data-float] .tm-item[aria-checked='true'] .tm-switch::after { background: #ffffff; }
+[data-float] .ng-ink-button,
+[data-float] .ng-ink-tip { border-radius: 0; }
+[data-float] .ng-ink-button[data-selected='true']:not(.ng-ink-swatch) { background: var(--ba-yellow); color: #111111; }
+[data-float] .ng-ink-tip { background: var(--ba-ink); color: var(--ba-paper); box-shadow: inset 4px 0 0 var(--ba-yellow); }
+[data-float] .record-toolbar button,
+[data-float] .record-options { border-radius: 0; }
+[data-float] .record-actions .primary { background: var(--ba-red); box-shadow: inset 0 0 0 2px var(--ba-ink); }
+[data-float] .record-options button[aria-pressed='true'] { background: var(--ba-blue); color: #ffffff; box-shadow: none; }
+[data-float] .record-border { border-color: var(--ba-blue); }
+[data-float] .record-border[data-phase='recording'] { border-color: var(--ba-red); }
+[data-float] .grip { border-radius: 0; background: var(--ba-yellow); border: 1.5px solid #111111; }
+[data-float] #status { border-radius: 0; background: var(--ba-ink); color: var(--ba-paper); box-shadow: inset 6px 0 0 var(--ba-yellow); }

@@ -29,9 +29,39 @@ export const SKIN_HOOKS: [string, string, string, string][] = [
   ['.sp-card / .sp-row', '设置分组卡片 / 设置行', '設定分組卡片 / 設定列', 'settings group card / settings row'],
 ]
 
+/**
+ * 浮层窗口（托盘菜单、截图、标注工具栏、贴图、录屏条）的令牌：[变量, 简体, 繁体, 英文]。
+ * 默认值和映射在 float.css，括号里是没写时沿用的主窗口变量。
+ */
+export const FLOAT_VARS: [string, string, string, string][] = [
+  ['--float-bg / --float-bg-2', '浮层背景 / 次级底色（← --surface / --surface-2）', '浮動視窗背景 / 次級底色（← --surface / --surface-2）', 'panel / secondary background (← --surface / --surface-2)'],
+  ['--float-hover / --float-active', '悬停 / 按下（← --hover / --subtle-2）', '懸停 / 按下（← --hover / --subtle-2）', 'hover / pressed (← --hover / --subtle-2)'],
+  ['--float-line / --float-line-strong', '分隔线 / 边框（← --line / --line-strong）', '分隔線 / 邊框（← --line / --line-strong）', 'dividers / borders (← --line / --line-strong)'],
+  ['--float-text / --float-text-2', '文字 / 次要文字（← --text / --text-3）', '文字 / 次要文字（← --text / --text-3）', 'text / secondary text (← --text / --text-3)'],
+  ['--float-accent / --float-accent-soft / --float-on-accent', '强调色 / 选中底色 / 强调色上的文字（← --accent …）', '強調色 / 選取底色 / 強調色上的文字（← --accent …）', 'accent / selected background / text on accent (← --accent …)'],
+  ['--float-ok / --float-danger', '完成 / 关闭、退出（← --ok / --danger）', '完成 / 關閉、結束（← --ok / --danger）', 'done / close, quit (← --ok / --danger)'],
+  ['--float-rec / --float-on-rec', '录制按钮和录制中边框 / 按钮文字', '錄製按鈕和錄製中邊框 / 按鈕文字', 'record button and recording border / its text'],
+  ['--float-frame', '截图选区、贴图选中、录屏边框（← --accent）', '截圖選區、貼圖選取、錄影邊框（← --accent）', 'screenshot selection, selected pin, recording frame (← --accent)'],
+  ['--float-tip-bg / --float-tip-text', '提示气泡（← --text / --surface 反色）', '提示氣泡（← --text / --surface 反色）', 'tooltips and status bubbles (← inverted --text / --surface)'],
+  ['--float-radius / --float-radius-sm', '大 / 小圆角（← --r-lg / --r）', '大 / 小圓角（← --r-lg / --r）', 'large / small radius (← --r-lg / --r)'],
+  ['--float-shadow / --float-font', '浮层阴影 / 字体（← --shadow-lg / --sans）', '浮層陰影 / 字型（← --shadow-lg / --sans）', 'shadow / font (← --shadow-lg / --sans)'],
+]
+
+/** 浮层窗口里对皮肤公开的选择器，同样是对外承诺（skins.test.ts 会检查它们还在各自的样式表里） */
+export const FLOAT_HOOKS: [string, string, string, string][] = [
+  ["[data-float='tray'] .tm", '托盘菜单', '系統匣選單', 'tray menu'],
+  ['.tm-head / .tm-status', '托盘菜单头部 / 运行状态', '系統匣選單標頭 / 執行狀態', 'tray menu header / running status'],
+  ['.tm-item / .tm-switch / .tm-quit', '菜单项 / 开关 / 退出项', '選單項目 / 開關 / 結束項目', 'menu item / switch / quit item'],
+  ['.ng-ink-toolbar / .ng-ink-button', '截图、贴图的标注工具栏 / 工具按钮', '截圖、貼圖的標註工具列 / 工具按鈕', 'annotation toolbar / tool button'],
+  ['.ng-ink-tip', '工具栏提示', '工具列提示', 'toolbar tooltip'],
+  ['.record-toolbar / .record-actions .primary', '录屏条 / 开始录制按钮', '錄影條 / 開始錄製按鈕', 'recording bar / record button'],
+  ['.record-border', '录屏区域边框', '錄影區域邊框', 'recording region frame'],
+  ['.grip / #status', '截图选区拖拽点 / 截图提示', '截圖選區拖曳點 / 截圖提示', 'selection handles / screenshot status'],
+]
+
 /** 选择器里出现的所有 class 名，测试用 */
-export function hookClasses(): string[] {
+export function hookClasses(hooks = SKIN_HOOKS): string[] {
   const out = new Set<string>()
-  for (const [sel] of SKIN_HOOKS) for (const m of sel.matchAll(/\.([a-z][\w-]*)/g)) out.add(m[1])
+  for (const [sel] of hooks) for (const m of sel.matchAll(/\.([a-z][\w-]*)/g)) out.add(m[1])
   return [...out]
 }

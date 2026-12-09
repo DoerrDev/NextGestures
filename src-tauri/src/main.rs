@@ -22,9 +22,13 @@ mod recorder;
 mod settings_window;
 mod skins;
 mod state;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod tray_menu;
 
 use tauri::image::Image;
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, MenuItem};
+#[cfg(target_os = "macos")]
+use tauri::menu::{Menu, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Emitter, Manager, RunEvent, WindowEvent, Wry};
 
@@ -122,6 +126,7 @@ fn main() {
         .manage(state)
         .manage(settings_window::Lifecycle::default())
         .manage(overlay::Overlay::default())
+        .manage(tray_menu::TrayMenu::default())
         .invoke_handler(tauri::generate_handler![
             capture::capture_init,
             capture::capture_attach,
@@ -205,6 +210,10 @@ fn main() {
             skins::skins_stamp,
             skins::delete_skin,
             skins::open_skins_folder,
+            tray_menu::tray_menu_ready,
+            tray_menu::tray_menu_show,
+            tray_menu::tray_menu_hide,
+            tray_menu::tray_menu_pick,
         ])
         .setup(move |app| {
             // 纯托盘应用：不在 Dock 显示图标
@@ -321,32 +330,37 @@ pub fn refresh_tray_texts(app: &AppHandle) {
 
 fn build_tray(app: &mut App) -> tauri::Result<()> {
     let paused = app.state::<AppState>().paused();
-    let open = MenuItem::with_id(app, "settings", i18n::t("tray.settings"), true, None::<&str>)?;
-    let pause = CheckMenuItem::with_id(app, "pause", i18n::t("tray.pause"), true, paused, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", i18n::t("tray.quit"), true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &pause, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let builder = TrayIconBuilder::with_id(TRAY_ID).icon(tray_icon(paused)).tooltip(tray_tooltip(paused));
 
-    app.manage(TrayToggles { open, quit, pause });
-    TrayIconBuilder::with_id(TRAY_ID)
-        .icon(tray_icon(paused))
-        .tooltip(tray_tooltip(paused))
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(move |app, event| match event.id.as_ref() {
-            "settings" => settings_window::show(app),
-            "pause" => set_enabled(app, app.state::<AppState>().paused()),
-            "quit" => app.exit(0),
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
+    // macOS 菜单栏用系统菜单；Windows 用自绘菜单（tray_menu），好跟着皮肤换样式
+    #[cfg(target_os = "macos")]
+    let builder = {
+        let open = MenuItem::with_id(app, "settings", i18n::t("tray.settings"), true, None::<&str>)?;
+        let pause = CheckMenuItem::with_id(app, "pause", i18n::t("tray.pause"), true, paused, None::<&str>)?;
+        let quit = MenuItem::with_id(app, "quit", i18n::t("tray.quit"), true, None::<&str>)?;
+        let menu = Menu::with_items(app, &[&open, &pause, &PredefinedMenuItem::separator(app)?, &quit])?;
+        app.manage(TrayToggles { open, quit, pause });
+        builder
+            .menu(&menu)
+            .show_menu_on_left_click(false)
+            .on_menu_event(move |app, event| match event.id.as_ref() {
+                "settings" => settings_window::show(app),
+                "pause" => set_enabled(app, app.state::<AppState>().paused()),
+                "quit" => app.exit(0),
+                _ => {}
+            })
+    };
+
+    builder
+        .on_tray_icon_event(|tray, event| match event {
+            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
                 settings_window::show(tray.app_handle());
             }
+            #[cfg(windows)]
+            TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, position, .. } => {
+                tray_menu::open(tray.app_handle(), (position.x.round() as i32, position.y.round() as i32));
+            }
+            _ => {}
         })
         .build(app)?;
     Ok(())

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NO_EFFECTS, parseEffects, safeColor } from './effects'
-import { hookClasses } from './hooks'
+import { FLOAT_HOOKS, FLOAT_VARS, hookClasses } from './hooks'
 import { decodeEscapes, sanitizeCss, unsafeValue } from './sanitize'
 import { parseUserSkin, type RawSkin } from './skins'
 
@@ -94,5 +94,12 @@ describe('public skin hooks', () => {
     const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8')
     const missing = hookClasses().filter((c) => !new RegExp(`\\.${c}(?![\\w-])`).test(css))
     expect(missing).toEqual([])
+  })
+  it('floating window hooks and tokens still exist', () => {
+    const css = ['../tray/style.css', '../toolbar/toolbar.css', '../recorder/styles.css', '../capture/style.css', 'float.css']
+      .map((f) => readFileSync(resolve(__dirname, f), 'utf8')).join('\n')
+    expect(hookClasses(FLOAT_HOOKS).filter((c) => !new RegExp(`\.${c}(?![\w-])`).test(css))).toEqual([])
+    const vars = FLOAT_VARS.flatMap(([v]) => v.split(' / '))
+    expect(vars.filter((v) => !css.includes(v + ':'))).toEqual([])
   })
 })
