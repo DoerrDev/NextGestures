@@ -1,0 +1,24 @@
+{
+  "name": "北欧·燕麦羊毛",
+  "author": "Claude",
+  "description": "北欧冬天的白天：燕麦色、一条织纹毛毯、灰绿的抱枕、桌上一支点着的蜡烛。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#d08a4a" },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "ember",
+    "trailColor": "#f0903a",
+    "trailAccent": "#fff0c8",
+    "trailWidth": 3,
+    "missColor": "#a39888",
+    "hintFont": "system-ui",
+    "hintRadius": 18,
+    "hintShadow": 18,
+    "hintMotion": "fade",
+    "hintColor": "#3a322a",
+    "hintBackground": "#f8f3eaf2",
+    "hintBorder": "#ddd1bd"
+  }
+}

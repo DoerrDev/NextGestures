@@ -1,0 +1,25 @@
+{
+  "name": "琥珀",
+  "author": "Claude",
+  "description": "琥珀色单色显示器：暖光、圆角的显像管、四角微暗，像深夜里还亮着的一台旧电脑。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "#ffb000" },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "tube",
+    "trailColor": "#ffb000",
+    "trailAccent": "#fff0c8",
+    "trailWidth": 3,
+    "missColor": "#a8782f",
+    "hintFont": "monospace",
+    "hintRadius": 8,
+    "hintShadow": 24,
+    "hintMotion": "fade",
+    "hintSize": 16,
+    "hintColor": "#ffc45a",
+    "hintBackground": "#140d05f2",
+    "hintBorder": "#5c3d17"
+  }
+}

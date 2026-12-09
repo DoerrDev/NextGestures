@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 import { APPEARANCE_KEY, ENABLED_KEY } from './appearance'
-import { presetSkins } from './presets'
+import { bundledPresetId, presetSkins } from './presets'
 import { applySkin, DEFAULT_SKIN, parseUserSkin, resolveTone, type Skin, type ThemeMode, type Tone } from './skins'
 
 const MODE_KEY = 'theme'
@@ -49,7 +49,7 @@ export function useSkins(): SkinsState {
   })
   const [skinId, setSkinId] = useState(() => read(SKIN_KEY) || DEFAULT_SKIN)
   const [enabled, setEnabledState] = useState(() => (read(ENABLED_KEY) ?? read('skinEffects')) !== '0')
-  const [userSkins, setUserSkins] = useState<Skin[]>([])
+  const [customSkins, setCustomSkins] = useState<Skin[] | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [dir, setDir] = useState('')
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
@@ -63,9 +63,10 @@ export function useSkins(): SkinsState {
 
   const reload = useCallback(async () => {
     const list = (await api.listSkins()).map(parseUserSkin)
-    setUserSkins(list)
+    const custom = list.filter((skin) => !bundledPresetId(skin.id, skin))
+    setCustomSkins(custom)
     setLoaded(true)
-    return list
+    return custom
   }, [])
 
   useEffect(() => {
@@ -77,11 +78,22 @@ export function useSkins(): SkinsState {
   }, [reload])
 
   const presets = presetSkins()
-  const chosen = [...presets, ...userSkins].find((s) => s.id === skinId)
+  const userSkins = customSkins ?? []
+  const localSelection = userSkins.find((s) => s.id === skinId)
+  // 只在成功读取目录后迁移，避免误把同名且已修改的皮肤切回预设。
+  const migratedId = customSkins && !localSelection ? bundledPresetId(skinId) : undefined
+  const selectedId = migratedId ?? skinId
+  const chosen = localSelection ?? presets.find((s) => s.id === selectedId)
   const active = enabled && chosen && !chosen.error ? chosen : presets[0]
   const tone = resolveTone(active, mode, systemDark)
   // 用户皮肤还没读出来时先保留启动时套上的缓存，免得闪回默认皮肤
   const waiting = enabled && !loaded && skinId.startsWith('user:')
+
+  useEffect(() => {
+    if (!migratedId) return
+    write(SKIN_KEY, migratedId)
+    setSkinId(migratedId)
+  }, [migratedId])
 
   useEffect(() => {
     if (!waiting) applySkin(active.id, active.css, tone)
@@ -98,7 +110,7 @@ export function useSkins(): SkinsState {
       write(MODE_KEY, m)
       setModeState(m)
     },
-    skinId,
+    skinId: selectedId,
     setSkin: (id) => {
       write(SKIN_KEY, id)
       setSkinId(id)

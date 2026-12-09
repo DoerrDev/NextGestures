@@ -1,0 +1,24 @@
+{
+  "name": "早樱",
+  "author": "Claude",
+  "description": "旧纸色的底，深褐的枝，几朵刚开的粉白樱花，安静地开在窗边。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "branch",
+    "trailColor": "#ef9db4",
+    "trailAccent": "#f7cf7a",
+    "trailWidth": 3,
+    "missColor": "#a8999c",
+    "hintFont": "system-ui",
+    "hintRadius": 12,
+    "hintShadow": 14,
+    "hintMotion": "fade",
+    "hintColor": "#3a2c2f",
+    "hintBackground": "#faf5f2ee",
+    "hintBorder": "#e6d6d3"
+  }
+}

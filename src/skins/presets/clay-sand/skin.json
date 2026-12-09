@@ -1,0 +1,24 @@
+{
+  "name": "陶与砂",
+  "author": "Claude",
+  "description": "手作的质感：烧过的深陶侧栏，砂纸般的底，卡片像压在纸上的陶片。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "dust",
+    "trailColor": "#cf8a5e",
+    "trailAccent": "#f6dcb4",
+    "trailWidth": 3,
+    "missColor": "#a89b90",
+    "hintFont": "serif",
+    "hintRadius": 4,
+    "hintShadow": 8,
+    "hintMotion": "slide",
+    "hintColor": "#f3e7d8",
+    "hintBackground": "#4a3328f0",
+    "hintBorder": "#6b4c3c"
+  }
+}

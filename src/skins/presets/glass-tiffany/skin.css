@@ -1,0 +1,177 @@
+/* 彩窗·蒂凡尼 · Lamp Glass
+   设计语言：彩色玻璃的另一种——台灯灯罩。玻璃是乳白的乳光玻璃（不透明、有云状光泽），
+   焊线是细一些的古铜色，图案是规整的菱格；颜色是蜂蜜、橄榄绿、孔雀青这些暖而沉的色；
+   圆角更大，整体是“被灯光从里面照暖”的感觉，和「玫瑰窗」的冷峻透光正相反。 */
+
+:root {
+  --bg: #f4ead6;
+  --mica: #ebdec4;
+  --mica-a: rgba(240, 180, 80, 0.22);
+  --mica-b: rgba(120, 160, 90, 0.12);
+  --surface: #fbf5e8;
+  --surface-2: #f1e6cf;
+  --hover: #efe2c8;
+  --line: #e0d0b0;
+  --line-strong: #6b5638;
+
+  --text: #2f2416;
+  --text-2: #5e4d36;
+  --text-3: #8a785e;
+  --text-4: #bba98c;
+
+  --accent: #2f6f6a;
+  --accent-soft: rgba(47, 111, 106, 0.1);
+  --accent-line: rgba(47, 111, 106, 0.35);
+  --on-accent: #ffffff;
+
+  --ok: #5a7a2a;
+  --warn: #a26a10;
+  --danger: #a83c28;
+  --warn-soft: #f5e5c2;
+  --danger-soft: #f3dacf;
+
+  --c-key: #2f6f6a;
+  --c-url: #3a5f9a;
+  --c-app: #7a4f8a;
+  --c-ai: #a2501f;
+  --c-tool: #5a7a2a;
+
+  --subtle: rgba(80, 55, 20, 0.05);
+  --subtle-2: rgba(80, 55, 20, 0.085);
+  --grid: rgba(80, 55, 20, 0.05);
+  --grid-2: rgba(200, 140, 40, 0.12);
+
+  --r: 8px;
+  --r-lg: 16px;
+  --shadow: 0 0 0 1.5px var(--tf-lead), 0 6px 16px -10px rgba(120, 80, 20, 0.35);
+  --shadow-lg: 0 0 0 2px var(--tf-lead), 0 26px 56px -20px rgba(120, 80, 20, 0.4);
+
+  --display: Georgia, 'Palatino Linotype', 'Noto Serif SC', 'Microsoft YaHei UI', serif;
+
+  --tf-lead: #6b5638;
+  --tf-honey: #e0a43a;
+  --tf-olive: #7f9a46;
+  --tf-teal: #2f6f6a;
+  --tf-opal: radial-gradient(70% 60% at 30% 25%, rgba(255, 255, 255, 0.55), transparent 60%), radial-gradient(60% 70% at 85% 80%, rgba(240, 200, 120, 0.18), transparent 65%);
+  --tf-honey-glass: radial-gradient(90% 120% at 30% 20%, #ffe2a0, #e8ac48 55%, #c98a2a);
+  --tf-olive-glass: radial-gradient(90% 120% at 30% 20%, #c4d68a, #8aa550 55%, #6b8a36);
+  --tf-teal-glass: radial-gradient(90% 120% at 30% 20%, #6fb0a8, #2f7a74 55%, #235f5a);
+  --tf-lattice: url("assets/lattice-light.svg");
+  --tf-lamp: radial-gradient(90% 60% at 50% 0%, rgba(255, 220, 140, 0.35), transparent 70%);
+  --tf-switch: #2f6f6a;
+}
+
+:root[data-theme='dark'] {
+  /* 夜灯：房间暗下来，只有灯罩亮着 */
+  --bg: #1c1610;
+  --mica: #15100b;
+  --mica-a: rgba(240, 170, 60, 0.12);
+  --mica-b: rgba(120, 160, 90, 0.06);
+  --surface: #251d15;
+  --surface-2: #2c2319;
+  --hover: #32281c;
+  --line: #3a2f22;
+  --line-strong: #0a0705;
+
+  --text: #f3e6cc;
+  --text-2: #cdbb9b;
+  --text-3: #9a8a70;
+  --text-4: #645845;
+
+  --accent: #f0b54a;
+  --accent-soft: rgba(240, 181, 74, 0.13);
+  --accent-line: rgba(240, 181, 74, 0.4);
+  --on-accent: #2a1a03;
+
+  --ok: #a8c870;
+  --warn: #f0b54a;
+  --danger: #e8806a;
+  --warn-soft: rgba(240, 181, 74, 0.14);
+  --danger-soft: rgba(232, 128, 106, 0.14);
+
+  --c-key: #f0b54a;
+  --c-url: #7fb0e0;
+  --c-app: #c4a0d8;
+  --c-ai: #f09a6a;
+  --c-tool: #a8c870;
+
+  --subtle: rgba(243, 230, 204, 0.05);
+  --subtle-2: rgba(243, 230, 204, 0.09);
+  --grid: rgba(243, 230, 204, 0.04);
+  --grid-2: rgba(240, 181, 74, 0.1);
+
+  --shadow: 0 0 0 1.5px var(--tf-lead), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 0 0 2px var(--tf-lead), 0 28px 60px -18px rgba(0, 0, 0, 0.75);
+
+  --tf-lead: #0a0705;
+  --tf-opal: radial-gradient(70% 60% at 30% 25%, rgba(255, 210, 130, 0.07), transparent 60%), radial-gradient(60% 70% at 85% 80%, rgba(240, 160, 60, 0.05), transparent 65%);
+  --tf-lattice: url("assets/lattice-dark.svg");
+  --tf-lamp: radial-gradient(90% 60% at 50% 0%, rgba(255, 190, 90, 0.12), transparent 70%);
+  --tf-switch: #b5812a;
+}
+
+/* 侧栏是一面菱格灯罩，内容区顶上有灯光洒下来 */
+.nav { background-image: var(--tf-lattice); box-shadow: inset -1.5px 0 0 var(--tf-lead); }
+.content { background-image: var(--tf-lamp); border-left-color: var(--tf-lead); }
+
+/* 卡片：一块乳光玻璃，表面有云状的光泽 */
+.sp-card,
+.pane,
+.menu,
+.dialog { border-color: var(--tf-lead); background-image: var(--tf-opal); }
+.dialog { box-shadow: var(--shadow-lg); }
+
+/* 导航当前页：一块蜂蜜色的玻璃 */
+.nav .nv { transition: box-shadow 0.3s ease; }
+.nav .nv.on {
+  background: var(--tf-honey-glass);
+  color: #2f2416;
+  box-shadow: 0 0 0 1.5px var(--tf-lead), 0 0 16px -6px rgba(240, 170, 60, 0.8);
+}
+.nav .nv.on::before { background: var(--tf-lead); }
+
+/* 选中行：浅浅的蜂蜜色乳光 */
+.g-row { transition: box-shadow 0.3s ease, background-color 0.3s ease; }
+.g-row.on {
+  background-color: rgba(224, 164, 58, 0.16);
+  background-image: var(--tf-opal);
+  box-shadow: 0 0 0 1.5px var(--tf-lead), 0 4px 14px -8px rgba(200, 130, 30, 0.6);
+}
+
+.sp-tab.on { background: rgba(224, 164, 58, 0.18); color: var(--text); box-shadow: 0 0 0 1.5px var(--tf-lead); }
+
+.search { background: var(--surface); border-color: var(--line-strong); }
+.search:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--tf-olive-glass); color: #1f2a0c; border-color: var(--tf-lead); }
+
+/* 主按钮：孔雀青玻璃 */
+.btn-primary {
+  background: var(--tf-teal-glass);
+  color: #ffffff;
+  border-color: var(--tf-lead);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 3px 10px -5px rgba(30, 90, 85, 0.6);
+  transition: filter 0.25s ease, box-shadow 0.25s ease;
+}
+:root[data-theme='dark'] .btn-primary { background: var(--tf-honey-glass); color: #2a1a03; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 16px -6px rgba(240, 170, 60, 0.8); }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-primary:active { filter: brightness(0.92); }
+.btn-outline { background-color: var(--surface); background-image: var(--tf-opal); border-color: var(--tf-lead); transition: box-shadow 0.25s ease; }
+.btn-outline:hover { box-shadow: 0 0 0 2px var(--accent-soft); }
+
+.seg { border-color: var(--tf-lead); }
+.seg button.on { background: var(--tf-honey-glass); color: #2f2416; box-shadow: 0 0 0 1px var(--tf-lead); }
+.switch.on { background: var(--tf-switch); }
+
+.mask { background: rgba(60, 40, 15, 0.3); }
+:root[data-theme='dark'] .mask { background: rgba(8, 5, 2, 0.6); }
+.toast { background: var(--tf-honey-glass); color: #2f2416; border-color: var(--tf-lead); box-shadow: var(--shadow-lg); }
+
+/* 画布：乳光玻璃灯罩，录制时灯慢慢亮起来又暗下去 */
+.hero { border-color: var(--tf-lead); background-image: var(--tf-opal), var(--tf-lamp); box-shadow: 0 0 0 1.5px var(--tf-lead); }
+.hero.rec { animation: tf-lamp 4s ease-in-out infinite; }
+@keyframes tf-lamp {
+  0%, 100% { box-shadow: 0 0 0 1.5px var(--tf-lead), 0 0 16px -8px rgba(240, 170, 60, 0.6), inset 0 0 30px -20px rgba(240, 170, 60, 0.6); }
+  50%      { box-shadow: 0 0 0 1.5px var(--tf-lead), 0 0 30px -6px rgba(240, 170, 60, 0.75), inset 0 0 50px -16px rgba(240, 170, 60, 0.7); }
+}

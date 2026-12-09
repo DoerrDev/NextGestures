@@ -1,0 +1,25 @@
+{
+  "name": "美术馆·沙龙厅",
+  "author": "Claude",
+  "description": "古典博物馆的展厅：深墨绿的墙，鎏金画框，射灯从画框上方斜斜地打下来。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "#d8b46a" },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "lightpaint",
+    "trailColor": "#e8c070",
+    "trailAccent": "#c8464e",
+    "trailWidth": 3,
+    "missColor": "#7f8a84",
+    "hintFont": "serif",
+    "hintRadius": 2,
+    "hintShadow": 22,
+    "hintMotion": "fade",
+    "hintSize": 18,
+    "hintColor": "#efe6cf",
+    "hintBackground": "#1d2b27f2",
+    "hintBorder": "#c9a65a"
+  }
+}

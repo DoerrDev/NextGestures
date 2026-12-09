@@ -1,0 +1,24 @@
+{
+  "name": "黑色电影·百叶窗",
+  "author": "Claude",
+  "description": "四十年代的黑白片：百叶窗把光切成一条条斜进来，胶片颗粒，只有一点暗红。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "#f2f2f2" },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "smoke",
+    "trailColor": "#b8b8b8",
+    "trailWidth": 4,
+    "missColor": "#6e6e6e",
+    "hintFont": "serif",
+    "hintRadius": 0,
+    "hintShadow": 24,
+    "hintMotion": "fade",
+    "hintSize": 20,
+    "hintColor": "#f2f2f2",
+    "hintBackground": "#0d0d0df2",
+    "hintBorder": "#a8202a"
+  }
+}

@@ -1,0 +1,178 @@
+/* 陶与砂 · Clay & Sand
+   设计语言：手作 / 版画。小圆角、看得见的描边、往右下错开的硬阴影，
+   侧栏是一块烧过的深陶，内容区铺一层很淡的砂纸颗粒，标题用衬线体。 */
+
+:root {
+  --bg: #f4ede3;
+  --mica: #ebe1d4;
+  --mica-a: rgba(232, 190, 160, 0.35);
+  --mica-b: rgba(210, 205, 170, 0.3);
+  --surface: #fbf7f1;
+  --surface-2: #f0e7db;
+  --hover: #ece2d4;
+  --line: #e0d2c1;
+  --line-strong: #c9b7a2;
+
+  --text: #36281f;
+  --text-2: #65544a;
+  --text-3: #95867a;
+  --text-4: #c4b7ab;
+
+  --accent: #a4522f;
+  --accent-soft: #f2dfd3;
+  --accent-line: #ddb39d;
+  --on-accent: #fff8f1;
+
+  --ok: #66853f;
+  --warn: #aa7420;
+  --danger: #ad4036;
+  --warn-soft: #f4e7cf;
+  --danger-soft: #f3dcd6;
+
+  --c-key: #a4522f;
+  --c-url: #477a7c;
+  --c-app: #7b6689;
+  --c-ai: #ad5b6a;
+  --c-tool: #85752b;
+
+  --subtle: rgba(80, 50, 30, 0.05);
+  --subtle-2: rgba(80, 50, 30, 0.09);
+  --grid: rgba(80, 50, 30, 0.05);
+  --grid-2: rgba(80, 50, 30, 0.085);
+
+  --r: 4px;
+  --r-lg: 6px;
+  --shadow: 0 1px 0 rgba(90, 55, 30, 0.08);
+  --shadow-lg: 6px 6px 0 rgba(90, 55, 30, 0.14), 0 18px 40px -16px rgba(60, 35, 20, 0.3);
+
+  --display: Georgia, 'Palatino Linotype', 'Microsoft YaHei UI', 'PingFang SC', serif;
+
+  --cs-offset: rgba(120, 70, 40, 0.16);
+  --cs-nav: #4a3328;
+  --cs-press: #7a3a20;
+  --cs-grain: url("assets/grain.svg");
+  --cs-nav-grain: url("assets/grain-light.svg");
+}
+
+:root[data-theme='dark'] {
+  --bg: #2a221d;
+  --mica: #1c1512;
+  --surface: #332a24;
+  --surface-2: #3a302a;
+  --hover: #40352e;
+  --line: #463a32;
+  --line-strong: #5d4e43;
+
+  --text: #f0e6db;
+  --text-2: #c9b9ab;
+  --text-3: #998a7d;
+  --text-4: #685c52;
+
+  --accent: #e39a72;
+  --accent-soft: rgba(227, 154, 114, 0.15);
+  --accent-line: rgba(227, 154, 114, 0.42);
+  --on-accent: #2a1309;
+
+  --ok: #a8c47f;
+  --warn: #e2b264;
+  --danger: #e8857a;
+  --warn-soft: rgba(226, 178, 100, 0.14);
+  --danger-soft: rgba(232, 133, 122, 0.14);
+
+  --c-key: #e39a72;
+  --c-url: #88c0c0;
+  --c-app: #bba7cf;
+  --c-ai: #e49aa8;
+  --c-tool: #cdbd74;
+
+  --subtle: rgba(240, 225, 210, 0.05);
+  --subtle-2: rgba(240, 225, 210, 0.09);
+  --grid: rgba(240, 225, 210, 0.045);
+  --grid-2: rgba(240, 225, 210, 0.08);
+
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+  --shadow-lg: 6px 6px 0 rgba(0, 0, 0, 0.3), 0 18px 40px -16px rgba(0, 0, 0, 0.5);
+
+  --cs-offset: rgba(0, 0, 0, 0.28);
+  --cs-nav: #1f1713;
+  --cs-press: #b56a45;
+  --cs-grain: url("assets/grain-light.svg");
+}
+
+/* 深陶侧栏：在侧栏里把文字变量换成浅砂色 */
+.nav {
+  --text: #f3e8da;
+  --text-2: #d6c4b2;
+  --text-3: #ab9786;
+  --text-4: #7d6a5c;
+  --subtle: rgba(255, 235, 215, 0.07);
+  --subtle-2: rgba(255, 235, 215, 0.12);
+  --hover: rgba(255, 235, 215, 0.08);
+  --line: rgba(255, 235, 215, 0.12);
+  --accent: #f0b48e;
+  --accent-soft: rgba(240, 180, 142, 0.16);
+  --on-accent: #2a1309;
+  background-color: var(--cs-nav);
+  background-image: var(--cs-nav-grain);
+  color: var(--text);
+}
+.nav .nv.on {
+  background: rgba(255, 235, 215, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 235, 215, 0.14);
+}
+
+/* 砂纸颗粒 */
+.content,
+.hero { background-image: var(--cs-grain); }
+
+/* 卡片像压在纸上的陶片：描边 + 往右下错开的硬阴影 */
+.sp-card,
+.pane { border-color: var(--line-strong); box-shadow: 3px 3px 0 var(--cs-offset); }
+.menu,
+.dialog { border-color: var(--line-strong); }
+
+.search { border-color: var(--line-strong); background: var(--surface); }
+.search:focus-within { border-color: var(--accent); box-shadow: 2px 2px 0 var(--accent-soft); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+.g-row { transition: background-color 0.15s ease, box-shadow 0.15s ease; }
+.g-row.on {
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--accent), 0 0 0 1px var(--line-strong), 2px 2px 0 var(--cs-offset);
+}
+
+.sp-tab.on { background: var(--surface); color: var(--accent); box-shadow: 0 0 0 1px var(--line-strong), 2px 2px 0 var(--cs-offset); }
+
+/* 按钮按下时像盖章一样压到阴影的位置 */
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--cs-press);
+  box-shadow: 2px 2px 0 var(--cs-press);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+}
+.btn-primary:hover { filter: brightness(1.05); }
+.btn-primary:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--cs-press); }
+.btn-outline {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  box-shadow: 2px 2px 0 var(--cs-offset);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+.btn-outline:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--cs-offset); }
+
+.seg { border-color: var(--line-strong); }
+.seg button.on { background: var(--text); color: var(--surface); box-shadow: none; }
+.switch.on { background: var(--accent); }
+:root[data-theme='dark'] .switch.on { background: #b5643d; }
+
+.mask { background: rgba(50, 32, 20, 0.32); }
+:root[data-theme='dark'] .mask { background: rgba(0, 0, 0, 0.5); }
+.toast { background: var(--cs-nav); color: #f3e8da; box-shadow: 3px 3px 0 var(--cs-offset); }
+
+/* 画布：录制时画一道陶土色的框和错位影，不做循环动画 */
+.hero { border-color: var(--line-strong); }
+.hero.rec { border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent-soft); transition: box-shadow 0.2s ease; }

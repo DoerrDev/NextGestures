@@ -1,0 +1,25 @@
+{
+  "name": "孔版·荧光粉",
+  "author": "Claude",
+  "description": "孔版印刷的小册子：蓝色油墨印的字，荧光粉的第二色，套色总是差那么一点点。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#ff48b0" },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "inkbleed",
+    "trailColor": "#ff48b0",
+    "trailAccent": "#2457c5",
+    "trailWidth": 4,
+    "missColor": "#8a93b5",
+    "hintFont": "sans-serif",
+    "hintRadius": 3,
+    "hintShadow": 0,
+    "hintMotion": "slide",
+    "hintSize": 18,
+    "hintColor": "#1f3a7a",
+    "hintBackground": "#fbf8f1",
+    "hintBorder": "#ff48b0"
+  }
+}

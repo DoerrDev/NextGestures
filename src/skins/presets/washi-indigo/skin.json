@@ -1,0 +1,24 @@
+{
+  "name": "藍染",
+  "author": "Claude",
+  "description": "靛蓝染过的纸，侧栏是青海波纹，留白的地方像防染出来的本色。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "#f1ece0" },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "drybrush",
+    "trailColor": "#6f95d8",
+    "trailWidth": 5,
+    "missColor": "#8c96a8",
+    "hintFont": "serif",
+    "hintRadius": 3,
+    "hintShadow": 14,
+    "hintMotion": "fade",
+    "hintSize": 19,
+    "hintColor": "#f1ece0",
+    "hintBackground": "#1a2540f2",
+    "hintBorder": "#f1ece055"
+  }
+}

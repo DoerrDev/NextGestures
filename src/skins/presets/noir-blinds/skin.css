@@ -1,0 +1,171 @@
+/* 黑色电影·百叶窗 · Noir Blinds
+   设计语言：黑色电影（Film Noir）。几乎只有黑和白，高反差；
+   内容区左上角有一扇看不见的窗，光透过百叶窗斜斜地切成一条条落进来，越往远处越暗；
+   全片铺一层胶片颗粒；标题是片头字幕那样的衬线体；唯一的颜色是一点暗红——主按钮、录制、危险操作。 */
+
+:root {
+  --bg: #0d0d0d;
+  --mica: #080808;
+  --mica-a: rgba(255, 255, 255, 0.04);
+  --mica-b: rgba(168, 32, 42, 0.05);
+  --surface: #141414;
+  --surface-2: #1a1a1a;
+  --hover: #202020;
+  --line: #262626;
+  --line-strong: #e8e8e8;
+
+  --text: #f2f2f2;
+  --text-2: #bdbdbd;
+  --text-3: #8a8a8a;
+  --text-4: #555555;
+
+  --accent: #f2f2f2;
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --accent-line: rgba(255, 255, 255, 0.35);
+  --on-accent: #0d0d0d;
+
+  --ok: #b8c8b0;
+  --warn: #d8c49a;
+  --danger: #d0414c;
+  --warn-soft: rgba(216, 196, 154, 0.1);
+  --danger-soft: rgba(208, 65, 76, 0.14);
+
+  --c-key: #f2f2f2;
+  --c-url: #a6b8c4;
+  --c-app: #c4b8a0;
+  --c-ai: #d0606a;
+  --c-tool: #a8a8a8;
+
+  --subtle: rgba(255, 255, 255, 0.05);
+  --subtle-2: rgba(255, 255, 255, 0.09);
+  --grid: rgba(255, 255, 255, 0.04);
+  --grid-2: rgba(255, 255, 255, 0.08);
+
+  --r: 0px;
+  --r-lg: 0px;
+  --shadow: 0 0 0 transparent;
+  --shadow-lg: 0 30px 70px -20px rgba(0, 0, 0, 0.9);
+
+  --display: 'Bodoni MT', Didot, 'Didot LT STD', Georgia, 'Noto Serif SC', 'Microsoft YaHei UI', serif;
+
+  --nr-red: #a8202a;
+  --nr-red-glow: rgba(168, 32, 42, 0.55);
+  --nr-ink: #0d0d0d;
+  --nr-paper: #f2f2f2;
+  --nr-grain: url("assets/grain.svg");
+  --nr-blinds: repeating-linear-gradient(158deg, rgba(255, 255, 255, 0) 0, rgba(255, 255, 255, 0.075) 5px, rgba(255, 255, 255, 0.075) 15px, rgba(255, 255, 255, 0) 20px, rgba(255, 255, 255, 0) 38px);
+  --nr-falloff: radial-gradient(120% 95% at 12% 0%, rgba(13, 13, 13, 0) 25%, rgba(13, 13, 13, 0.97) 78%);
+  --nr-spot: radial-gradient(60% 80% at 50% 0%, rgba(255, 255, 255, 0.09), transparent 70%);
+}
+
+:root[data-theme='light'] {
+  /* 相纸：一张银盐黑白照片，白底黑字，红色压暗 */
+  --bg: #ecebe7;
+  --mica: #e2e1dc;
+  --mica-a: rgba(0, 0, 0, 0.03);
+  --mica-b: rgba(158, 28, 38, 0.04);
+  --surface: #f6f5f2;
+  --surface-2: #e5e4e0;
+  --hover: #e2e1dc;
+  --line: #d2d1cc;
+  --line-strong: #111111;
+
+  --text: #0d0d0d;
+  --text-2: #3f3f3f;
+  --text-3: #707070;
+  --text-4: #a8a8a8;
+
+  --accent: #0d0d0d;
+  --accent-soft: rgba(0, 0, 0, 0.07);
+  --accent-line: rgba(0, 0, 0, 0.35);
+  --on-accent: #f2f2f2;
+
+  --ok: #3f5f3a;
+  --warn: #7a5a14;
+  --danger: #9e1c26;
+  --warn-soft: rgba(122, 90, 20, 0.1);
+  --danger-soft: rgba(158, 28, 38, 0.1);
+
+  --c-key: #0d0d0d;
+  --c-url: #34505e;
+  --c-app: #5e5034;
+  --c-ai: #9e1c26;
+  --c-tool: #555555;
+
+  --subtle: rgba(0, 0, 0, 0.05);
+  --subtle-2: rgba(0, 0, 0, 0.085);
+  --grid: rgba(0, 0, 0, 0.05);
+  --grid-2: rgba(0, 0, 0, 0.09);
+
+  --shadow-lg: 0 30px 60px -24px rgba(0, 0, 0, 0.45);
+
+  --nr-red: #9e1c26;
+  --nr-red-glow: rgba(158, 28, 38, 0.35);
+  --nr-ink: #0d0d0d;
+  --nr-paper: #f2f2f2;
+  --nr-grain: url("assets/grain-light.svg");
+  --nr-blinds: repeating-linear-gradient(158deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.05) 5px, rgba(0, 0, 0, 0.05) 15px, rgba(0, 0, 0, 0) 20px, rgba(0, 0, 0, 0) 38px);
+  --nr-falloff: radial-gradient(120% 95% at 12% 0%, rgba(236, 235, 231, 0) 25%, rgba(236, 235, 231, 0.95) 78%);
+  --nr-spot: radial-gradient(60% 80% at 50% 0%, rgba(255, 255, 255, 0.6), transparent 70%);
+}
+
+/* 百叶窗的光：条纹在左上最亮，往右下逐渐沉进黑暗；再盖一层胶片颗粒 */
+.content { background-image: var(--nr-grain), var(--nr-falloff), var(--nr-blinds); border-left-color: var(--line); }
+.nav { background-image: var(--nr-grain); }
+
+.sp-card,
+.pane,
+.menu,
+.dialog { border-color: var(--line); background-image: var(--nr-grain); }
+.dialog { box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-lg); }
+
+/* 当前页：一块反白的字幕卡 */
+.nav .nv { transition: background-color 0.4s ease, color 0.4s ease; }
+.nav .nv.on { background: var(--nr-paper); color: var(--nr-ink); }
+:root[data-theme='light'] .nav .nv.on { background: var(--nr-ink); color: var(--nr-paper); }
+.nav .nv.on::before { background: var(--nr-red); border-radius: 0; }
+
+/* 选中行：被一束聚光灯照亮 */
+.g-row { transition: background-color 0.4s ease, box-shadow 0.4s ease; }
+.g-row.on { background-color: var(--surface); background-image: var(--nr-spot); box-shadow: inset 0 0 0 1px var(--accent-line); }
+
+.sp-tab.on { background: transparent; color: var(--text); box-shadow: inset 0 -1px 0 var(--line-strong); }
+
+.search { background: transparent; border-color: var(--line); }
+.search:focus-within { border-color: var(--line-strong); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--accent); color: var(--on-accent); }
+
+/* 主按钮：那一点暗红 */
+.btn-primary {
+  background: var(--nr-red);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: none;
+  transition: box-shadow 0.4s ease, filter 0.3s ease;
+}
+.btn-primary:hover { filter: brightness(1.12); box-shadow: 0 0 20px -6px var(--nr-red-glow); }
+.btn-primary:active { filter: brightness(0.85); }
+.btn-outline { background: transparent; border-color: var(--line-strong); transition: background-color 0.25s ease, color 0.25s ease; }
+.btn-outline:hover { background: var(--accent); color: var(--on-accent); }
+
+.seg { border-color: var(--line); }
+.seg button.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.switch.on { background: var(--nr-red); }
+.sp-sw.on { background: var(--accent); border-color: var(--accent); }
+
+.mask { background: rgba(0, 0, 0, 0.75); }
+:root[data-theme='light'] .mask { background: rgba(20, 20, 20, 0.35); }
+.toast { background: var(--accent); color: var(--on-accent); box-shadow: inset 4px 0 0 var(--nr-red); }
+
+/* 画布：一束从上方打下来的追光，地上有百叶窗的影子；录制时暗红的光像烟头一样一明一暗 */
+.hero {
+  border-color: var(--line);
+  background-image: var(--nr-grain), var(--nr-spot), var(--nr-falloff), var(--nr-blinds);
+}
+.hero.rec { border-color: var(--nr-red); animation: nr-ember 3.4s ease-in-out infinite; }
+@keyframes nr-ember {
+  0%, 100% { box-shadow: 0 0 0 1px var(--nr-red), 0 0 10px -6px var(--nr-red-glow); }
+  50%      { box-shadow: 0 0 0 1px var(--nr-red), 0 0 26px -4px var(--nr-red-glow); }
+}

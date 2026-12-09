@@ -1,0 +1,25 @@
+{
+  "name": "笔记本·手账",
+  "author": "Claude",
+  "description": "一本米色横线手账：铅笔写的字，几条和纸胶带，一张牛皮纸标签。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#e8957e" },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "sketch",
+    "trailColor": "#7b7f88",
+    "trailAccent": "#e8857a",
+    "trailWidth": 3,
+    "missColor": "#a8a196",
+    "hintFont": "serif",
+    "hintRadius": 4,
+    "hintShadow": 12,
+    "hintMotion": "fade",
+    "hintSize": 18,
+    "hintColor": "#3b3a38",
+    "hintBackground": "#f7f1e3f2",
+    "hintBorder": "#c9a98a"
+  }
+}

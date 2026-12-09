@@ -1,0 +1,219 @@
+/* 苔与麻 · Moss & Linen
+   亚麻纸底 + 苔绿主色 + 暖石灰中性色。少装饰，靠温度和柔和的层次取胜。 */
+
+:root {
+  --bg: #f4f1ea;
+  --mica: #ebe6db;
+  --mica-a: rgba(190, 210, 170, 0.45);
+  --mica-b: rgba(236, 208, 180, 0.38);
+  --surface: #fbf9f4;
+  --surface-2: #f1ede4;
+  --hover: #ece7dc;
+  --line: #e2dccf;
+  --line-strong: #cfc7b6;
+
+  --text: #2f3329;
+  --text-2: #5c5f53;
+  --text-3: #8b8c80;
+  --text-4: #bdbbb0;
+
+  --accent: #4d7a47;
+  --accent-soft: #e5ecdc;
+  --accent-line: #b9cfaa;
+  --on-accent: #ffffff;
+
+  --ok: #4d8a3f;
+  --warn: #b7791f;
+  --danger: #b5483b;
+  --warn-soft: #f7ecd6;
+  --danger-soft: #f6e2dd;
+
+  --c-key: #4d7a47;
+  --c-url: #3d7f84;
+  --c-app: #7a6a9a;
+  --c-ai: #b0607a;
+  --c-tool: #b8733a;
+
+  --subtle: rgba(60, 54, 36, 0.05);
+  --subtle-2: rgba(60, 54, 36, 0.09);
+  --grid: rgba(60, 54, 36, 0.04);
+  --grid-2: rgba(60, 54, 36, 0.07);
+
+  --r: 9px;
+  --r-lg: 14px;
+  --shadow: 0 1px 2px rgba(70, 58, 30, 0.05), 0 2px 6px rgba(70, 58, 30, 0.05);
+  --shadow-lg: 0 16px 36px -12px rgba(60, 48, 24, 0.22);
+}
+
+:root[data-theme='dark'] {
+  /* 林间夜色：深苔与湿石，不是纯黑 */
+  --bg: #1e221c;
+  --mica: #181b16;
+  --mica-a: rgba(110, 150, 95, 0.16);
+  --mica-b: rgba(170, 130, 95, 0.12);
+  --surface: #262b23;
+  --surface-2: #2c3229;
+  --hover: #323830;
+  --line: #353b32;
+  --line-strong: #474e43;
+
+  --text: #e7e5da;
+  --text-2: #bdbcae;
+  --text-3: #8f9084;
+  --text-4: #5f6258;
+
+  --accent: #9cc48a;
+  --accent-soft: rgba(156, 196, 138, 0.14);
+  --accent-line: rgba(156, 196, 138, 0.38);
+  --on-accent: #18200f;
+
+  --ok: #8fc47a;
+  --warn: #e0ae5c;
+  --danger: #e2806f;
+  --warn-soft: rgba(224, 174, 92, 0.14);
+  --danger-soft: rgba(226, 128, 111, 0.14);
+
+  --c-key: #9cc48a;
+  --c-url: #7cc0c2;
+  --c-app: #b3a4d6;
+  --c-ai: #e29ab0;
+  --c-tool: #e3a46e;
+
+  --subtle: rgba(230, 228, 210, 0.05);
+  --subtle-2: rgba(230, 228, 210, 0.09);
+  --grid: rgba(230, 228, 210, 0.04);
+  --grid-2: rgba(230, 228, 210, 0.075);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.18);
+  --shadow-lg: 0 18px 40px -12px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- 导航 ---------- */
+.nav .nv {
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.nav .nv.on {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow), inset 3px 0 0 var(--accent);
+}
+
+/* ---------- 搜索与筛选 ---------- */
+.search {
+  background: var(--surface-2);
+  border-color: var(--line);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+.search:focus-within {
+  background: var(--surface);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.fchip {
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.fchip.on {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+/* ---------- 列表与面板 ---------- */
+.g-row {
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+.g-row.on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.pane,
+.sp-card,
+.dialog,
+.menu {
+  border-color: var(--line);
+}
+
+/* ---------- 录制画布 ---------- */
+.hero {
+  background-image: radial-gradient(120% 90% at 20% 0%, var(--mica-a), transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, var(--mica-b), transparent 65%);
+  transition: box-shadow 0.3s ease;
+}
+.hero.rec {
+  animation: moss-breathe 3.6s ease-in-out infinite;
+}
+@keyframes moss-breathe {
+  0%, 100% { box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 0 0 var(--accent-soft); }
+  50%      { box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 0 6px var(--accent-soft); }
+}
+
+/* ---------- 按钮 ---------- */
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 1px 2px rgba(40, 60, 30, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: filter 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+}
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-primary:active { transform: translateY(1px); filter: brightness(0.96); }
+
+.btn-outline {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+.btn-outline:hover {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+.btn-ghost,
+.btn-icon {
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.btn-ghost:active,
+.btn-icon:active,
+.btn-outline:active { transform: translateY(1px); }
+
+/* ---------- 分段 / 开关 ---------- */
+.seg button.on {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+}
+.switch.on,
+.sp-sw.on {
+  background: var(--accent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- 设置页 ---------- */
+.sp-tab.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.sp-card {
+  box-shadow: var(--shadow);
+}
+
+/* ---------- 浮层 ---------- */
+.mask {
+  background: rgba(40, 38, 28, 0.28);
+}
+:root[data-theme='dark'] .mask {
+  background: rgba(0, 0, 0, 0.45);
+}
+.dialog,
+.menu {
+  box-shadow: var(--shadow-lg);
+}
+.menu button {
+  transition: background-color 0.14s ease;
+}
+.toast {
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+/* .switch 的滑块固定为白色，深色下用更深的主色衬它 */
+:root[data-theme='dark'] .switch.on { background: #5f8a52; }

@@ -1,0 +1,25 @@
+{
+  "name": "包豪斯·原色",
+  "author": "Claude",
+  "description": "红、黄、蓝加黑白，方块、直线和粗黑框，形式服从功能。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#f2c21b" },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "blocks",
+    "trailColor": "#d62a1f",
+    "trailAccent": "#1f4fa8",
+    "trailWidth": 5,
+    "missColor": "#8a8780",
+    "hintFont": "sans-serif",
+    "hintRadius": 0,
+    "hintShadow": 0,
+    "hintMotion": "slide",
+    "hintSize": 18,
+    "hintColor": "#111111",
+    "hintBackground": "#f2c21b",
+    "hintBorder": "#111111"
+  }
+}

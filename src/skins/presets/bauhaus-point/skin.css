@@ -1,0 +1,177 @@
+/* 包豪斯·点线面 · Point, Line, Plane
+   设计语言：包豪斯后期的织物和绘画——土色调、圆与胶囊形、大块几何色面。
+   和「原色」那套相反：没有黑框和直角，靠形状和色块的构成说话。 */
+
+:root {
+  --bg: #efe8da;
+  --mica: #e6dccb;
+  --mica-a: rgba(217, 147, 43, 0.2);
+  --mica-b: rgba(47, 127, 122, 0.15);
+  --surface: #f8f3e9;
+  --surface-2: #ebe2d1;
+  --hover: #e8dfcd;
+  --line: #ddd2bf;
+  --line-strong: #c4b69f;
+
+  --text: #2b2a27;
+  --text-2: #5c574f;
+  --text-3: #8d867b;
+  --text-4: #bfb6a8;
+
+  --accent: #a94a28;
+  --accent-soft: #f1dccf;
+  --accent-line: #d9a68f;
+  --on-accent: #fff8ee;
+
+  --ok: #2f7f7a;
+  --warn: #a4701c;
+  --danger: #a93a2c;
+  --warn-soft: #f3e6c9;
+  --danger-soft: #f2dad4;
+
+  --c-key: #a94a28;
+  --c-url: #2f7f7a;
+  --c-app: #3d5a80;
+  --c-ai: #9c4a6e;
+  --c-tool: #a4701c;
+
+  --subtle: rgba(43, 42, 39, 0.05);
+  --subtle-2: rgba(43, 42, 39, 0.09);
+  --grid: rgba(43, 42, 39, 0.045);
+  --grid-2: rgba(43, 42, 39, 0.08);
+
+  --r: 999px;
+  --r-lg: 26px;
+  --shadow: 0 1px 2px rgba(60, 45, 25, 0.06), 0 6px 18px -12px rgba(60, 45, 25, 0.25);
+  --shadow-lg: 0 26px 60px -24px rgba(60, 45, 25, 0.35);
+
+  --display: 'Century Gothic', Futura, 'Segoe UI Variable Display', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+
+  --bp-ochre: #d9932b;
+  --bp-ochre-soft: #f4e2c2;
+  --bp-teal: #2f7f7a;
+  --bp-char: #2b2a27;
+  --bp-cream: #efe8da;
+  --bp-plane-a: rgba(217, 147, 43, 0.13);
+  --bp-plane-b: rgba(47, 127, 122, 0.09);
+  --bp-plane-c: rgba(169, 74, 40, 0.08);
+}
+
+:root[data-theme='dark'] {
+  --bg: #22211e;
+  --mica: #1b1a18;
+  --mica-a: rgba(217, 147, 43, 0.1);
+  --mica-b: rgba(92, 192, 184, 0.07);
+  --surface: #2a2925;
+  --surface-2: #32302b;
+  --hover: #37352f;
+  --line: #3a3832;
+  --line-strong: #524f46;
+
+  --text: #efe8da;
+  --text-2: #c7bead;
+  --text-3: #958c7e;
+  --text-4: #615b51;
+
+  --accent: #e3a547;
+  --accent-soft: rgba(227, 165, 71, 0.15);
+  --accent-line: rgba(227, 165, 71, 0.42);
+  --on-accent: #2a1a05;
+
+  --ok: #6cc2bb;
+  --warn: #e3a547;
+  --danger: #e57e66;
+  --warn-soft: rgba(227, 165, 71, 0.15);
+  --danger-soft: rgba(229, 126, 102, 0.15);
+
+  --c-key: #e3a547;
+  --c-url: #6cc2bb;
+  --c-app: #8fa8d0;
+  --c-ai: #d98fb0;
+  --c-tool: #e57e66;
+
+  --subtle: rgba(239, 232, 218, 0.05);
+  --subtle-2: rgba(239, 232, 218, 0.09);
+  --grid: rgba(239, 232, 218, 0.045);
+  --grid-2: rgba(239, 232, 218, 0.08);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 18px -12px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 26px 60px -24px rgba(0, 0, 0, 0.6);
+
+  --bp-ochre-soft: rgba(217, 147, 43, 0.16);
+  --bp-teal: #2d8a84;
+  --bp-char: #efe8da;
+  --bp-cream: #22211e;
+  --bp-plane-a: rgba(217, 147, 43, 0.08);
+  --bp-plane-b: rgba(92, 192, 184, 0.06);
+  --bp-plane-c: rgba(229, 126, 102, 0.05);
+}
+
+/* 内容区：右上一个大圆、左下一个半圆，像一幅安静的构成画 */
+.content {
+  background-image:
+    radial-gradient(circle at 100% 0%, var(--bp-plane-b) 0 200px, transparent 201px),
+    radial-gradient(circle at 0% 100%, var(--bp-plane-a) 0 150px, transparent 151px),
+    radial-gradient(circle at 0% 100%, var(--bp-plane-c) 0 230px, transparent 231px);
+}
+
+/* 导航：当前页是一颗赭黄的胶囊 */
+.nav .nv { transition: background-color 0.2s ease, color 0.2s ease; }
+.nav .nv.on { background: var(--bp-ochre-soft); color: var(--text); }
+.nav .nv.on::before { background: var(--accent); }
+
+/* 选中行：赭黄胶囊，行首一个实心圆点 */
+.g-row { transition: background-color 0.2s ease; }
+.g-row.on {
+  background-color: var(--bp-ochre-soft);
+  background-image: radial-gradient(circle, var(--accent) 0 3.5px, transparent 4px);
+  background-repeat: no-repeat;
+  background-position: 0 50%;
+  background-size: 14px 14px;
+  box-shadow: none;
+}
+
+.sp-card,
+.pane { border-color: transparent; }
+.sp-tab.on { background: var(--bp-ochre-soft); color: var(--text); }
+
+.search { background: var(--surface); border-color: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.search:focus-within { box-shadow: inset 0 0 0 1.5px var(--bp-teal); }
+
+.fchip { background: var(--surface); }
+.fchip.on { background: var(--bp-teal); color: #ffffff; }
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: 0 4px 12px -6px var(--accent);
+  transition: filter 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+.btn-primary:hover { filter: brightness(1.06); box-shadow: 0 6px 16px -6px var(--accent); }
+.btn-primary:active { transform: scale(0.97); }
+.btn-outline { background: var(--surface); border-color: var(--line-strong); transition: border-color 0.2s ease, color 0.2s ease; }
+.btn-outline:hover { border-color: var(--bp-teal); color: var(--bp-teal); }
+:root[data-theme='dark'] .btn-outline:hover { color: var(--ok); border-color: var(--ok); }
+
+.seg { background: var(--surface-2); }
+.seg button.on { background: var(--bp-char); color: var(--bp-cream); box-shadow: none; }
+.switch.on { background: var(--bp-teal); }
+
+.dialog,
+.menu { border-color: transparent; }
+.mask { background: rgba(43, 42, 39, 0.3); }
+:root[data-theme='dark'] .mask { background: rgba(0, 0, 0, 0.5); }
+.toast { background: var(--bp-char); color: var(--bp-cream); }
+
+/* 画布：底部升起半个赭黄的太阳，左上一个青色小圆 */
+.hero {
+  background-image:
+    radial-gradient(circle at 50% 100%, var(--bp-plane-a) 0 110px, transparent 111px),
+    radial-gradient(circle at 54px 54px, var(--bp-plane-b) 0 22px, transparent 23px);
+}
+.hero.rec { box-shadow: inset 0 0 0 2px var(--accent-line); animation: bp-orbit 5s ease-in-out infinite; }
+@keyframes bp-orbit {
+  0%, 100% { box-shadow: inset 0 0 0 2px var(--accent-line); }
+  50%      { box-shadow: inset 0 0 0 2px var(--bp-teal); }
+}

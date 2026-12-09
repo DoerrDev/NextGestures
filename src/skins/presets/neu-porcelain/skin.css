@@ -1,0 +1,171 @@
+/* 白瓷 · Porcelain
+   设计语言：新拟物（Neumorphism）。底色和卡片是同一种颜色，层次全靠左上的亮影和右下的暗影；
+   凸起 = 可以按，凹下 = 已选中 / 可输入。白瓷这套偏冷、边缘利落，选中状态是“按下去”。 */
+
+:root {
+  --bg: #e7eaef;
+  --mica: #e7eaef;
+  --mica-a: rgba(255, 255, 255, 0);
+  --mica-b: rgba(255, 255, 255, 0);
+  --surface: #e7eaef;
+  --surface-2: #e0e4ea;
+  --hover: #e2e6ec;
+  --line: #d6dbe3;
+  --line-strong: #c3cad5;
+
+  --text: #2b313c;
+  --text-2: #565f6d;
+  --text-3: #7d8696;
+  --text-4: #aab2bf;
+
+  --accent: #4a6fa5;
+  --accent-soft: #dbe3ef;
+  --accent-line: #a9bcd8;
+  --on-accent: #ffffff;
+
+  --ok: #3f8a5c;
+  --warn: #a8731f;
+  --danger: #b5473f;
+  --warn-soft: #efe6d4;
+  --danger-soft: #efdcda;
+
+  --c-key: #4a6fa5;
+  --c-url: #33807d;
+  --c-app: #6e5fa0;
+  --c-ai: #a6527a;
+  --c-tool: #a46a32;
+
+  --subtle: rgba(60, 75, 100, 0.05);
+  --subtle-2: rgba(60, 75, 100, 0.08);
+  --grid: rgba(60, 75, 100, 0.045);
+  --grid-2: rgba(60, 75, 100, 0.08);
+
+  --r: 10px;
+  --r-lg: 18px;
+
+  --nm-hi: #ffffff;
+  --nm-lo: rgba(150, 163, 184, 0.55);
+  --shadow: -5px -5px 10px var(--nm-hi), 5px 5px 12px var(--nm-lo);
+  --shadow-lg: -10px -10px 24px var(--nm-hi), 12px 12px 28px var(--nm-lo);
+
+  --nm-up-sm: -3px -3px 6px var(--nm-hi), 3px 3px 7px var(--nm-lo);
+  --nm-in: inset 3px 3px 6px var(--nm-lo), inset -3px -3px 6px var(--nm-hi);
+  --nm-in-sm: inset 2px 2px 4px var(--nm-lo), inset -2px -2px 4px var(--nm-hi);
+  --nm-accent-up: -3px -3px 7px var(--nm-hi), 4px 4px 10px rgba(74, 111, 165, 0.45);
+  --nm-switch: #4a6fa5;
+}
+
+:root[data-theme='dark'] {
+  /* 黑瓷 */
+  --bg: #262a30;
+  --mica: #262a30;
+  --surface: #262a30;
+  --surface-2: #22262b;
+  --hover: #2a2e35;
+  --line: #31363e;
+  --line-strong: #3f4550;
+
+  --text: #e4e8ee;
+  --text-2: #b2b9c4;
+  --text-3: #858d99;
+  --text-4: #575e69;
+
+  --accent: #8fb3e6;
+  --accent-soft: #2c3440;
+  --accent-line: #4a5d78;
+  --on-accent: #10213a;
+
+  --ok: #85c79c;
+  --warn: #dfb066;
+  --danger: #e88a80;
+  --warn-soft: rgba(223, 176, 102, 0.12);
+  --danger-soft: rgba(232, 138, 128, 0.12);
+
+  --c-key: #8fb3e6;
+  --c-url: #7cc7c3;
+  --c-app: #b4a8e2;
+  --c-ai: #e3a0c0;
+  --c-tool: #e1ae7a;
+
+  --subtle: rgba(230, 236, 245, 0.04);
+  --subtle-2: rgba(230, 236, 245, 0.07);
+  --grid: rgba(230, 236, 245, 0.035);
+  --grid-2: rgba(230, 236, 245, 0.065);
+
+  --nm-hi: rgba(255, 255, 255, 0.055);
+  --nm-lo: rgba(0, 0, 0, 0.5);
+  --nm-accent-up: -3px -3px 7px var(--nm-hi), 4px 4px 10px rgba(0, 0, 0, 0.5);
+  --nm-switch: #4a6fa5;
+}
+
+/* 整个窗口是同一块瓷，去掉所有分隔线 */
+.content { border-left-color: transparent; }
+.sp-card,
+.pane,
+.menu,
+.dialog,
+.hero { border-color: transparent; }
+
+/* 卡片鼓起 */
+.sp-card,
+.pane { box-shadow: var(--shadow); }
+.menu { box-shadow: var(--shadow-lg); }
+.dialog { box-shadow: var(--shadow-lg); }
+
+/* 导航：悬停轻轻鼓起，当前页按下去 */
+.nav .nv { transition: box-shadow 0.25s ease, color 0.2s ease; }
+.nav .nv:hover { background: transparent; box-shadow: var(--nm-up-sm); }
+.nav .nv.on { background: transparent; color: var(--accent); box-shadow: var(--nm-in); }
+
+/* 输入：凹槽 */
+.search { background: var(--bg); border-color: transparent; box-shadow: var(--nm-in); transition: box-shadow 0.25s ease; }
+.search:focus-within { box-shadow: var(--nm-in), 0 0 0 2px var(--accent-line); }
+
+.fchip { background: var(--bg); border-color: transparent; box-shadow: var(--nm-up-sm); transition: box-shadow 0.2s ease, color 0.2s ease; }
+.fchip.on { background: var(--bg); color: var(--accent); box-shadow: var(--nm-in-sm); }
+
+/* 列表：选中行按下去 */
+.g-row { transition: box-shadow 0.25s ease, background-color 0.2s ease; }
+.g-row:hover { background: transparent; box-shadow: var(--nm-up-sm); }
+.g-row.on { background: var(--bg); box-shadow: var(--nm-in); }
+
+.sp-tab { transition: box-shadow 0.25s ease; }
+.sp-tab.on { background: var(--bg); color: var(--accent); box-shadow: var(--nm-in); }
+
+/* 按钮：凸起，按下变凹 */
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: var(--nm-accent-up);
+  transition: box-shadow 0.18s ease, filter 0.18s ease;
+}
+.btn-primary:hover { filter: brightness(1.05); }
+.btn-primary:active { box-shadow: inset 3px 3px 6px rgba(0, 0, 0, 0.25), inset -2px -2px 5px rgba(255, 255, 255, 0.2); }
+.btn-outline {
+  background: var(--bg);
+  border-color: transparent;
+  box-shadow: var(--nm-up-sm);
+  transition: box-shadow 0.18s ease, color 0.18s ease;
+}
+.btn-outline:hover { color: var(--accent); }
+.btn-outline:active,
+.btn-icon:active,
+.btn-ghost:active { box-shadow: var(--nm-in-sm); }
+
+.seg { background: var(--bg); border-color: transparent; box-shadow: var(--nm-in); }
+.seg button.on { background: var(--bg); color: var(--accent); box-shadow: var(--nm-up-sm); }
+
+.switch { box-shadow: var(--nm-in-sm); }
+.switch.on { background: var(--nm-switch); box-shadow: inset 2px 2px 4px rgba(0, 0, 0, 0.25); }
+.sp-sw { box-shadow: var(--nm-in-sm); }
+
+.mask { background: rgba(231, 234, 239, 0.55); }
+:root[data-theme='dark'] .mask { background: rgba(20, 22, 26, 0.6); }
+.toast { background: var(--bg); color: var(--text); box-shadow: var(--shadow-lg); }
+
+/* 画布：一块深一点的凹面；录制时凹面里亮起一圈主题色 */
+.hero { background: var(--bg); box-shadow: inset 6px 6px 14px var(--nm-lo), inset -6px -6px 14px var(--nm-hi); transition: box-shadow 0.3s ease; }
+.hero.rec {
+  box-shadow: inset 6px 6px 14px var(--nm-lo), inset -6px -6px 14px var(--nm-hi), inset 0 0 0 2px var(--accent-line);
+}

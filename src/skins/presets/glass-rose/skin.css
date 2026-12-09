@@ -1,0 +1,188 @@
+/* 彩窗·玫瑰窗 · Rose Window
+   设计语言：彩色玻璃。黑色铅条（粗而深的描边）把界面分成一块块玻璃；
+   底下是一扇不规则切割的宝石色玻璃窗，斜斜地有几道光束；
+   选中的东西是一块被光照亮的彩色玻璃——红宝石、蓝宝石、祖母绿、琥珀各司其职。 */
+
+:root {
+  --bg: #121014;
+  --mica: #0c0a0d;
+  --mica-a: rgba(200, 40, 60, 0.1);
+  --mica-b: rgba(40, 80, 184, 0.1);
+  --surface: #19161b;
+  --surface-2: #201c22;
+  --hover: #262128;
+  --line: #2e2830;
+  --line-strong: #050406;
+
+  --text: #f1ebe2;
+  --text-2: #c4bbb2;
+  --text-3: #92898f;
+  --text-4: #5d565c;
+
+  --accent: #f0c060;
+  --accent-soft: rgba(240, 192, 96, 0.12);
+  --accent-line: rgba(240, 192, 96, 0.4);
+  --on-accent: #1d1204;
+
+  --ok: #5fcf95;
+  --warn: #f0c060;
+  --danger: #ff6b7d;
+  --warn-soft: rgba(240, 192, 96, 0.14);
+  --danger-soft: rgba(255, 107, 125, 0.14);
+
+  --c-key: #ff7a8a;
+  --c-url: #6fd0e0;
+  --c-app: #b58cff;
+  --c-ai: #f0c060;
+  --c-tool: #6fd69a;
+
+  --subtle: rgba(241, 235, 226, 0.05);
+  --subtle-2: rgba(241, 235, 226, 0.09);
+  --grid: rgba(241, 235, 226, 0.04);
+  --grid-2: rgba(240, 192, 96, 0.08);
+
+  --r: 4px;
+  --r-lg: 8px;
+  --shadow: 0 0 0 2px var(--gl-lead), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-lg: 0 0 0 3px var(--gl-lead), 0 24px 56px -16px rgba(0, 0, 0, 0.8);
+
+  --display: Georgia, 'Palatino Linotype', 'Noto Serif SC', 'Microsoft YaHei UI', serif;
+
+  --gl-lead: #050406;
+  --gl-ruby: #c8283c;
+  --gl-sapphire: #2850b8;
+  --gl-emerald: #1b7f52;
+  --gl-amber: #d89a1e;
+  --gl-shine: radial-gradient(120% 140% at 25% 15%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 55%);
+  --gl-window: url("assets/window-dark.svg");
+  --gl-beams: linear-gradient(118deg, transparent 0 22%, rgba(255, 228, 170, 0.045) 22% 30%, transparent 30% 46%, rgba(255, 228, 170, 0.03) 46% 51%, transparent 51%);
+  --gl-card: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0));
+}
+
+:root[data-theme='light'] {
+  /* 日光：从室外看这扇窗，铅条变成灰褐，玻璃更淡 */
+  --bg: #f4f1ec;
+  --mica: #ebe6de;
+  --mica-a: rgba(200, 40, 60, 0.08);
+  --mica-b: rgba(40, 80, 184, 0.08);
+  --surface: #fbf9f5;
+  --surface-2: #efebe4;
+  --hover: #ebe6de;
+  --line: #ddd6cc;
+  --line-strong: #3a3236;
+
+  --text: #221d24;
+  --text-2: #534b55;
+  --text-3: #857c85;
+  --text-4: #b8b0b6;
+
+  --accent: #b5243a;
+  --accent-soft: rgba(181, 36, 58, 0.09);
+  --accent-line: rgba(181, 36, 58, 0.35);
+  --on-accent: #ffffff;
+
+  --ok: #1b7f52;
+  --warn: #a8700f;
+  --danger: #b5243a;
+  --warn-soft: #f5e9cf;
+  --danger-soft: #f7dfe2;
+
+  --c-key: #b5243a;
+  --c-url: #1f7a8c;
+  --c-app: #6a2c91;
+  --c-ai: #9a6a0a;
+  --c-tool: #1b7f52;
+
+  --subtle: rgba(40, 30, 40, 0.05);
+  --subtle-2: rgba(40, 30, 40, 0.085);
+  --grid: rgba(40, 30, 40, 0.045);
+  --grid-2: rgba(181, 36, 58, 0.08);
+
+  --shadow: 0 0 0 1.5px var(--gl-lead), 0 4px 12px -8px rgba(40, 30, 40, 0.3);
+  --shadow-lg: 0 0 0 2px var(--gl-lead), 0 24px 50px -18px rgba(40, 30, 40, 0.35);
+
+  --gl-lead: #3a3236;
+  --gl-window: url("assets/window-light.svg");
+  --gl-beams: linear-gradient(118deg, transparent 0 22%, rgba(255, 220, 140, 0.12) 22% 30%, transparent 30% 46%, rgba(255, 220, 140, 0.08) 46% 51%, transparent 51%);
+  --gl-card: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0));
+}
+
+/* 窗：侧栏和内容区后面是一整扇彩色玻璃，内容区上再斜斜地落几道光 */
+.nav { background-image: var(--gl-window); background-size: 360px 360px; box-shadow: inset -2px 0 0 var(--gl-lead); }
+.content { background-image: var(--gl-beams), var(--gl-window); background-size: 100% 100%, 360px 360px; border-left-color: var(--gl-lead); }
+
+/* 每张卡片是一块镶在铅条里的玻璃 */
+.sp-card,
+.pane,
+.menu,
+.dialog { border-color: var(--gl-lead); background-image: var(--gl-card); }
+.dialog { box-shadow: var(--shadow-lg); }
+
+/* 导航当前页：一块被照亮的红宝石玻璃 */
+.nav .nv { transition: box-shadow 0.3s ease, background-color 0.3s ease; }
+.nav .nv.on {
+  background-color: var(--gl-ruby);
+  background-image: var(--gl-shine);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px var(--gl-lead), 0 0 18px -4px rgba(200, 40, 60, 0.7);
+}
+.nav .nv.on::before { background: var(--gl-amber); border-radius: 0; }
+
+/* 选中行：一块蓝宝石玻璃 */
+.g-row { transition: box-shadow 0.3s ease, background-color 0.3s ease; }
+.g-row.on {
+  background-color: rgba(40, 80, 184, 0.28);
+  background-image: var(--gl-shine);
+  box-shadow: 0 0 0 2px var(--gl-lead), inset 0 0 0 1px rgba(120, 160, 255, 0.35), 0 0 20px -8px rgba(60, 110, 230, 0.7);
+}
+:root[data-theme='light'] .g-row.on { background-color: rgba(40, 80, 184, 0.12); }
+
+.sp-tab.on {
+  background-color: rgba(216, 154, 30, 0.22);
+  background-image: var(--gl-shine);
+  color: var(--text);
+  box-shadow: 0 0 0 2px var(--gl-lead);
+}
+
+.search { background: var(--surface-2); border-color: var(--gl-lead); }
+.search:focus-within { box-shadow: 0 0 0 1px var(--gl-lead), 0 0 14px -4px var(--accent-line); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background-color: var(--gl-emerald); background-image: var(--gl-shine); color: #ffffff; box-shadow: 0 0 0 1.5px var(--gl-lead); }
+
+/* 主按钮：红宝石玻璃，悬停时像太阳出来一样更亮 */
+.btn-primary {
+  background-color: var(--gl-ruby);
+  background-image: var(--gl-shine);
+  color: #ffffff;
+  border-color: var(--gl-lead);
+  box-shadow: 0 0 0 1px var(--gl-lead), 0 0 14px -6px rgba(200, 40, 60, 0.8);
+  transition: filter 0.3s ease, box-shadow 0.3s ease;
+}
+.btn-primary:hover { filter: brightness(1.15) saturate(1.1); box-shadow: 0 0 0 1px var(--gl-lead), 0 0 22px -4px rgba(230, 60, 80, 0.85); }
+.btn-primary:active { filter: brightness(0.9); }
+.btn-outline { background: var(--surface-2); border-color: var(--gl-lead); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); transition: box-shadow 0.3s ease; }
+.btn-outline:hover { box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 12px -6px var(--accent-line); }
+
+.seg { border-color: var(--gl-lead); }
+.seg button.on { background-color: var(--gl-amber); background-image: var(--gl-shine); color: #1d1204; box-shadow: 0 0 0 1.5px var(--gl-lead); }
+.switch.on { background-color: var(--gl-emerald); box-shadow: 0 0 10px -3px rgba(40, 180, 110, 0.7); }
+.sp-sw.on { background: var(--gl-amber); border-color: var(--gl-lead); }
+
+.mask { background: rgba(6, 4, 8, 0.62); }
+:root[data-theme='light'] .mask { background: rgba(40, 30, 40, 0.3); }
+.toast { background-color: var(--gl-sapphire); background-image: var(--gl-shine); color: #ffffff; box-shadow: 0 0 0 2px var(--gl-lead), 0 0 24px -8px rgba(60, 110, 230, 0.8); }
+
+/* 画布：一块透光的磨砂玻璃；录制时外沿的光在红、蓝、绿、琥珀之间慢慢换，像云影移过彩窗 */
+.hero {
+  border-color: var(--gl-lead);
+  background-image: radial-gradient(80% 70% at 50% 40%, rgba(255, 228, 170, 0.06), transparent 70%), var(--gl-beams);
+  box-shadow: 0 0 0 2px var(--gl-lead);
+}
+.hero.rec { animation: gl-sun 8s ease-in-out infinite; }
+@keyframes gl-sun {
+  0%, 100% { box-shadow: 0 0 0 2px var(--gl-lead), 0 0 26px -6px rgba(200, 40, 60, 0.7); }
+  25%      { box-shadow: 0 0 0 2px var(--gl-lead), 0 0 26px -6px rgba(60, 110, 230, 0.7); }
+  50%      { box-shadow: 0 0 0 2px var(--gl-lead), 0 0 26px -6px rgba(40, 170, 110, 0.7); }
+  75%      { box-shadow: 0 0 0 2px var(--gl-lead), 0 0 26px -6px rgba(230, 170, 50, 0.7); }
+}

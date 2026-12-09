@@ -1,0 +1,162 @@
+/* 北欧·燕麦羊毛 · Oat & Wool
+   设计语言：北欧 Hygge（白天）。燕麦色、浅木色、灰绿和毛毡灰；侧栏是一条织纹毛毯；
+   卡片像毛毡做的，圆润、软、阴影很浅；选中的地方被一点烛光照暖；
+   主按钮是陶土色。一切都慢一点、软一点。 */
+
+:root {
+  --bg: #efe7da;
+  --mica: #e6dccb;
+  --mica-a: rgba(240, 170, 100, 0.15);
+  --mica-b: rgba(127, 148, 120, 0.12);
+  --surface: #f8f3ea;
+  --surface-2: #ece3d4;
+  --hover: #e9dfcf;
+  --line: #ddd1bd;
+  --line-strong: #c4b59c;
+
+  --text: #3a322a;
+  --text-2: #6a5f52;
+  --text-3: #93887a;
+  --text-4: #c2b7a6;
+
+  --accent: #a65a2e;
+  --accent-soft: #f3e0d0;
+  --accent-line: #e0b496;
+  --on-accent: #ffffff;
+
+  --ok: #5f7f56;
+  --warn: #a06a1c;
+  --danger: #a8473a;
+  --warn-soft: #f4e6c8;
+  --danger-soft: #f3ddd6;
+
+  --c-key: #a65a2e;
+  --c-url: #4f7a76;
+  --c-app: #6f6290;
+  --c-ai: #a2526a;
+  --c-tool: #6f7f3a;
+
+  --subtle: rgba(90, 70, 45, 0.05);
+  --subtle-2: rgba(90, 70, 45, 0.085);
+  --grid: rgba(90, 70, 45, 0.045);
+  --grid-2: rgba(166, 90, 46, 0.08);
+
+  --r: 12px;
+  --r-lg: 22px;
+  --shadow: 0 1px 2px rgba(90, 65, 35, 0.06), 0 8px 20px -14px rgba(90, 65, 35, 0.3);
+  --shadow-lg: 0 24px 50px -20px rgba(90, 65, 35, 0.35);
+
+  --hy-knit: url("assets/knit.svg");
+  --hy-sage: #7f9478;
+  --hy-sage-soft: rgba(127, 148, 120, 0.2);
+  --hy-candle: radial-gradient(80% 120% at 20% 50%, rgba(255, 190, 110, 0.3), transparent 70%);
+  --hy-candle-glow: rgba(240, 150, 60, 0.35);
+  --hy-felt: radial-gradient(120% 100% at 30% 0%, rgba(255, 255, 255, 0.45), transparent 60%);
+  --hy-switch: #7f9478;
+}
+
+:root[data-theme='dark'] {
+  /* 天黑了：灯都关了，只留几支蜡烛 */
+  --bg: #26201b;
+  --mica: #1f1a16;
+  --mica-a: rgba(240, 150, 60, 0.1);
+  --mica-b: rgba(127, 148, 120, 0.06);
+  --surface: #2e2721;
+  --surface-2: #352d26;
+  --hover: #3a312a;
+  --line: #40362e;
+  --line-strong: #5a4d40;
+
+  --text: #f0e6d8;
+  --text-2: #c8b9a6;
+  --text-3: #988a78;
+  --text-4: #64594d;
+
+  --accent: #eb9a5c;
+  --accent-soft: rgba(235, 154, 92, 0.14);
+  --accent-line: rgba(235, 154, 92, 0.4);
+  --on-accent: #2a1406;
+
+  --ok: #a3c094;
+  --warn: #e3b466;
+  --danger: #e88470;
+  --warn-soft: rgba(227, 180, 102, 0.14);
+  --danger-soft: rgba(232, 132, 112, 0.14);
+
+  --c-key: #eb9a5c;
+  --c-url: #8cbcb6;
+  --c-app: #b8aad6;
+  --c-ai: #e29cb0;
+  --c-tool: #b8c47a;
+
+  --subtle: rgba(240, 230, 216, 0.05);
+  --subtle-2: rgba(240, 230, 216, 0.09);
+  --grid: rgba(240, 230, 216, 0.04);
+  --grid-2: rgba(235, 154, 92, 0.09);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -12px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 50px -18px rgba(0, 0, 0, 0.6);
+
+  --hy-knit: url("assets/knit-dark.svg");
+  --hy-sage-soft: rgba(127, 148, 120, 0.18);
+  --hy-candle: radial-gradient(80% 120% at 20% 50%, rgba(255, 160, 70, 0.16), transparent 70%);
+  --hy-felt: radial-gradient(120% 100% at 30% 0%, rgba(255, 230, 200, 0.04), transparent 60%);
+  --hy-switch: #6f8a68;
+}
+
+/* 侧栏：一条织纹毛毯 */
+.nav { background-image: var(--hy-knit); }
+.content { border-left-color: transparent; }
+
+/* 卡片：毛毡，圆润、柔软 */
+.sp-card,
+.pane,
+.menu,
+.dialog { border-color: var(--line); background-image: var(--hy-felt); }
+
+/* 当前页：一块暖暖的毛毡，被旁边的蜡烛照亮 */
+.nav .nv { transition: background-color 0.35s ease, box-shadow 0.35s ease; }
+.nav .nv.on { background-color: var(--surface); background-image: var(--hy-candle); color: var(--text); box-shadow: var(--shadow); }
+.nav .nv.on::before { background: var(--accent); }
+
+/* 选中行：烛光 */
+.g-row { transition: background-color 0.35s ease, box-shadow 0.35s ease; }
+.g-row.on { background-color: var(--surface); background-image: var(--hy-candle); box-shadow: var(--shadow), inset 0 0 0 1px var(--accent-line); }
+
+.sp-tab.on { background-color: var(--surface); background-image: var(--hy-candle); color: var(--text); box-shadow: var(--shadow); }
+
+.search { background: var(--surface); border-color: var(--line); }
+.search:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 4px var(--accent-soft); }
+
+/* 筛选标签：灰绿色的抱枕 */
+.fchip { background: var(--surface); border-color: var(--line); }
+.fchip.on { background: var(--hy-sage-soft); color: var(--text); border-color: var(--hy-sage); }
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: 0 6px 14px -8px var(--hy-candle-glow);
+  transition: filter 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
+}
+.btn-primary:hover { filter: brightness(1.05); box-shadow: 0 8px 18px -8px var(--hy-candle-glow); }
+.btn-primary:active { transform: scale(0.98); }
+.btn-outline { background: var(--surface); border-color: var(--line-strong); transition: background-color 0.3s ease; }
+.btn-outline:hover { background-color: var(--surface); background-image: var(--hy-candle); }
+
+.seg { background: var(--surface-2); border-color: var(--line); }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.switch.on { background: var(--hy-switch); }
+
+.mask { background: rgba(80, 60, 35, 0.22); }
+:root[data-theme='dark'] .mask { background: rgba(10, 7, 4, 0.55); }
+.toast { background: var(--surface); color: var(--text); border-color: var(--line); box-shadow: var(--shadow-lg); }
+
+/* 画布：一张浅色的羊毛垫；录制时角落的烛光轻轻摇曳 */
+.hero { border-color: var(--line); background-image: radial-gradient(50% 60% at 85% 90%, rgba(255, 180, 100, 0.16), transparent 70%); }
+.hero.rec { animation: hy-flame 3.2s ease-in-out infinite; }
+@keyframes hy-flame {
+  0%, 100% { box-shadow: inset 0 0 0 1px var(--accent-line), inset -20px -20px 50px -30px var(--hy-candle-glow); }
+  40%      { box-shadow: inset 0 0 0 1px var(--accent-line), inset -26px -24px 60px -28px var(--hy-candle-glow); }
+  70%      { box-shadow: inset 0 0 0 1px var(--accent-line), inset -18px -18px 46px -30px var(--hy-candle-glow); }
+}

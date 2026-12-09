@@ -1,0 +1,25 @@
+{
+  "name": "彩窗·蒂凡尼",
+  "author": "Claude",
+  "description": "台灯的灯罩玻璃：乳白和蜂蜜色的乳光玻璃，古铜色的焊线，暖暖地亮着。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#e0a43a" },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "ember",
+    "trailColor": "#e8a23a",
+    "trailAccent": "#fff0c8",
+    "trailWidth": 3,
+    "missColor": "#9a8c78",
+    "hintFont": "serif",
+    "hintRadius": 12,
+    "hintShadow": 20,
+    "hintMotion": "fade",
+    "hintSize": 18,
+    "hintColor": "#3a2c1c",
+    "hintBackground": "#fbf3e0f2",
+    "hintBorder": "#4a3a28"
+  }
+}

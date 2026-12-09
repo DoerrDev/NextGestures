@@ -1,0 +1,199 @@
+/* 夜湖 · Night Lake
+   设计语言：景深与微光。内容区上亮下暗，像月下的水面；卡片顶边有一线高光，
+   选中和聚焦的地方不用实色块，而是亮起一圈暖色的光晕。 */
+
+:root {
+  --bg: #141b20;
+  --mica: #0e1418;
+  --mica-a: rgba(90, 140, 150, 0.16);
+  --mica-b: rgba(230, 200, 120, 0.06);
+  --surface: #1b242a;
+  --surface-2: #202a31;
+  --hover: #243037;
+  --line: #26323a;
+  --line-strong: #37454e;
+
+  --text: #e6e9e4;
+  --text-2: #b2bbb7;
+  --text-3: #85908e;
+  --text-4: #55605e;
+
+  --accent: #e8c47a;
+  --accent-soft: rgba(232, 196, 122, 0.12);
+  --accent-line: rgba(232, 196, 122, 0.34);
+  --on-accent: #231a08;
+
+  --ok: #8fc79a;
+  --warn: #e3b067;
+  --danger: #e8877c;
+  --warn-soft: rgba(227, 176, 103, 0.14);
+  --danger-soft: rgba(232, 135, 124, 0.14);
+
+  --c-key: #8fbfd0;
+  --c-url: #86c7b5;
+  --c-app: #b3a7da;
+  --c-ai: #e1a0b6;
+  --c-tool: #e8c47a;
+
+  --subtle: rgba(220, 235, 235, 0.05);
+  --subtle-2: rgba(220, 235, 235, 0.09);
+  --grid: rgba(220, 235, 235, 0.035);
+  --grid-2: rgba(220, 235, 235, 0.065);
+
+  --r: 10px;
+  --r-lg: 16px;
+  --shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 24px 56px -16px rgba(0, 0, 0, 0.65);
+
+  --nl-glow: rgba(240, 205, 120, 0.4);
+  --nl-edge: rgba(255, 255, 255, 0.06);
+  --nl-sheen: rgba(255, 255, 255, 0.03);
+  --nl-water: radial-gradient(90% 55% at 75% -12%, rgba(232, 196, 122, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(60, 110, 120, 0.08), rgba(0, 0, 0, 0.22));
+  --nl-lamp: linear-gradient(180deg, #f3d48f, #ddb35f);
+  --nl-switch: #b08a3a;
+}
+
+:root[data-theme='light'] {
+  /* 湖岸清晨：同样的层次，光换成了清晨的天光 */
+  --bg: #eef2f0;
+  --mica: #e2e8e6;
+  --mica-a: rgba(160, 200, 200, 0.42);
+  --mica-b: rgba(236, 216, 160, 0.3);
+  --surface: #f9fbfa;
+  --surface-2: #eaf0ee;
+  --hover: #e4ebe8;
+  --line: #d9e1de;
+  --line-strong: #c1ccc8;
+
+  --text: #1f2a2e;
+  --text-2: #4d5b5e;
+  --text-3: #808e8f;
+  --text-4: #b3bebe;
+
+  --accent: #8a6a1f;
+  --accent-soft: rgba(176, 138, 50, 0.12);
+  --accent-line: rgba(160, 122, 40, 0.38);
+  --on-accent: #ffffff;
+
+  --ok: #4d8a5c;
+  --warn: #ad7524;
+  --danger: #b2463f;
+  --warn-soft: #f4ebd6;
+  --danger-soft: #f5e0dd;
+
+  --c-key: #3f7487;
+  --c-url: #3a8070;
+  --c-app: #72679a;
+  --c-ai: #a65c78;
+  --c-tool: #8a6a1f;
+
+  --subtle: rgba(20, 45, 50, 0.05);
+  --subtle-2: rgba(20, 45, 50, 0.085);
+  --grid: rgba(20, 45, 50, 0.04);
+  --grid-2: rgba(20, 45, 50, 0.07);
+
+  --shadow: 0 2px 10px -4px rgba(20, 45, 50, 0.18);
+  --shadow-lg: 0 24px 56px -18px rgba(20, 45, 50, 0.3);
+
+  --nl-glow: rgba(200, 160, 60, 0.3);
+  --nl-edge: rgba(255, 255, 255, 0.9);
+  --nl-sheen: rgba(255, 255, 255, 0.6);
+  --nl-water: radial-gradient(90% 55% at 75% -12%, rgba(255, 236, 180, 0.4), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(120, 160, 160, 0.08));
+  --nl-lamp: linear-gradient(180deg, #9c7926, #7f601a);
+  --nl-switch: #8a6a1f;
+}
+
+/* 水面：内容区上亮下暗 */
+.content { background-image: var(--nl-water); }
+.nav { background-image: linear-gradient(180deg, var(--nl-sheen), transparent 40%); }
+
+/* 卡片、面板、浮层：顶边一线高光 + 一层很淡的光泽 */
+.sp-card,
+.pane,
+.menu,
+.dialog {
+  background-image: linear-gradient(180deg, var(--nl-sheen), transparent 45%);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--nl-edge);
+}
+.dialog { box-shadow: var(--shadow-lg), inset 0 1px 0 var(--nl-edge); }
+
+/* 选中处亮起暖光，而不是铺实色 */
+.nav .nv { transition: background-color 0.25s ease, box-shadow 0.25s ease; }
+.nav .nv.on {
+  background: radial-gradient(120% 140% at 0% 50%, var(--accent-soft), transparent 75%);
+  color: var(--accent);
+}
+.nav .nv.on::before { box-shadow: 0 0 10px var(--nl-glow); }
+
+.g-row { transition: background-color 0.25s ease, box-shadow 0.25s ease; }
+.g-row.on {
+  background: linear-gradient(90deg, var(--accent-soft), transparent 85%);
+  box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px -16px var(--nl-glow);
+}
+
+.sp-tab.on {
+  background: linear-gradient(90deg, var(--accent-soft), transparent 90%);
+  color: var(--accent);
+}
+
+.search { transition: border-color 0.25s ease, box-shadow 0.25s ease; }
+.search:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 1px var(--accent-line), 0 0 18px -6px var(--nl-glow);
+}
+
+.fchip { transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.fchip.on {
+  background: transparent;
+  color: var(--accent);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 12px -6px var(--nl-glow);
+}
+
+.seg button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+/* 主按钮像一盏小灯 */
+.btn-primary {
+  background: var(--nl-lamp);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 10px -4px var(--nl-glow);
+  transition: box-shadow 0.25s ease, filter 0.2s ease, transform 0.12s ease;
+}
+.btn-primary:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 18px -4px var(--nl-glow); }
+.btn-primary:active { transform: translateY(1px); filter: brightness(0.95); }
+.btn-outline {
+  background: transparent;
+  box-shadow: inset 0 1px 0 var(--nl-edge);
+  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.25s ease;
+}
+.btn-outline:hover { border-color: var(--accent-line); color: var(--accent); box-shadow: 0 0 14px -6px var(--nl-glow); }
+
+.switch.on { background: var(--nl-switch); box-shadow: 0 0 10px -3px var(--nl-glow); }
+.sp-sw.on { box-shadow: 0 0 10px -3px var(--nl-glow); }
+
+.mask { background: rgba(4, 8, 10, 0.55); }
+:root[data-theme='light'] .mask { background: rgba(20, 40, 45, 0.26); }
+.toast { box-shadow: var(--shadow-lg), inset 0 1px 0 var(--nl-edge); }
+
+/* 画布：深水；笔迹带一点暖光，录制时边缘的光慢慢起伏 */
+.hero {
+  background-image: radial-gradient(80% 70% at 50% 120%, var(--accent-soft), transparent 70%);
+  box-shadow: inset 0 1px 0 var(--nl-edge);
+}
+.cv-live,
+.cv-main { filter: drop-shadow(0 0 3px var(--nl-glow)); }
+.hero.rec {
+  border-color: var(--accent-line);
+  animation: nl-glow 4.2s ease-in-out infinite;
+}
+@keyframes nl-glow {
+  0%, 100% { box-shadow: inset 0 1px 0 var(--nl-edge), 0 0 0 1px var(--accent-line), 0 0 14px -8px var(--nl-glow); }
+  50%      { box-shadow: inset 0 1px 0 var(--nl-edge), 0 0 0 1px var(--accent-line), 0 0 30px -6px var(--nl-glow); }
+}

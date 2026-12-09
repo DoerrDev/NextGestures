@@ -1,0 +1,24 @@
+{
+  "name": "晨雾",
+  "author": "Claude",
+  "description": "没有边框也没有阴影，白纸上几块雾蓝的色面，留白就是全部的装饰。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "inkbleed",
+    "trailColor": "#6f9fc0",
+    "trailAccent": "#d8b98c",
+    "trailWidth": 4,
+    "missColor": "#9ba5ab",
+    "hintFont": "system-ui",
+    "hintRadius": 18,
+    "hintShadow": 0,
+    "hintMotion": "fade",
+    "hintColor": "#ffffff",
+    "hintBackground": "#4a7591e6",
+    "hintBorder": "#00000000"
+  }
+}

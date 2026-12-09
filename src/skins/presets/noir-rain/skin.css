@@ -1,0 +1,172 @@
+/* 黑色电影·雨夜 · Neo-Noir Rain
+   设计语言：新黑色电影。和「百叶窗」的干净黑白不同，这里是潮湿的蓝黑：
+   内容区下着细雨，底部是被霓虹映红的湿街面；选中的东西像霓虹灯管一样发着暗红的光；
+   字体换成窄的无衬线，像街角的招牌。 */
+
+:root {
+  --bg: #0b0c0f;
+  --mica: #07080a;
+  --mica-a: rgba(80, 100, 140, 0.08);
+  --mica-b: rgba(224, 58, 70, 0.06);
+  --surface: #111318;
+  --surface-2: #161920;
+  --hover: #1b1e26;
+  --line: #22262f;
+  --line-strong: #363b47;
+
+  --text: #e6e8ec;
+  --text-2: #aeb3bd;
+  --text-3: #7f8592;
+  --text-4: #4c515c;
+
+  --accent: #ff5a64;
+  --accent-soft: rgba(224, 58, 70, 0.12);
+  --accent-line: rgba(255, 70, 80, 0.45);
+  --on-accent: #1a0406;
+
+  --ok: #8fc4a8;
+  --warn: #e8b86a;
+  --danger: #ff5a64;
+  --warn-soft: rgba(232, 184, 106, 0.12);
+  --danger-soft: rgba(255, 90, 100, 0.14);
+
+  --c-key: #e6e8ec;
+  --c-url: #8fb0d8;
+  --c-app: #b0a6d0;
+  --c-ai: #ff6b74;
+  --c-tool: #d0a878;
+
+  --subtle: rgba(200, 212, 232, 0.05);
+  --subtle-2: rgba(200, 212, 232, 0.09);
+  --grid: rgba(200, 212, 232, 0.035);
+  --grid-2: rgba(224, 58, 70, 0.08);
+
+  --r: 4px;
+  --r-lg: 6px;
+  --shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 30px 70px -20px rgba(0, 0, 0, 0.9);
+
+  --display: 'Arial Narrow', 'Bahnschrift', 'Segoe UI Variable Display', 'Microsoft YaHei UI', sans-serif;
+
+  --rn-neon: #ff5a64;
+  --rn-neon-glow: rgba(255, 60, 70, 0.55);
+  --rn-neon-text: 0 0 6px rgba(255, 60, 70, 0.7), 0 0 14px rgba(255, 60, 70, 0.35);
+  --rn-rain: url("assets/rain.svg");
+  --rn-grain: url("assets/grain.svg");
+  --rn-street: linear-gradient(0deg, rgba(224, 58, 70, 0.1), rgba(224, 58, 70, 0.02) 22%, transparent 40%);
+  --rn-lamp: radial-gradient(50% 40% at 85% 0%, rgba(160, 180, 220, 0.08), transparent 70%);
+  --rn-switch: #b0242e;
+}
+
+:root[data-theme='light'] {
+  /* 雨天的早晨：灰蓝、潮湿，霓虹熄了，只剩招牌上的暗红 */
+  --bg: #e2e5e9;
+  --mica: #d8dce1;
+  --mica-a: rgba(80, 100, 140, 0.08);
+  --mica-b: rgba(176, 32, 44, 0.05);
+  --surface: #eef0f3;
+  --surface-2: #dde1e6;
+  --hover: #d9dde2;
+  --line: #c8cdd5;
+  --line-strong: #8a919d;
+
+  --text: #15181e;
+  --text-2: #444a55;
+  --text-3: #707784;
+  --text-4: #a6acb6;
+
+  --accent: #b0202c;
+  --accent-soft: rgba(176, 32, 44, 0.09);
+  --accent-line: rgba(176, 32, 44, 0.38);
+  --on-accent: #ffffff;
+
+  --ok: #3f6a55;
+  --warn: #8a6214;
+  --danger: #b0202c;
+  --warn-soft: rgba(138, 98, 20, 0.1);
+  --danger-soft: rgba(176, 32, 44, 0.1);
+
+  --c-key: #15181e;
+  --c-url: #34557e;
+  --c-app: #5a4f80;
+  --c-ai: #b0202c;
+  --c-tool: #7a5a30;
+
+  --subtle: rgba(20, 30, 45, 0.05);
+  --subtle-2: rgba(20, 30, 45, 0.085);
+  --grid: rgba(20, 30, 45, 0.045);
+  --grid-2: rgba(176, 32, 44, 0.08);
+
+  --shadow: 0 2px 8px -3px rgba(20, 30, 45, 0.25);
+  --shadow-lg: 0 30px 60px -24px rgba(20, 30, 45, 0.4);
+
+  --rn-neon: #b0202c;
+  --rn-neon-glow: rgba(176, 32, 44, 0.3);
+  --rn-neon-text: none;
+  --rn-rain: url("assets/rain-light.svg");
+  --rn-street: linear-gradient(0deg, rgba(60, 80, 110, 0.1), transparent 35%);
+  --rn-lamp: radial-gradient(50% 40% at 85% 0%, rgba(255, 255, 255, 0.5), transparent 70%);
+  --rn-switch: #b0202c;
+}
+
+/* 雨、路灯、湿街面上的红色倒影 */
+.content { background-image: var(--rn-rain), var(--rn-lamp), var(--rn-street); border-left-color: var(--line); }
+.nav { background-image: var(--rn-grain), linear-gradient(0deg, var(--accent-soft), transparent 30%); }
+
+.sp-card,
+.pane,
+.menu,
+.dialog { border-color: var(--line); background-image: var(--rn-grain); }
+
+/* 当前页：一根暗红的霓虹灯管 */
+.nav .nv { transition: box-shadow 0.3s ease, color 0.3s ease; }
+.nav .nv.on {
+  background: var(--accent-soft);
+  color: var(--rn-neon);
+  text-shadow: var(--rn-neon-text);
+  box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 14px -4px var(--rn-neon-glow);
+}
+.nav .nv.on::before { background: var(--rn-neon); box-shadow: 0 0 8px var(--rn-neon-glow); }
+
+/* 选中行：霓虹的红光映在一块湿玻璃上 */
+.g-row { transition: box-shadow 0.3s ease, background-color 0.3s ease; }
+.g-row.on {
+  background: linear-gradient(90deg, var(--accent-soft), transparent 80%);
+  box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 16px -8px var(--rn-neon-glow);
+}
+
+.sp-tab.on { background: var(--accent-soft); color: var(--rn-neon); text-shadow: var(--rn-neon-text); }
+
+.search { background: var(--surface-2); border-color: var(--line); }
+.search:focus-within { border-color: var(--accent-line); box-shadow: 0 0 12px -4px var(--rn-neon-glow); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: transparent; color: var(--rn-neon); border-color: var(--accent-line); text-shadow: var(--rn-neon-text); }
+
+.btn-primary {
+  background: #b0242e;
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 0 16px -6px var(--rn-neon-glow);
+  transition: box-shadow 0.3s ease, filter 0.2s ease;
+}
+.btn-primary:hover { filter: brightness(1.12); box-shadow: 0 0 24px -4px var(--rn-neon-glow); }
+.btn-primary:active { filter: brightness(0.88); }
+.btn-outline { background: transparent; border-color: var(--line-strong); transition: border-color 0.25s ease, color 0.25s ease; }
+.btn-outline:hover { border-color: var(--accent-line); color: var(--rn-neon); }
+
+.seg { border-color: var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--rn-neon); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.switch.on { background: var(--rn-switch); box-shadow: 0 0 10px -2px var(--rn-neon-glow); }
+
+.mask { background: rgba(3, 4, 6, 0.7); }
+:root[data-theme='light'] .mask { background: rgba(20, 30, 45, 0.3); }
+.toast { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 22px -8px var(--rn-neon-glow); }
+
+/* 画布：雨中的窗；录制时霓虹灯管像接触不良一样偶尔闪一下 */
+.hero { border-color: var(--line); background-image: var(--rn-rain), var(--rn-street); }
+.hero.rec { border-color: var(--accent-line); animation: rn-flicker 5s linear infinite; }
+@keyframes rn-flicker {
+  0%, 40%, 44%, 47%, 100% { box-shadow: 0 0 0 1px var(--rn-neon), 0 0 22px -6px var(--rn-neon-glow); }
+  42%, 45.5%              { box-shadow: 0 0 0 1px var(--accent-soft), 0 0 0 0 transparent; }
+}

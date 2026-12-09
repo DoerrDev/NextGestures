@@ -1,0 +1,24 @@
+{
+  "name": "纸刊",
+  "author": "Claude",
+  "description": "像一份排得很好的报纸：米白新闻纸、墨黑的线、一点朱红，直角，干脆。",
+  "base": "light",
+  "effects": {
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "echo",
+    "trailColor": "#e8452c",
+    "trailAccent": "#f5b400",
+    "trailWidth": 3,
+    "missColor": "#8a8780",
+    "hintFont": "serif",
+    "hintRadius": 0,
+    "hintShadow": 0,
+    "hintMotion": "none",
+    "hintSize": 20,
+    "hintColor": "#f6f4ef",
+    "hintBackground": "#161513f2",
+    "hintBorder": "#c63c1d"
+  }
+}

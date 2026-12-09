@@ -1,0 +1,168 @@
+/* 炭岩 · Basalt
+   设计语言：新拟物的另一种做法——更圆、更软，像被水磨圆的卵石；
+   和「白瓷」相反，选中的东西不是按下去，而是微微鼓起并从里面透出暖光。 */
+
+:root {
+  --bg: #2b2926;
+  --mica: #2b2926;
+  --mica-a: rgba(0, 0, 0, 0);
+  --mica-b: rgba(0, 0, 0, 0);
+  --surface: #2b2926;
+  --surface-2: #272522;
+  --hover: #302e2a;
+  --line: #36332e;
+  --line-strong: #46423b;
+
+  --text: #ece6dc;
+  --text-2: #bdb5a8;
+  --text-3: #8f877c;
+  --text-4: #5e5850;
+
+  --accent: #e9a85a;
+  --accent-soft: rgba(233, 168, 90, 0.12);
+  --accent-line: rgba(233, 168, 90, 0.4);
+  --on-accent: #2a1a06;
+
+  --ok: #9cc98a;
+  --warn: #e9b860;
+  --danger: #ea8676;
+  --warn-soft: rgba(233, 184, 96, 0.12);
+  --danger-soft: rgba(234, 134, 118, 0.12);
+
+  --c-key: #e9a85a;
+  --c-url: #8ec8bf;
+  --c-app: #b8a8d8;
+  --c-ai: #e49cb4;
+  --c-tool: #d7b77a;
+
+  --subtle: rgba(240, 225, 205, 0.04);
+  --subtle-2: rgba(240, 225, 205, 0.075);
+  --grid: rgba(240, 225, 205, 0.035);
+  --grid-2: rgba(240, 225, 205, 0.065);
+
+  --r: 16px;
+  --r-lg: 26px;
+
+  --nm-hi: rgba(255, 240, 220, 0.06);
+  --nm-lo: rgba(0, 0, 0, 0.5);
+  --nm-glow: rgba(233, 168, 90, 0.35);
+  --shadow: -6px -6px 14px var(--nm-hi), 7px 7px 16px var(--nm-lo);
+  --shadow-lg: -12px -12px 30px var(--nm-hi), 16px 16px 36px var(--nm-lo);
+
+  --nm-up-sm: -3px -3px 8px var(--nm-hi), 4px 4px 9px var(--nm-lo);
+  --nm-in: inset 4px 4px 9px var(--nm-lo), inset -4px -4px 9px var(--nm-hi);
+  --nm-in-sm: inset 2px 2px 5px var(--nm-lo), inset -2px -2px 5px var(--nm-hi);
+  --nm-lit: -4px -4px 10px var(--nm-hi), 5px 5px 12px var(--nm-lo), inset 0 0 18px -6px var(--nm-glow), inset 0 0 0 1px rgba(233, 168, 90, 0.18);
+  --nm-face: radial-gradient(120% 120% at 30% 20%, rgba(255, 240, 220, 0.04), transparent 60%);
+  --nm-switch: #b9772f;
+}
+
+:root[data-theme='light'] {
+  /* 砂岩 */
+  --bg: #ebe5db;
+  --mica: #ebe5db;
+  --surface: #ebe5db;
+  --surface-2: #e4ddd2;
+  --hover: #e6dfd4;
+  --line: #dbd2c5;
+  --line-strong: #c9bead;
+
+  --text: #2f2a24;
+  --text-2: #5f574d;
+  --text-3: #877e72;
+  --text-4: #b6ad9f;
+
+  --accent: #a8632a;
+  --accent-soft: rgba(168, 99, 42, 0.1);
+  --accent-line: rgba(168, 99, 42, 0.38);
+  --on-accent: #ffffff;
+
+  --ok: #4f8452;
+  --warn: #a2701f;
+  --danger: #b0473c;
+  --warn-soft: #f0e3cb;
+  --danger-soft: #f0dbd5;
+
+  --c-key: #a8632a;
+  --c-url: #3d7b74;
+  --c-app: #6f5f96;
+  --c-ai: #a3506f;
+  --c-tool: #8a6b2a;
+
+  --subtle: rgba(80, 60, 35, 0.05);
+  --subtle-2: rgba(80, 60, 35, 0.085);
+  --grid: rgba(80, 60, 35, 0.045);
+  --grid-2: rgba(80, 60, 35, 0.08);
+
+  --nm-hi: #fffaf2;
+  --nm-lo: rgba(165, 145, 115, 0.5);
+  --nm-glow: rgba(200, 120, 50, 0.25);
+  --nm-lit: -4px -4px 10px var(--nm-hi), 5px 5px 12px var(--nm-lo), inset 0 0 18px -6px var(--nm-glow), inset 0 0 0 1px rgba(168, 99, 42, 0.18);
+  --nm-face: radial-gradient(120% 120% at 30% 20%, rgba(255, 255, 255, 0.35), transparent 60%);
+  --nm-switch: #a8632a;
+}
+
+.content { border-left-color: transparent; }
+.sp-card,
+.pane,
+.menu,
+.dialog,
+.hero { border-color: transparent; }
+
+/* 卵石：鼓起，表面有一点点柔光 */
+.sp-card,
+.pane { background-image: var(--nm-face); box-shadow: var(--shadow); }
+.menu,
+.dialog { background-image: var(--nm-face); box-shadow: var(--shadow-lg); }
+
+/* 选中 = 微微鼓起 + 里面透出暖光 */
+.nav .nv { transition: box-shadow 0.3s ease, color 0.25s ease; }
+.nav .nv.on { background: var(--bg); color: var(--accent); box-shadow: var(--nm-lit); }
+.nav .nv.on::before { box-shadow: 0 0 8px var(--nm-glow); }
+
+.g-row { transition: box-shadow 0.3s ease, background-color 0.2s ease; }
+.g-row.on { background: var(--bg); box-shadow: var(--nm-lit); }
+
+.sp-tab.on { background: var(--bg); color: var(--accent); box-shadow: var(--nm-lit); }
+
+.search { background: var(--bg); border-color: transparent; box-shadow: var(--nm-in); transition: box-shadow 0.3s ease; }
+.search:focus-within { box-shadow: var(--nm-in), inset 0 0 14px -6px var(--nm-glow); }
+
+.fchip { background: var(--bg); border-color: transparent; box-shadow: var(--nm-up-sm); transition: box-shadow 0.25s ease, color 0.2s ease; }
+.fchip.on { color: var(--accent); box-shadow: var(--nm-lit); }
+
+/* 主按钮：一颗温热的琥珀卵石 */
+.btn-primary {
+  background: radial-gradient(120% 140% at 30% 20%, #f3bd78, var(--accent) 55%, #c98336);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: -3px -3px 8px var(--nm-hi), 5px 5px 12px var(--nm-lo), 0 0 18px -6px var(--nm-glow);
+  transition: box-shadow 0.25s ease, filter 0.2s ease;
+}
+:root[data-theme='light'] .btn-primary { background: radial-gradient(120% 140% at 30% 20%, #c27a3c, var(--accent) 55%, #8f5020); }
+.btn-primary:hover { box-shadow: -3px -3px 8px var(--nm-hi), 5px 5px 12px var(--nm-lo), 0 0 26px -4px var(--nm-glow); }
+.btn-primary:active { box-shadow: inset 3px 3px 7px rgba(0, 0, 0, 0.3), inset -2px -2px 5px rgba(255, 255, 255, 0.15); }
+.btn-outline { background: var(--bg); border-color: transparent; box-shadow: var(--nm-up-sm); transition: box-shadow 0.2s ease, color 0.2s ease; }
+.btn-outline:hover { color: var(--accent); }
+.btn-outline:active,
+.btn-icon:active,
+.btn-ghost:active { box-shadow: var(--nm-in-sm); }
+
+.seg { background: var(--bg); border-color: transparent; box-shadow: var(--nm-in); }
+.seg button.on { background: var(--bg); color: var(--accent); box-shadow: var(--nm-up-sm), inset 0 0 12px -6px var(--nm-glow); }
+
+.switch { box-shadow: var(--nm-in-sm); }
+.switch.on { background: var(--nm-switch); box-shadow: inset 2px 2px 4px rgba(0, 0, 0, 0.3), 0 0 12px -4px var(--nm-glow); }
+.sp-sw { box-shadow: var(--nm-in-sm); }
+
+.mask { background: rgba(20, 18, 16, 0.55); }
+:root[data-theme='light'] .mask { background: rgba(235, 229, 219, 0.55); }
+.toast { background: var(--bg); color: var(--text); box-shadow: var(--shadow-lg), inset 0 0 0 1px rgba(233, 168, 90, 0.15); }
+
+/* 画布：一个深深的石臼；录制时底部亮起一团慢慢呼吸的暖光 */
+.hero { background: var(--bg); box-shadow: inset 8px 8px 18px var(--nm-lo), inset -8px -8px 18px var(--nm-hi); }
+.hero.rec { animation: nb-ember 4s ease-in-out infinite; }
+@keyframes nb-ember {
+  0%, 100% { box-shadow: inset 8px 8px 18px var(--nm-lo), inset -8px -8px 18px var(--nm-hi), inset 0 -20px 40px -30px var(--nm-glow); }
+  50%      { box-shadow: inset 8px 8px 18px var(--nm-lo), inset -8px -8px 18px var(--nm-hi), inset 0 -30px 60px -24px var(--nm-glow); }
+}

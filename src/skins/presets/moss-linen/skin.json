@@ -1,0 +1,25 @@
+{
+  "name": "苔与麻",
+  "author": "Claude",
+  "description": "亚麻纸底配苔绿与暖石灰，安静、温和，像午后窗边的一盆绿植。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "background": { "type": "bubbles", "color": "var(--accent)", "count": 14, "speed": 0.25, "opacity": 0.12 },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "vine",
+    "trailColor": "#79a861",
+    "trailAccent": "#f2b38c",
+    "trailWidth": 3,
+    "hintFont": "system-ui",
+    "hintRadius": 12,
+    "hintShadow": 14,
+    "hintMotion": "fade",
+    "hintColor": "#2f3329",
+    "hintBackground": "#f7f4edee",
+    "hintBorder": "#dcd5c6",
+    "missColor": "#a89f8f"
+  }
+}

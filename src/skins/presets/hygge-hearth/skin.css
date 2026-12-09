@@ -1,0 +1,171 @@
+/* 北欧·壁炉之夜 · Hearth
+   设计语言：北欧 Hygge 的夜晚。和「燕麦羊毛」的白天相反：深暖的胡桃木色，
+   整个内容区被左下角的炉火照亮，越远越暗；卡片像木头和羊毛，边缘被火光描了一道暖边；
+   背景里几粒余烬缓缓上飘；选中的东西亮起炉火色。 */
+
+:root {
+  --bg: #211a15;
+  --mica: #1a1410;
+  --mica-a: rgba(255, 130, 50, 0.1);
+  --mica-b: rgba(255, 190, 100, 0.05);
+  --surface: #2a211b;
+  --surface-2: #31271f;
+  --hover: #372c23;
+  --line: #3d3128;
+  --line-strong: #57483b;
+
+  --text: #f1e6d6;
+  --text-2: #c9b9a4;
+  --text-3: #9a8a76;
+  --text-4: #64584b;
+
+  --accent: #f2a54a;
+  --accent-soft: rgba(242, 165, 74, 0.13);
+  --accent-line: rgba(242, 165, 74, 0.4);
+  --on-accent: #2a1604;
+
+  --ok: #a8c08a;
+  --warn: #f2c066;
+  --danger: #ec8068;
+  --warn-soft: rgba(242, 192, 102, 0.14);
+  --danger-soft: rgba(236, 128, 104, 0.14);
+
+  --c-key: #f2a54a;
+  --c-url: #8fbcb2;
+  --c-app: #c0a8d0;
+  --c-ai: #e8a0a8;
+  --c-tool: #c4c07a;
+
+  --subtle: rgba(241, 230, 214, 0.05);
+  --subtle-2: rgba(241, 230, 214, 0.09);
+  --grid: rgba(241, 230, 214, 0.04);
+  --grid-2: rgba(242, 165, 74, 0.09);
+
+  --r: 10px;
+  --r-lg: 16px;
+  --shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 10px 24px -14px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 28px 60px -20px rgba(0, 0, 0, 0.7);
+
+  --hh-knit: url("assets/knit.svg");
+  --hh-fire: radial-gradient(70% 60% at 0% 100%, rgba(255, 120, 40, 0.16), rgba(255, 120, 40, 0.05) 45%, transparent 75%);
+  --hh-fire-edge: inset 0 -1px 0 rgba(255, 150, 70, 0.18), inset 1px 0 0 rgba(255, 150, 70, 0.1);
+  --hh-glow: rgba(255, 140, 50, 0.45);
+  --hh-wood: linear-gradient(180deg, rgba(255, 220, 180, 0.03), transparent 40%);
+  --hh-switch: #c07028;
+}
+
+:root[data-theme='light'] {
+  /* 亚麻窗边：白天，炉火熄成余温 */
+  --bg: #f3ede3;
+  --mica: #ebe3d6;
+  --mica-a: rgba(240, 150, 70, 0.12);
+  --mica-b: rgba(200, 170, 120, 0.1);
+  --surface: #faf6ef;
+  --surface-2: #efe7da;
+  --hover: #ece3d5;
+  --line: #e0d5c4;
+  --line-strong: #c4b49c;
+
+  --text: #33291f;
+  --text-2: #63564a;
+  --text-3: #8f8273;
+  --text-4: #beb3a3;
+
+  --accent: #9a5a24;
+  --accent-soft: rgba(154, 90, 36, 0.1);
+  --accent-line: rgba(154, 90, 36, 0.35);
+  --on-accent: #ffffff;
+
+  --ok: #5a7a48;
+  --warn: #9a6414;
+  --danger: #a8443a;
+  --warn-soft: #f4e5c6;
+  --danger-soft: #f3dcd5;
+
+  --c-key: #9a5a24;
+  --c-url: #3f7670;
+  --c-app: #6a5a8a;
+  --c-ai: #9e4f60;
+  --c-tool: #6a7430;
+
+  --subtle: rgba(80, 55, 30, 0.05);
+  --subtle-2: rgba(80, 55, 30, 0.085);
+  --grid: rgba(80, 55, 30, 0.045);
+  --grid-2: rgba(154, 90, 36, 0.08);
+
+  --shadow: 0 1px 2px rgba(90, 60, 30, 0.08), 0 10px 22px -14px rgba(90, 60, 30, 0.3);
+  --shadow-lg: 0 26px 54px -20px rgba(90, 60, 30, 0.35);
+
+  --hh-knit: url("assets/knit-light.svg");
+  --hh-fire: radial-gradient(70% 60% at 0% 100%, rgba(255, 170, 90, 0.18), transparent 70%);
+  --hh-fire-edge: inset 0 -1px 0 rgba(200, 120, 50, 0.12);
+  --hh-glow: rgba(220, 120, 40, 0.3);
+  --hh-wood: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 40%);
+  --hh-switch: #9a5a24;
+}
+
+/* 炉火从左下角照进内容区；侧栏是一条深色的毛毯 */
+.content { background-image: var(--hh-fire); border-left-color: var(--line); }
+.nav { background-image: var(--hh-knit); }
+
+/* 卡片：木头的光泽，靠火的一侧被描了一道暖边 */
+.sp-card,
+.pane,
+.menu,
+.dialog { border-color: var(--line); background-image: var(--hh-wood); }
+.sp-card,
+.pane { box-shadow: var(--shadow), var(--hh-fire-edge); }
+
+/* 当前页：亮起炉火色 */
+.nav .nv { transition: background-color 0.4s ease, box-shadow 0.4s ease, color 0.4s ease; }
+.nav .nv.on {
+  background: radial-gradient(120% 160% at 0% 100%, rgba(255, 140, 50, 0.28), var(--accent-soft) 60%);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 16px -8px var(--hh-glow);
+}
+.nav .nv.on::before { background: var(--accent); box-shadow: 0 0 8px var(--hh-glow); }
+
+.g-row { transition: background-color 0.4s ease, box-shadow 0.4s ease; }
+.g-row.on {
+  background: radial-gradient(120% 200% at 0% 100%, rgba(255, 140, 50, 0.2), var(--surface) 60%);
+  box-shadow: inset 0 0 0 1px var(--accent-line), 0 10px 22px -14px var(--hh-glow);
+}
+
+.sp-tab.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-line); }
+
+.search { background: var(--surface-2); border-color: var(--line); }
+.search:focus-within { border-color: var(--accent-line); box-shadow: 0 0 14px -6px var(--hh-glow); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+
+.btn-primary {
+  background: linear-gradient(180deg, #f6b560, var(--accent) 55%, #d88a34);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.4), 0 4px 16px -6px var(--hh-glow);
+  transition: box-shadow 0.35s ease, filter 0.25s ease;
+}
+:root[data-theme='light'] .btn-primary { background: linear-gradient(180deg, #b06a30, var(--accent) 55%, #84481a); }
+.btn-primary:hover { box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.4), 0 6px 22px -4px var(--hh-glow); }
+.btn-primary:active { filter: brightness(0.9); }
+.btn-outline { background: transparent; border-color: var(--line-strong); transition: border-color 0.3s ease, color 0.3s ease; }
+.btn-outline:hover { border-color: var(--accent-line); color: var(--accent); }
+
+.seg { border-color: var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.switch.on { background: var(--hh-switch); box-shadow: 0 0 10px -3px var(--hh-glow); }
+
+.mask { background: rgba(10, 6, 3, 0.6); }
+:root[data-theme='light'] .mask { background: rgba(80, 55, 30, 0.22); }
+.toast { background: var(--surface-2); color: var(--text); border-color: var(--line); box-shadow: var(--shadow-lg), 0 0 24px -10px var(--hh-glow); }
+
+/* 画布：火光从下方映上来；录制时像炉火一样不规则地明暗 */
+.hero { border-color: var(--line); background-image: radial-gradient(90% 70% at 50% 120%, rgba(255, 130, 40, 0.14), transparent 70%); }
+.hero.rec { border-color: var(--accent-line); animation: hh-fire 4.6s ease-in-out infinite; }
+@keyframes hh-fire {
+  0%, 100% { box-shadow: inset 0 -30px 50px -40px var(--hh-glow), 0 0 14px -8px var(--hh-glow); }
+  30%      { box-shadow: inset 0 -40px 60px -36px var(--hh-glow), 0 0 22px -8px var(--hh-glow); }
+  55%      { box-shadow: inset 0 -26px 44px -40px var(--hh-glow), 0 0 12px -8px var(--hh-glow); }
+  80%      { box-shadow: inset 0 -36px 56px -36px var(--hh-glow), 0 0 20px -8px var(--hh-glow); }
+}

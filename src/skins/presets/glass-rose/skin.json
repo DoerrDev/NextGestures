@@ -1,0 +1,26 @@
+{
+  "name": "彩窗·玫瑰窗",
+  "author": "Claude",
+  "description": "教堂的彩色玻璃窗：黑色铅条框着宝石色的玻璃，光从后面透过来。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "#f0c060" },
+    "background": { "type": "stars", "color": "#ffe3a0", "count": 14, "speed": 0.25, "opacity": 0.3 },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "lightpaint",
+    "trailColor": "#e8485c",
+    "trailAccent": "#5f8cff",
+    "trailWidth": 3,
+    "missColor": "#8a8290",
+    "hintFont": "serif",
+    "hintRadius": 4,
+    "hintShadow": 20,
+    "hintMotion": "fade",
+    "hintSize": 18,
+    "hintColor": "#ffe3a0",
+    "hintBackground": "#121014f0",
+    "hintBorder": "#c8283c"
+  }
+}

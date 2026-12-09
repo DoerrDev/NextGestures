@@ -1,0 +1,174 @@
+/* 包豪斯·原色 · Bauhaus Primary
+   设计语言：包豪斯。只用红黄蓝三原色和黑白；全部直角；粗黑框（用 box-shadow 画，不动布局）；
+   每种状态对应一种原色：当前页 = 蓝，主按钮 = 红，选中/提示 = 黄。 */
+
+:root {
+  --bg: #f2efe8;
+  --mica: #e9e5dc;
+  --mica-a: rgba(0, 0, 0, 0);
+  --mica-b: rgba(0, 0, 0, 0);
+  --surface: #faf8f3;
+  --surface-2: #ece8df;
+  --hover: #e8e3d8;
+  --line: #d6d0c4;
+  --line-strong: #111111;
+
+  --text: #111111;
+  --text-2: #45433f;
+  --text-3: #7c7972;
+  --text-4: #b3afa6;
+
+  --accent: #c8281e;
+  --accent-soft: #f7dcd6;
+  --accent-line: #e39a92;
+  --on-accent: #ffffff;
+
+  --ok: #2b7a3a;
+  --warn: #a87400;
+  --danger: #c8281e;
+  --warn-soft: #faefc8;
+  --danger-soft: #f7dcd6;
+
+  --c-key: #1f4fa8;
+  --c-url: #111111;
+  --c-app: #c8281e;
+  --c-ai: #8a2fa0;
+  --c-tool: #a87400;
+
+  --subtle: rgba(17, 17, 17, 0.05);
+  --subtle-2: rgba(17, 17, 17, 0.09);
+  --grid: rgba(17, 17, 17, 0.05);
+  --grid-2: rgba(17, 17, 17, 0.1);
+
+  --r: 0px;
+  --r-lg: 0px;
+  --shadow: 0 0 0 1.5px var(--ba-ink);
+  --shadow-lg: 0 0 0 2px var(--ba-ink), 8px 8px 0 var(--ba-blue);
+
+  --display: 'Century Gothic', Futura, 'Segoe UI Variable Display', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+
+  --ba-ink: #111111;
+  --ba-paper: #faf8f3;
+  --ba-red: #d62a1f;
+  --ba-yellow: #f2c21b;
+  --ba-blue: #1f4fa8;
+  --ba-yellow-soft: #fbf0c4;
+}
+
+:root[data-theme='dark'] {
+  --bg: #151514;
+  --mica: #0f0f0e;
+  --surface: #1c1c1b;
+  --surface-2: #242422;
+  --hover: #2a2a28;
+  --line: #34332f;
+  --line-strong: #f2efe8;
+
+  --text: #f2efe8;
+  --text-2: #c4c0b7;
+  --text-3: #8e8a82;
+  --text-4: #5a5852;
+
+  --accent: #ff5a47;
+  --accent-soft: rgba(255, 90, 71, 0.15);
+  --accent-line: rgba(255, 90, 71, 0.45);
+  --on-accent: #1a0604;
+
+  --ok: #6fc77e;
+  --warn: #f2c21b;
+  --danger: #ff5a47;
+  --warn-soft: rgba(242, 194, 27, 0.15);
+  --danger-soft: rgba(255, 90, 71, 0.15);
+
+  --c-key: #6f9bf0;
+  --c-url: #f2efe8;
+  --c-app: #ff5a47;
+  --c-ai: #d58ae8;
+  --c-tool: #f2c21b;
+
+  --subtle: rgba(242, 239, 232, 0.05);
+  --subtle-2: rgba(242, 239, 232, 0.09);
+  --grid: rgba(242, 239, 232, 0.05);
+  --grid-2: rgba(242, 239, 232, 0.1);
+
+  --shadow: 0 0 0 1.5px rgba(242, 239, 232, 0.75);
+  --shadow-lg: 0 0 0 2px var(--ba-ink), 8px 8px 0 var(--ba-blue);
+
+  --ba-ink: #f2efe8;
+  --ba-paper: #151514;
+  --ba-blue: #3d6fd6;
+  --ba-yellow-soft: rgba(242, 194, 27, 0.14);
+}
+
+/* 工具栏：粗黑底线，左端三块原色 */
+.toolbar {
+  box-shadow: inset 0 -2px 0 var(--ba-ink);
+  background-image: linear-gradient(90deg, var(--ba-red) 0 28px, var(--ba-yellow) 28px 56px, var(--ba-blue) 56px 84px, transparent 84px);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% 6px;
+}
+.content { border-left-color: var(--ba-ink); }
+
+/* 导航：当前页 = 蓝色方块 */
+.nav .nv { transition: background-color 0.12s linear, color 0.12s linear; }
+.nav .nv.on { background: var(--ba-blue); color: #ffffff; }
+.nav .nv.on::before { background: var(--ba-yellow); border-radius: 0; }
+
+/* 列表：选中 = 黄底 + 黑框 + 左侧红条 */
+.g-row { transition: background-color 0.12s linear; }
+.g-row.on { background: var(--ba-yellow-soft); box-shadow: inset 6px 0 0 var(--ba-red), 0 0 0 1.5px var(--ba-ink); }
+
+.sp-card,
+.pane,
+.menu,
+.dialog { border-color: transparent; }
+.sp-tab.on { background: var(--ba-blue); color: #ffffff; }
+
+.search { background: var(--surface); border-color: transparent; box-shadow: 0 0 0 1.5px var(--ba-ink); }
+.search:focus-within { box-shadow: 0 0 0 1.5px var(--ba-ink), 4px 4px 0 var(--ba-yellow); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--ba-ink); color: var(--ba-paper); }
+
+/* 按钮：红 → 悬停变蓝 → 按下变黄 */
+.btn-primary {
+  background: var(--ba-red);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 0 0 1.5px var(--ba-ink);
+  transition: background-color 0.12s linear, color 0.12s linear;
+}
+.btn-primary:hover { background: var(--ba-blue); }
+.btn-primary:active { background: var(--ba-yellow); color: #111111; }
+.btn-outline { background: var(--surface); border-color: transparent; box-shadow: 0 0 0 1.5px var(--ba-ink); transition: background-color 0.12s linear; }
+.btn-outline:hover { background: var(--ba-yellow); color: #111111; }
+
+.seg { box-shadow: 0 0 0 1.5px var(--ba-ink); }
+.seg button.on { background: var(--ba-ink); color: var(--ba-paper); box-shadow: none; }
+.switch.on { background: var(--ba-blue); }
+.sp-sw.on { background: var(--ba-blue); border-color: var(--ba-blue); }
+.sp-sw.on::after { background: #ffffff; }
+
+.dialog {
+  background-image: linear-gradient(90deg, var(--ba-red) 0 33.3%, var(--ba-yellow) 33.3% 66.6%, var(--ba-blue) 66.6%);
+  background-repeat: no-repeat;
+  background-size: 100% 6px;
+}
+.mask { background: rgba(17, 17, 17, 0.35); }
+:root[data-theme='dark'] .mask { background: rgba(0, 0, 0, 0.6); }
+.toast { background: var(--ba-ink); color: var(--ba-paper); box-shadow: inset 8px 0 0 var(--ba-yellow); }
+
+/* 画布：角落一个淡淡的圆、方、条的构成 */
+.hero {
+  border-color: transparent;
+  box-shadow: 0 0 0 1.5px var(--ba-ink);
+  background-image:
+    radial-gradient(circle at calc(100% - 60px) 60px, rgba(242, 194, 27, 0.2) 0 38px, transparent 39px),
+    linear-gradient(rgba(214, 42, 31, 0.12), rgba(214, 42, 31, 0.12)),
+    linear-gradient(rgba(31, 79, 168, 0.12), rgba(31, 79, 168, 0.12));
+  background-repeat: no-repeat;
+  background-size: auto, 44px 44px, 120px 8px;
+  background-position: 0 0, 24px calc(100% - 24px), 80px calc(100% - 42px);
+}
+.hero.rec { box-shadow: 0 0 0 2px var(--ba-red), 6px 6px 0 var(--ba-yellow); }

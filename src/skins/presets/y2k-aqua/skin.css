@@ -1,0 +1,196 @@
+/* Y2K·铝与凝胶 · Aluminium & Gel
+   设计语言：Y2K 铬金属。拉丝铝的侧栏、镀铬的选中态（中间那条锐利的“地平线”是铬的反光）、
+   水蓝色的果冻按钮（上半透亮、下半饱满），画布做成一块背光的 LCD 小屏。 */
+
+:root {
+  --bg: #e9ecf0;
+  --mica: #d7dce3;
+  --mica-a: rgba(140, 202, 255, 0.35);
+  --mica-b: rgba(255, 255, 255, 0.5);
+  --surface: #f6f8fa;
+  --surface-2: #e3e7ec;
+  --hover: #e1e6ec;
+  --line: #cdd3dc;
+  --line-strong: #a7b0bd;
+
+  --text: #1c2330;
+  --text-2: #4b5566;
+  --text-3: #7a8494;
+  --text-4: #aeb6c2;
+
+  --accent: #1f6fd6;
+  --accent-soft: #dbe9fb;
+  --accent-line: #9cc2f0;
+  --on-accent: #ffffff;
+
+  --ok: #2f8a4f;
+  --warn: #b0731a;
+  --danger: #c43c3c;
+  --warn-soft: #f6ecd5;
+  --danger-soft: #f8dfdf;
+
+  --c-key: #1f6fd6;
+  --c-url: #0f8a8f;
+  --c-app: #6a4fc0;
+  --c-ai: #c0407f;
+  --c-tool: #c0661a;
+
+  --subtle: rgba(30, 45, 70, 0.05);
+  --subtle-2: rgba(30, 45, 70, 0.085);
+  --grid: rgba(30, 60, 90, 0.06);
+  --grid-2: rgba(30, 60, 90, 0.11);
+
+  --r: 8px;
+  --r-lg: 14px;
+  --shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(30, 45, 70, 0.12), 0 2px 6px rgba(30, 45, 70, 0.06);
+  --shadow-lg: inset 0 1px 0 #ffffff, 0 18px 40px -12px rgba(30, 45, 70, 0.35);
+
+  --y-chrome: linear-gradient(180deg, #ffffff 0%, #e8ecf1 42%, #c9d0da 50%, #dde2e9 52%, #f5f7fa 100%);
+  --y-chrome-press: linear-gradient(180deg, #c9d0da 0%, #dde2e9 48%, #eef1f5 100%);
+  --y-brushed: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.4) 0 1px, rgba(0, 0, 0, 0.022) 1px 2px, transparent 2px 4px),
+    linear-gradient(180deg, #eef1f5, #d3d9e1);
+  --y-gel: linear-gradient(180deg, #9fd2ff 0%, #4f9ff0 46%, #1f6fd6 50%, #2f86ea 78%, #7cc2ff 100%);
+  --y-gel-edge: #1858b0;
+  --y-card: linear-gradient(180deg, #ffffff, #f0f3f6);
+  --y-lcd: linear-gradient(180deg, #e2f1f6, #c4dde9);
+  --y-glass: linear-gradient(165deg, rgba(255, 255, 255, 0.35) 0 30%, transparent 31%);
+  --y-edge-hi: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  /* 枪灰色铝 */
+  --bg: #1b1f26;
+  --mica: #14171c;
+  --mica-a: rgba(80, 150, 230, 0.12);
+  --mica-b: rgba(255, 255, 255, 0.03);
+  --surface: #232830;
+  --surface-2: #1c2027;
+  --hover: #2a3039;
+  --line: #333a45;
+  --line-strong: #4a5260;
+
+  --text: #e6eaf0;
+  --text-2: #b4bcc8;
+  --text-3: #858e9b;
+  --text-4: #575f6b;
+
+  --accent: #6fb4ff;
+  --accent-soft: rgba(111, 180, 255, 0.13);
+  --accent-line: rgba(111, 180, 255, 0.42);
+  --on-accent: #08203f;
+
+  --ok: #7ccf95;
+  --warn: #e6b462;
+  --danger: #f0857f;
+  --warn-soft: rgba(230, 180, 98, 0.14);
+  --danger-soft: rgba(240, 133, 127, 0.14);
+
+  --c-key: #6fb4ff;
+  --c-url: #6fd2d6;
+  --c-app: #b29cf2;
+  --c-ai: #f08fc0;
+  --c-tool: #f0a46a;
+
+  --subtle: rgba(230, 236, 245, 0.05);
+  --subtle-2: rgba(230, 236, 245, 0.09);
+  --grid: rgba(111, 180, 255, 0.07);
+  --grid-2: rgba(111, 180, 255, 0.13);
+
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 44px -12px rgba(0, 0, 0, 0.65);
+
+  --y-chrome: linear-gradient(180deg, #535b67 0%, #353b45 44%, #1f232a 50%, #2a3038 53%, #3c434e 100%);
+  --y-chrome-press: linear-gradient(180deg, #1f232a 0%, #2a3038 50%, #353b45 100%);
+  --y-brushed: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, rgba(0, 0, 0, 0.06) 1px 2px, transparent 2px 4px),
+    linear-gradient(180deg, #262b33, #191c22);
+  --y-card: linear-gradient(180deg, #282d36, #20242b);
+  --y-lcd: linear-gradient(180deg, #13222c, #0c171e);
+  --y-glass: linear-gradient(165deg, rgba(255, 255, 255, 0.05) 0 30%, transparent 31%);
+  --y-edge-hi: rgba(255, 255, 255, 0.1);
+}
+
+/* 拉丝铝侧栏 */
+.nav { background-image: var(--y-brushed); box-shadow: inset -1px 0 0 var(--line-strong); }
+.content { border-left-color: var(--y-edge-hi); }
+
+/* 工具栏：一条镀铬的金属条 */
+.toolbar { background-image: var(--y-chrome); box-shadow: inset 0 -1px 0 var(--line-strong); }
+
+/* 镀铬的选中态 */
+.nav .nv { transition: box-shadow 0.15s ease; }
+.nav .nv.on {
+  background: var(--y-chrome);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 var(--y-edge-hi), 0 0 0 1px var(--line-strong), 0 2px 4px rgba(0, 0, 0, 0.12);
+}
+.nav .nv.on::before { background: var(--y-gel); }
+
+.sp-tab.on {
+  background: var(--y-chrome);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 var(--y-edge-hi), 0 0 0 1px var(--line-strong);
+}
+
+/* 卡片：带顶边高光的塑料面板 */
+.sp-card,
+.pane,
+.menu,
+.dialog { background-image: var(--y-card); border-color: var(--line); }
+
+/* 选中行：淡蓝色的亚克力 */
+.g-row { transition: background-color 0.15s ease; }
+.g-row.on {
+  background: linear-gradient(180deg, var(--accent-soft), transparent 140%);
+  box-shadow: inset 0 1px 0 var(--y-edge-hi), inset 0 0 0 1px var(--accent-line), 0 2px 6px -3px var(--accent-line);
+}
+
+/* 输入：凹进去的槽 */
+.search { background: var(--surface); border-color: var(--line-strong); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12); }
+.search:focus-within { border-color: var(--accent); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 3px var(--accent-soft); }
+
+.fchip { background: var(--y-chrome); border-color: var(--line-strong); }
+.fchip.on { background: var(--y-gel); color: #ffffff; border-color: var(--y-gel-edge); text-shadow: 0 -1px 0 rgba(0, 40, 100, 0.35); }
+
+/* 果冻按钮 */
+.btn-primary {
+  background: var(--y-gel);
+  color: #ffffff;
+  border-color: var(--y-gel-edge);
+  text-shadow: 0 -1px 0 rgba(0, 40, 100, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 3px 8px -3px rgba(31, 111, 214, 0.6);
+  transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-primary:hover { filter: brightness(1.07) saturate(1.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 4px 12px -3px rgba(31, 111, 214, 0.7); }
+.btn-primary:active { filter: brightness(0.92); box-shadow: inset 0 2px 4px rgba(0, 30, 80, 0.35); }
+
+/* 镀铬按钮 */
+.btn-outline {
+  background: var(--y-chrome);
+  border-color: var(--line-strong);
+  box-shadow: inset 0 1px 0 var(--y-edge-hi), 0 1px 2px rgba(0, 0, 0, 0.1);
+  transition: filter 0.15s ease;
+}
+.btn-outline:hover { filter: brightness(1.04); }
+.btn-outline:active { background: var(--y-chrome-press); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2); }
+
+.seg { background: var(--surface-2); border-color: var(--line-strong); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1); }
+.seg button.on { background: var(--y-gel); color: #ffffff; text-shadow: 0 -1px 0 rgba(0, 40, 100, 0.4); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+.switch { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2); }
+.switch.on { background: var(--y-gel); }
+
+.dialog { box-shadow: var(--shadow-lg), 0 0 0 1px var(--line-strong); }
+.mask { background: rgba(200, 210, 222, 0.45); }
+:root[data-theme='dark'] .mask { background: rgba(8, 10, 14, 0.6); }
+.toast { background: var(--y-chrome); color: var(--text); border-color: var(--line-strong); box-shadow: var(--shadow-lg), 0 0 0 1px var(--line-strong); }
+
+/* 画布：一块背光 LCD，带一道玻璃反光；录制时背光变亮 */
+.hero {
+  border-color: var(--line-strong);
+  background-image: var(--y-glass), var(--y-lcd);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.18), 0 1px 0 var(--y-edge-hi);
+}
+.hero.rec { animation: y-backlight 2.8s ease-in-out infinite; }
+@keyframes y-backlight {
+  0%, 100% { box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.18), 0 0 0 2px var(--accent-line); }
+  50%      { box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.18), 0 0 0 2px var(--accent-line), 0 0 22px -4px var(--accent-line); }
+}

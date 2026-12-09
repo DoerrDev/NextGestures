@@ -1,0 +1,148 @@
+/* 晨雾 · Morning Mist
+   设计语言：纯平面。几乎白的底，卡片是浅雾蓝的色块，不画边框也不加阴影，
+   层次全靠色调深浅；圆角大一些，选中状态用实色填充。 */
+
+:root {
+  --bg: #fbfcfc;
+  --mica: #f1f5f6;
+  --mica-a: rgba(190, 212, 226, 0.4);
+  --mica-b: rgba(232, 222, 200, 0.3);
+  --surface: #f0f4f5;
+  --surface-2: #e6ecee;
+  --hover: #e8eef0;
+  --line: #e7ecee;
+  --line-strong: #d3dce0;
+
+  --text: #22303a;
+  --text-2: #51606b;
+  --text-3: #85939c;
+  --text-4: #b7c2c8;
+
+  --accent: #4a7591;
+  --accent-soft: #dde9f0;
+  --accent-line: #b9cfdc;
+  --on-accent: #ffffff;
+
+  --ok: #4f8a63;
+  --warn: #ad7a2c;
+  --danger: #b04d45;
+  --warn-soft: #f4ecdc;
+  --danger-soft: #f5e1de;
+
+  --c-key: #4a7591;
+  --c-url: #3f8580;
+  --c-app: #76699c;
+  --c-ai: #a95f7c;
+  --c-tool: #a8743f;
+
+  --subtle: rgba(40, 70, 90, 0.05);
+  --subtle-2: rgba(40, 70, 90, 0.09);
+  --grid: rgba(40, 70, 90, 0.045);
+  --grid-2: rgba(40, 70, 90, 0.08);
+
+  --r: 12px;
+  --r-lg: 20px;
+  --shadow: 0 0 0 transparent;
+  --shadow-lg: 0 24px 60px -24px rgba(40, 70, 90, 0.28);
+}
+
+:root[data-theme='dark'] {
+  --bg: #1b2024;
+  --mica: #171b1f;
+  --mica-a: rgba(120, 160, 185, 0.1);
+  --mica-b: rgba(200, 175, 135, 0.06);
+  --surface: #242b30;
+  --surface-2: #2c343a;
+  --hover: #2a3237;
+  --line: #262d32;
+  --line-strong: #3a444b;
+
+  --text: #e3e8ea;
+  --text-2: #b0bbc1;
+  --text-3: #849096;
+  --text-4: #59636a;
+
+  --accent: #93bcd6;
+  --accent-soft: #2c3d4a;
+  --accent-line: #3f5666;
+  --on-accent: #10212c;
+
+  --ok: #8cc49d;
+  --warn: #dcb06a;
+  --danger: #e58a80;
+  --warn-soft: rgba(220, 176, 106, 0.14);
+  --danger-soft: rgba(229, 138, 128, 0.14);
+
+  --c-key: #93bcd6;
+  --c-url: #85c4bd;
+  --c-app: #b4a8da;
+  --c-ai: #e0a0bb;
+  --c-tool: #ddb07c;
+
+  --subtle: rgba(225, 235, 240, 0.05);
+  --subtle-2: rgba(225, 235, 240, 0.09);
+  --grid: rgba(225, 235, 240, 0.04);
+  --grid-2: rgba(225, 235, 240, 0.075);
+
+  --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, 0.6);
+}
+
+/* 平面：去掉分隔线和卡片描边，只留色块 */
+.content { border-left-color: transparent; }
+.nav { background: var(--mica); }
+.sp-card,
+.pane,
+.menu,
+.dialog { border-color: transparent; }
+
+.nav .nv { transition: background-color 0.2s ease, color 0.2s ease; }
+.nav .nv.on { background: var(--accent-soft); color: var(--accent); }
+
+.search {
+  background: var(--surface);
+  border-color: transparent;
+  transition: background-color 0.2s ease;
+}
+.search:focus-within { background: var(--accent-soft); }
+
+.fchip { background: var(--surface); transition: background-color 0.2s ease, color 0.2s ease; }
+.fchip.on { background: var(--accent); color: var(--on-accent); }
+
+.g-row { transition: background-color 0.2s ease; }
+.g-row.on { background: var(--accent-soft); box-shadow: none; }
+
+.sp-tab.on { background: var(--accent-soft); color: var(--accent); }
+
+/* 按钮：主按钮实色，次按钮是浅色块不画框 */
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+  transition: filter 0.18s ease, transform 0.12s ease;
+}
+.btn-primary:hover { filter: brightness(0.94); }
+.btn-outline {
+  background: var(--surface);
+  border-color: transparent;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.btn-outline:hover { background: var(--accent-soft); color: var(--accent); }
+.btn-primary:active,
+.btn-outline:active { transform: scale(0.98); }
+
+.seg { background: var(--surface); }
+.seg button.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.switch.on { background: var(--accent); }
+:root[data-theme='dark'] .switch.on { background: #4f7f9c; }
+
+.mask { background: rgba(240, 245, 247, 0.6); }
+:root[data-theme='dark'] .mask { background: rgba(10, 14, 16, 0.55); }
+.toast { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+
+/* 画布：一块浅雾色的平面，录制时底色慢慢在雾色和浅蓝间变化 */
+.hero { background: var(--surface); border-color: transparent; box-shadow: none; }
+.hero.rec { animation: mist-tint 4s ease-in-out infinite; }
+@keyframes mist-tint {
+  0%, 100% { background-color: var(--surface); }
+  50%      { background-color: var(--accent-soft); }
+}

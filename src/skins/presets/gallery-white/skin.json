@@ -1,0 +1,25 @@
+{
+  "name": "美术馆·白盒子",
+  "author": "Claude",
+  "description": "当代美术馆的白墙：卡片是挂在墙上的画，细黑框、墙上投影、顶上的射灯，选中的作品贴一枚红点。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#1a1a1a" },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "lightpaint",
+    "trailColor": "#f0c27a",
+    "trailAccent": "#7fb4ff",
+    "trailWidth": 3,
+    "missColor": "#9a9893",
+    "hintFont": "sans-serif",
+    "hintRadius": 0,
+    "hintShadow": 14,
+    "hintMotion": "fade",
+    "hintSize": 15,
+    "hintColor": "#1a1a1a",
+    "hintBackground": "#fffffff2",
+    "hintBorder": "#e0ddd6"
+  }
+}

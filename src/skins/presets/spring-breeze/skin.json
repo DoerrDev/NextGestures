@@ -1,0 +1,25 @@
+{
+  "name": "春风",
+  "author": "Claude",
+  "description": "淡青的春日天色，一阵风吹过，樱花瓣顺着手势散开。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "background": { "type": "stars", "color": "#f2a9bf", "count": 16, "speed": 0.3, "opacity": 0.22 },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "petalstorm",
+    "trailColor": "#f19bb6",
+    "trailAccent": "#fff3d4",
+    "trailWidth": 3,
+    "missColor": "#9aa4ad",
+    "hintFont": "system-ui",
+    "hintRadius": 14,
+    "hintShadow": 16,
+    "hintMotion": "fade",
+    "hintColor": "#26303a",
+    "hintBackground": "#f6f9fbee",
+    "hintBorder": "#d6e0e6"
+  }
+}

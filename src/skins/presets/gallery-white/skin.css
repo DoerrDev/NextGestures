@@ -1,0 +1,169 @@
+/* 美术馆·白盒子 · White Cube
+   设计语言：当代美术馆。暖白的墙，几乎不用颜色；卡片是一幅幅挂在墙上的作品——
+   细细的黑框、白色的卡纸、框下方一圈很淡的墙面投影；顶上有几盏轨道射灯打出的光斑；
+   导航像墙上的展签；选中的作品角上贴一枚红点（已售）。字体是干净的无衬线。 */
+
+:root {
+  --bg: #f4f3f0;
+  --mica: #efeeea;
+  --mica-a: rgba(255, 252, 240, 0.6);
+  --mica-b: rgba(255, 255, 255, 0.4);
+  --surface: #ffffff;
+  --surface-2: #f2f1ee;
+  --hover: #efeee9;
+  --line: #e4e2dc;
+  --line-strong: #1a1a1a;
+
+  --text: #1a1a1a;
+  --text-2: #4d4c49;
+  --text-3: #85837e;
+  --text-4: #bab8b2;
+
+  --accent: #1a1a1a;
+  --accent-soft: #eceae5;
+  --accent-line: #b9b6ae;
+  --on-accent: #ffffff;
+
+  --ok: #3f6e4a;
+  --warn: #946414;
+  --danger: #b8322a;
+  --warn-soft: #f4ead2;
+  --danger-soft: #f6e0dd;
+
+  --c-key: #1a1a1a;
+  --c-url: #2f5f78;
+  --c-app: #5e4a7e;
+  --c-ai: #b8322a;
+  --c-tool: #8a6424;
+
+  --subtle: rgba(0, 0, 0, 0.04);
+  --subtle-2: rgba(0, 0, 0, 0.07);
+  --grid: rgba(0, 0, 0, 0.04);
+  --grid-2: rgba(0, 0, 0, 0.07);
+
+  --r: 0px;
+  --r-lg: 0px;
+  --shadow: 0 2px 3px -1px rgba(0, 0, 0, 0.12), 0 16px 26px -18px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 0 0 1px var(--ga-frame), 0 30px 60px -24px rgba(0, 0, 0, 0.35);
+
+  --sans: 'Helvetica Neue', Helvetica, Arial, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  --display: var(--sans);
+
+  --ga-frame: #1a1a1a;
+  --ga-dot: #c8322a;
+  --ga-lights: radial-gradient(28% 160px at 18% 0%, rgba(255, 248, 225, 0.85), transparent 100%),
+    radial-gradient(28% 160px at 52% 0%, rgba(255, 248, 225, 0.85), transparent 100%),
+    radial-gradient(28% 160px at 86% 0%, rgba(255, 248, 225, 0.85), transparent 100%);
+  --ga-spot: radial-gradient(60% 90% at 50% 0%, rgba(255, 250, 232, 0.9), transparent 75%);
+  --ga-placard: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  /* 闭馆后：灯关了大半，墙是深灰，画框换成白色细框 */
+  --bg: #1c1c1b;
+  --mica: #171716;
+  --mica-a: rgba(255, 240, 210, 0.04);
+  --mica-b: rgba(255, 255, 255, 0.02);
+  --surface: #232322;
+  --surface-2: #2a2a28;
+  --hover: #2d2d2b;
+  --line: #333331;
+  --line-strong: #e8e6e0;
+
+  --text: #ecebe7;
+  --text-2: #bdbbb5;
+  --text-3: #8c8a84;
+  --text-4: #5a5955;
+
+  --accent: #ecebe7;
+  --accent-soft: #2f2f2d;
+  --accent-line: #5a5955;
+  --on-accent: #1a1a1a;
+
+  --ok: #93c4a0;
+  --warn: #dcb468;
+  --danger: #ee7a70;
+  --warn-soft: rgba(220, 180, 104, 0.12);
+  --danger-soft: rgba(238, 122, 112, 0.12);
+
+  --c-key: #ecebe7;
+  --c-url: #8ab8d0;
+  --c-app: #b4a4d4;
+  --c-ai: #ee7a70;
+  --c-tool: #d4aa6a;
+
+  --subtle: rgba(255, 255, 255, 0.04);
+  --subtle-2: rgba(255, 255, 255, 0.075);
+  --grid: rgba(255, 255, 255, 0.035);
+  --grid-2: rgba(255, 255, 255, 0.065);
+
+  --shadow: 0 2px 3px -1px rgba(0, 0, 0, 0.4), 0 16px 26px -18px rgba(0, 0, 0, 0.8);
+  --shadow-lg: 0 0 0 1px var(--ga-frame), 0 30px 60px -24px rgba(0, 0, 0, 0.8);
+
+  --ga-frame: #cfccc4;
+  --ga-dot: #e0483e;
+  --ga-lights: radial-gradient(28% 160px at 18% 0%, rgba(255, 236, 200, 0.07), transparent 100%),
+    radial-gradient(28% 160px at 52% 0%, rgba(255, 236, 200, 0.07), transparent 100%),
+    radial-gradient(28% 160px at 86% 0%, rgba(255, 236, 200, 0.07), transparent 100%);
+  --ga-spot: radial-gradient(60% 90% at 50% 0%, rgba(255, 236, 200, 0.08), transparent 75%);
+  --ga-placard: #2a2a28;
+}
+
+/* 墙和射灯 */
+.content { background-image: var(--ga-lights); border-left-color: var(--line); }
+.toolbar { box-shadow: inset 0 -1px 0 var(--line); }
+
+/* 每张卡片都是一幅挂在墙上的作品 */
+.sp-card,
+.pane { border-color: transparent; box-shadow: 0 0 0 1px var(--ga-frame), var(--shadow); }
+.menu,
+.dialog { border-color: transparent; }
+.dialog { box-shadow: var(--shadow-lg); }
+.menu { box-shadow: 0 0 0 1px var(--line), 0 20px 40px -20px rgba(0, 0, 0, 0.3); }
+
+/* 导航：当前页像墙上的一张展签 */
+.nav .nv { transition: background-color 0.3s ease, box-shadow 0.3s ease; }
+.nav .nv.on { background: var(--ga-placard); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.06); }
+.nav .nv.on::before { background: var(--ga-frame); border-radius: 0; }
+
+/* 选中行：被装进画框，角上贴一枚红点 */
+.g-row { transition: background-color 0.3s ease, box-shadow 0.3s ease; }
+.g-row.on {
+  background-color: var(--surface);
+  background-image: radial-gradient(circle, var(--ga-dot) 0 3.5px, transparent 4px);
+  background-repeat: no-repeat;
+  background-position: calc(100% - 4px) 4px;
+  background-size: 10px 10px;
+  box-shadow: 0 0 0 1px var(--ga-frame), var(--shadow);
+}
+
+.sp-tab.on { background: var(--ga-placard); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+
+.search { background: var(--surface); border-color: var(--line); }
+.search:focus-within { border-color: var(--line-strong); }
+
+.fchip { border-color: var(--line); background: transparent; }
+.fchip.on { background: var(--accent); color: var(--on-accent); }
+
+.btn-primary { background: var(--accent); color: var(--on-accent); border-color: transparent; box-shadow: none; transition: filter 0.2s ease; }
+.btn-primary:hover { filter: brightness(1.25); }
+:root[data-theme='dark'] .btn-primary:hover { filter: brightness(0.92); }
+.btn-outline { background: transparent; border-color: var(--line-strong); transition: background-color 0.2s ease; }
+.btn-outline:hover { background: var(--subtle-2); }
+
+.seg { border-color: var(--line); }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong); }
+.switch.on { background: #1a1a1a; }
+:root[data-theme='dark'] .switch.on { background: #6a6964; }
+
+.mask { background: rgba(244, 243, 240, 0.75); }
+:root[data-theme='dark'] .mask { background: rgba(10, 10, 10, 0.7); }
+.toast { background: var(--accent); color: var(--on-accent); }
+
+/* 画布：一幅装框的空白画布，正上方一盏射灯；录制时射灯慢慢调亮 */
+.hero { border-color: transparent; background-image: var(--ga-spot); box-shadow: 0 0 0 1px var(--ga-frame), var(--shadow); }
+.hero.rec { animation: ga-spot 4s ease-in-out infinite; }
+@keyframes ga-spot {
+  0%, 100% { box-shadow: 0 0 0 1px var(--ga-frame), 0 16px 26px -18px rgba(0, 0, 0, 0.4); }
+  50%      { box-shadow: 0 0 0 1px var(--ga-frame), 0 0 0 6px var(--subtle), 0 16px 30px -14px rgba(0, 0, 0, 0.45); }
+}

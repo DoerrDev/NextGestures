@@ -1,0 +1,24 @@
+{
+  "name": "笔记本·方格",
+  "author": "Claude",
+  "description": "一本方格笔记本：蓝色圆珠笔、黄色荧光笔划过的重点、手画出来的歪歪的框。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "nib",
+    "trailColor": "#3a64c8",
+    "trailWidth": 3,
+    "missColor": "#9aa2b4",
+    "hintFont": "sans-serif",
+    "hintRadius": 6,
+    "hintShadow": 10,
+    "hintMotion": "slide",
+    "hintSize": 18,
+    "hintColor": "#2a2a1a",
+    "hintBackground": "#ffe58af2",
+    "hintBorder": "#e0c040"
+  }
+}

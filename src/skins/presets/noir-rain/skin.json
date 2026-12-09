@@ -1,0 +1,24 @@
+{
+  "name": "黑色电影·雨夜",
+  "author": "Claude",
+  "description": "新黑色电影：下着雨的蓝黑夜，湿透的街面，一块暗红的霓虹招牌嗡嗡地亮着。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "#e03a46" },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "smoke",
+    "trailColor": "#c84a52",
+    "trailWidth": 4,
+    "missColor": "#6c7280",
+    "hintFont": "sans-serif",
+    "hintRadius": 4,
+    "hintShadow": 26,
+    "hintMotion": "fade",
+    "hintSize": 18,
+    "hintColor": "#ff6b74",
+    "hintBackground": "#0b0c0ff2",
+    "hintBorder": "#e03a4688"
+  }
+}

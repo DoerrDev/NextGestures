@@ -1,0 +1,164 @@
+/* 夏日果园 · Summer Orchard
+   设计语言：活泼。饱和的果色、深色粗轮廓（用 box-shadow 画，不影响布局）、
+   大圆角；按钮悬停浮起、按下会被压扁再弹回来。 */
+
+:root {
+  --bg: #fff8ec;
+  --mica: #fff0d6;
+  --mica-a: rgba(255, 200, 61, 0.35);
+  --mica-b: rgba(120, 200, 130, 0.25);
+  --surface: #ffffff;
+  --surface-2: #fff3dc;
+  --hover: #ffefcf;
+  --line: #f1e1c6;
+  --line-strong: #2a2522;
+
+  --text: #2a2522;
+  --text-2: #5a5048;
+  --text-3: #8c8178;
+  --text-4: #c2b8ad;
+
+  --accent: #d23f27;
+  --accent-soft: #ffe3da;
+  --accent-line: #f3a593;
+  --on-accent: #ffffff;
+
+  --ok: #2b8045;
+  --warn: #b87100;
+  --danger: #c4302a;
+  --warn-soft: #fff0c9;
+  --danger-soft: #ffe0dc;
+
+  --c-key: #d23f27;
+  --c-url: #1f7fa8;
+  --c-app: #7a52b3;
+  --c-ai: #d1397a;
+  --c-tool: #2b8045;
+
+  --subtle: rgba(42, 37, 34, 0.05);
+  --subtle-2: rgba(42, 37, 34, 0.09);
+  --grid: rgba(42, 37, 34, 0.05);
+  --grid-2: rgba(42, 37, 34, 0.09);
+
+  --r: 12px;
+  --r-lg: 20px;
+  --shadow: 0 0 0 1.5px var(--line-strong);
+  --shadow-lg: 0 0 0 2px var(--line-strong), 6px 8px 0 var(--so-sun);
+
+  --so-ink: #2a2522;
+  --so-sun: #ffc83d;
+  --so-sun-soft: #ffe9a8;
+  --so-leaf: #2b8045;
+  --so-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:root[data-theme='dark'] {
+  /* 夏夜：深靛蓝的天，果色还是亮的 */
+  --bg: #1f1b2e;
+  --mica: #18152a;
+  --mica-a: rgba(255, 200, 61, 0.12);
+  --mica-b: rgba(255, 107, 74, 0.1);
+  --surface: #2a2540;
+  --surface-2: #322c4b;
+  --hover: #362f52;
+  --line: #3b3456;
+  --line-strong: #f6ead8;
+
+  --text: #fff4e6;
+  --text-2: #d6c9bc;
+  --text-3: #a196a4;
+  --text-4: #6b6380;
+
+  --accent: #ff8063;
+  --accent-soft: rgba(255, 128, 99, 0.16);
+  --accent-line: rgba(255, 128, 99, 0.5);
+  --on-accent: #2a0f08;
+
+  --ok: #6fd08c;
+  --warn: #ffc83d;
+  --danger: #ff7a70;
+  --warn-soft: rgba(255, 200, 61, 0.16);
+  --danger-soft: rgba(255, 122, 112, 0.16);
+
+  --c-key: #ff8063;
+  --c-url: #6cc6f0;
+  --c-app: #b99cf0;
+  --c-ai: #ff8fc0;
+  --c-tool: #6fd08c;
+
+  --subtle: rgba(255, 244, 230, 0.06);
+  --subtle-2: rgba(255, 244, 230, 0.1);
+  --grid: rgba(255, 244, 230, 0.05);
+  --grid-2: rgba(255, 244, 230, 0.09);
+
+  --shadow: 0 0 0 1.5px rgba(246, 234, 216, 0.55);
+  --shadow-lg: 0 0 0 2px var(--line-strong), 6px 8px 0 #ff8063;
+
+  --so-ink: #f6ead8;
+  --so-sun-soft: rgba(255, 200, 61, 0.2);
+  --so-leaf: #2f9a52;
+}
+
+/* 导航：当前页是一颗柠檬黄的药丸 */
+.nav .nv { transition: background-color 0.2s ease, transform 0.25s var(--so-spring); }
+.nav .nv:hover { transform: translateX(2px); }
+.nav .nv.on { background: var(--so-sun); color: #2a2522; box-shadow: 0 0 0 1.5px var(--so-ink); }
+.nav .nv.on::before { background: var(--accent); }
+
+.search { border-color: transparent; box-shadow: 0 0 0 1.5px var(--so-ink); background: var(--surface); }
+.search:focus-within { box-shadow: 0 0 0 1.5px var(--so-ink), 3px 3px 0 var(--so-sun); }
+
+.fchip { box-shadow: 0 0 0 1.5px var(--line); transition: transform 0.25s var(--so-spring), background-color 0.15s ease; }
+.fchip:active { transform: scale(0.94); }
+.fchip.on { background: var(--so-leaf); color: #ffffff; box-shadow: 0 0 0 1.5px var(--so-ink); }
+
+.g-row { transition: background-color 0.15s ease, transform 0.25s var(--so-spring), box-shadow 0.15s ease; }
+.g-row.on {
+  background: var(--so-sun-soft);
+  box-shadow: 0 0 0 1.5px var(--so-ink), 3px 3px 0 var(--so-ink);
+}
+
+.sp-card,
+.pane { border-color: transparent; }
+.sp-tab.on { background: var(--so-sun); color: #2a2522; box-shadow: 0 0 0 1.5px var(--so-ink); }
+
+/* 按钮：浮起、压扁、弹回 */
+.btn-primary,
+.btn-outline,
+.btn-ghost,
+.btn-icon { transition: transform 0.28s var(--so-spring), box-shadow 0.2s ease, background-color 0.15s ease; }
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: 0 0 0 1.5px var(--so-ink), 0 3px 0 var(--so-ink);
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 0 1.5px var(--so-ink), 0 5px 0 var(--so-ink); }
+.btn-primary:active { transform: translateY(2px) scale(0.97); box-shadow: 0 0 0 1.5px var(--so-ink), 0 1px 0 var(--so-ink); transition-duration: 0.06s; }
+.btn-outline { background: var(--surface); border-color: transparent; box-shadow: 0 0 0 1.5px var(--so-ink); }
+.btn-outline:hover { background: var(--so-sun-soft); transform: translateY(-1px); }
+.btn-outline:active,
+.btn-ghost:active,
+.btn-icon:active { transform: scale(0.94); transition-duration: 0.06s; }
+
+.seg { box-shadow: 0 0 0 1.5px var(--so-ink); }
+.seg button.on { background: var(--so-sun); color: #2a2522; box-shadow: none; }
+.switch.on,
+.sp-sw.on { background: var(--so-leaf); border-color: var(--so-leaf); }
+.sp-sw.on::after { background: #ffffff; }
+
+.menu,
+.dialog { border-color: transparent; }
+.menu button { transition: background-color 0.12s ease; }
+.menu button:hover { background: var(--so-sun-soft); }
+.mask { background: rgba(42, 37, 34, 0.3); }
+:root[data-theme='dark'] .mask { background: rgba(10, 8, 20, 0.55); }
+.toast { background: var(--so-sun); color: #2a2522; box-shadow: 0 0 0 1.5px #2a2522, 3px 3px 0 #2a2522; }
+
+/* 画布：录制时边框在番茄红和柠檬黄之间慢慢换色 */
+.hero { border-color: transparent; box-shadow: 0 0 0 1.5px var(--so-ink); }
+.hero.rec { animation: so-rec 2.4s ease-in-out infinite; }
+@keyframes so-rec {
+  0%, 100% { box-shadow: 0 0 0 2px var(--accent), 4px 4px 0 var(--so-sun); }
+  50%      { box-shadow: 0 0 0 2px var(--so-sun), 4px 4px 0 var(--accent); }
+}

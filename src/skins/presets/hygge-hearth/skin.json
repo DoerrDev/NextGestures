@@ -1,0 +1,25 @@
+{
+  "name": "北欧·壁炉之夜",
+  "author": "Claude",
+  "description": "壁炉边的夜晚：深暖的木色，火光从角落透出来，几粒余烬慢慢往上飘。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "#f2a54a" },
+    "background": { "type": "bubbles", "color": "#ff9a40", "count": 12, "speed": 0.3, "opacity": 0.28 },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "ember",
+    "trailColor": "#ff7a2e",
+    "trailAccent": "#ffe1a0",
+    "trailWidth": 3,
+    "missColor": "#8f8070",
+    "hintFont": "system-ui",
+    "hintRadius": 14,
+    "hintShadow": 26,
+    "hintMotion": "fade",
+    "hintColor": "#ffd49a",
+    "hintBackground": "#211a15f2",
+    "hintBorder": "#6a4a2e"
+  }
+}

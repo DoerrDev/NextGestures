@@ -1,0 +1,24 @@
+{
+  "name": "白瓷",
+  "author": "Claude",
+  "description": "新拟物：同一块瓷面上压出和鼓起的形状，选中的东西是被按下去的。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "bubble",
+    "trailColor": "#6f9bd8",
+    "trailAccent": "#ffffff",
+    "trailWidth": 4,
+    "missColor": "#9aa3b0",
+    "hintFont": "system-ui",
+    "hintRadius": 16,
+    "hintShadow": 22,
+    "hintMotion": "fade",
+    "hintColor": "#2e3440",
+    "hintBackground": "#e7eaeff2",
+    "hintBorder": "#ffffff"
+  }
+}

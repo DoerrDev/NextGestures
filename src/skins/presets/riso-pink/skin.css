@@ -1,0 +1,188 @@
+/* 孔版·荧光粉 · Riso Pink & Blue
+   设计语言：孔版印刷（Risograph）。只有两种油墨——中蓝和荧光粉，连正文都是蓝墨印的；
+   实色块总带着一道错位的第二色（套色不准），浅色面用网点表现；纸上有油墨颗粒。
+   按钮按下去的那一刻套色对准了。 */
+
+:root {
+  --bg: #f6f2e9;
+  --mica: #efe9dc;
+  --mica-a: rgba(255, 72, 176, 0.1);
+  --mica-b: rgba(36, 87, 197, 0.08);
+  --surface: #fbf8f1;
+  --surface-2: #f0eadd;
+  --hover: #f1e8e2;
+  --line: #e2d9cb;
+  --line-strong: #b9c1dc;
+
+  --text: #1f3a7a;
+  --text-2: #4a5f95;
+  --text-3: #7d88ad;
+  --text-4: #b6bdd4;
+
+  --accent: #2457c5;
+  --accent-soft: #ffe1f1;
+  --accent-line: #ff9fd2;
+  --on-accent: #ffffff;
+
+  --ok: #1f7a6a;
+  --warn: #b86a00;
+  --danger: #d12d6b;
+  --warn-soft: #fbeccc;
+  --danger-soft: #ffe1ec;
+
+  --c-key: #2457c5;
+  --c-url: #0f7f8a;
+  --c-app: #6a3fb5;
+  --c-ai: #d1297f;
+  --c-tool: #c45a1a;
+
+  --subtle: rgba(36, 87, 197, 0.05);
+  --subtle-2: rgba(36, 87, 197, 0.09);
+  --grid: rgba(36, 87, 197, 0.06);
+  --grid-2: rgba(255, 72, 176, 0.12);
+
+  --r: 3px;
+  --r-lg: 6px;
+  --shadow: 2px 2px 0 rgba(255, 72, 176, 0.28);
+  --shadow-lg: 5px 4px 0 rgba(255, 72, 176, 0.45), 0 20px 40px -20px rgba(31, 58, 122, 0.3);
+
+  --display: Bahnschrift, 'DIN Alternate', 'Segoe UI Variable Display', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+
+  --rs-ink2: #ff48b0;
+  --rs-ink2-a: rgba(255, 72, 176, 0.55);
+  --rs-dots: radial-gradient(circle, rgba(255, 72, 176, 0.42) 0.9px, transparent 1.4px);
+  --rs-dots-blue: radial-gradient(circle, rgba(36, 87, 197, 0.16) 1px, transparent 1.6px);
+  --rs-grain: url("assets/grain.svg");
+  --rs-switch: #2457c5;
+}
+
+:root[data-theme='dark'] {
+  /* 深蓝卡纸上的荧光粉和浅蓝 */
+  --bg: #161a2e;
+  --mica: #11142a;
+  --mica-a: rgba(255, 108, 192, 0.1);
+  --mica-b: rgba(143, 176, 255, 0.08);
+  --surface: #1b2038;
+  --surface-2: #212742;
+  --hover: #262c4a;
+  --line: #2b3253;
+  --line-strong: #414a75;
+
+  --text: #dfe6ff;
+  --text-2: #aab6e0;
+  --text-3: #7f89b3;
+  --text-4: #4f5880;
+
+  --accent: #8fb0ff;
+  --accent-soft: rgba(255, 108, 192, 0.14);
+  --accent-line: rgba(255, 108, 192, 0.45);
+  --on-accent: #0d1530;
+
+  --ok: #6fd6c0;
+  --warn: #f2bc5c;
+  --danger: #ff6c9e;
+  --warn-soft: rgba(242, 188, 92, 0.14);
+  --danger-soft: rgba(255, 108, 158, 0.14);
+
+  --c-key: #8fb0ff;
+  --c-url: #6fd6dc;
+  --c-app: #c2a3ff;
+  --c-ai: #ff7cc6;
+  --c-tool: #ffa86a;
+
+  --subtle: rgba(143, 176, 255, 0.05);
+  --subtle-2: rgba(143, 176, 255, 0.09);
+  --grid: rgba(143, 176, 255, 0.06);
+  --grid-2: rgba(255, 108, 192, 0.12);
+
+  --shadow: 2px 2px 0 rgba(255, 108, 192, 0.25);
+  --shadow-lg: 5px 4px 0 rgba(255, 108, 192, 0.4), 0 20px 40px -20px rgba(0, 0, 0, 0.6);
+
+  --rs-ink2: #ff6cc0;
+  --rs-ink2-a: rgba(255, 108, 192, 0.55);
+  --rs-dots: radial-gradient(circle, rgba(255, 108, 192, 0.45) 0.9px, transparent 1.4px);
+  --rs-dots-blue: radial-gradient(circle, rgba(143, 176, 255, 0.14) 1px, transparent 1.6px);
+  --rs-grain: url("assets/grain-dark.svg");
+  --rs-switch: #3d66c8;
+}
+
+/* 纸面油墨颗粒 */
+.nav,
+.content,
+.sp-card,
+.pane,
+.dialog,
+.menu { background-image: var(--rs-grain); }
+
+/* 导航当前页：蓝色实底 + 荧光粉网点叠印 + 错位的粉色边 */
+.nav .nv { transition: background-color 0.15s ease, box-shadow 0.15s ease; }
+.nav .nv.on {
+  background-color: var(--accent);
+  background-image: var(--rs-dots);
+  background-size: 4px 4px;
+  color: var(--on-accent);
+  box-shadow: 2px 1.5px 0 var(--rs-ink2);
+}
+.nav .nv.on::before { background: var(--rs-ink2); }
+
+/* 选中行：粉色网点平铺，蓝框，粉色错位 */
+.g-row { transition: background-color 0.15s ease, box-shadow 0.15s ease; }
+.g-row.on {
+  background-color: var(--accent-soft);
+  background-image: var(--rs-dots);
+  background-size: 5px 5px;
+  box-shadow: inset 0 0 0 1px var(--accent), 2px 2px 0 var(--rs-ink2-a);
+}
+
+.sp-card,
+.pane { border-color: var(--line-strong); }
+.sp-tab.on { background: var(--accent-soft); color: var(--accent); box-shadow: 2px 1.5px 0 var(--rs-ink2-a), inset 0 0 0 1px var(--accent); }
+
+.search { background: var(--surface); border-color: var(--line-strong); }
+.search:focus-within { border-color: var(--accent); box-shadow: 2px 2px 0 var(--rs-ink2-a); }
+
+.fchip { border-color: var(--line-strong); }
+.fchip.on { background: var(--accent-soft); color: var(--accent); border-color: var(--rs-ink2); box-shadow: 1.5px 1px 0 var(--accent); }
+
+/* 按钮：平时套色错开，悬停错得更多，按下去正好对准 */
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: 2px 2px 0 var(--rs-ink2);
+  transition: box-shadow 0.12s ease, transform 0.12s ease;
+}
+.btn-primary:hover { box-shadow: 3px 3px 0 var(--rs-ink2); transform: translate(-1px, -1px); }
+.btn-primary:active { box-shadow: 0 0 0 var(--rs-ink2); transform: translate(1px, 1px); }
+.btn-outline {
+  background: transparent;
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 1.5px 1.5px 0 var(--rs-ink2-a);
+  transition: box-shadow 0.12s ease, background-color 0.12s ease;
+}
+.btn-outline:hover { background-color: var(--accent-soft); background-image: var(--rs-dots); background-size: 4px 4px; }
+.btn-outline:active { box-shadow: 0 0 0 var(--rs-ink2-a); }
+
+.seg { border-color: var(--line-strong); }
+.seg button.on { background: var(--accent); color: var(--on-accent); box-shadow: 1.5px 1.5px 0 var(--rs-ink2); }
+.switch.on { background: var(--rs-switch); box-shadow: 1.5px 1px 0 var(--rs-ink2); }
+
+.dialog,
+.menu { border-color: var(--accent); }
+.mask { background: rgba(246, 242, 233, 0.6); }
+:root[data-theme='dark'] .mask { background: rgba(10, 12, 26, 0.6); }
+.toast { background: var(--accent); color: var(--on-accent); box-shadow: 3px 2px 0 var(--rs-ink2); }
+
+/* 画布：右下角一片由密到疏的网点；录制时套色在两个方向之间慢慢晃 */
+.hero {
+  border-color: var(--line-strong);
+  background-color: var(--surface);
+  background-image: radial-gradient(circle at 100% 100%, transparent 0, var(--surface) 62%), var(--rs-dots-blue), var(--rs-grain);
+  background-size: auto, 7px 7px, auto;
+}
+.hero.rec { border-color: var(--accent); animation: rs-drift 3s ease-in-out infinite; }
+@keyframes rs-drift {
+  0%, 100% { box-shadow: 3px 2px 0 var(--rs-ink2-a); }
+  50%      { box-shadow: -2px 3px 0 var(--rs-ink2-a); }
+}

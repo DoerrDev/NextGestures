@@ -1,0 +1,24 @@
+{
+  "name": "炭岩",
+  "author": "Claude",
+  "description": "新拟物：温暖的炭灰岩面，圆润得像河里的卵石，选中的地方从里面透出琥珀色的光。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "comet",
+    "trailColor": "#f0a050",
+    "trailAccent": "#fff1d6",
+    "trailWidth": 4,
+    "missColor": "#8f877c",
+    "hintFont": "system-ui",
+    "hintRadius": 24,
+    "hintShadow": 28,
+    "hintMotion": "fade",
+    "hintColor": "#f0a050",
+    "hintBackground": "#2b2926f2",
+    "hintBorder": "#3a3732"
+  }
+}

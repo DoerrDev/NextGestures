@@ -1,0 +1,194 @@
+/* 笔记本·手账 · Journal
+   设计语言：手账本。米色横线纸，文字是铅笔的石墨灰；
+   和「方格」那本相反，这本不用荧光笔，而是贴和纸胶带：当前页贴一条鼠尾草绿胶带，
+   卡片顶上和选中行的角上各压一小段，弹窗两个角各贴一条；画布是子弹笔记的点阵。
+   标题用楷体，像手写。 */
+
+:root {
+  --bg: #f7f1e3;
+  --mica: #efe7d4;
+  --mica-a: rgba(235, 150, 130, 0.12);
+  --mica-b: rgba(140, 180, 150, 0.12);
+  --surface: #fbf7ec;
+  --surface-2: #f1e9d6;
+  --hover: #efe6d2;
+  --line: #e3d8c2;
+  --line-strong: #8a8378;
+
+  --text: #3b3a38;
+  --text-2: #66625c;
+  --text-3: #8f897f;
+  --text-4: #c2baab;
+
+  --accent: #b2553f;
+  --accent-soft: rgba(178, 85, 63, 0.1);
+  --accent-line: rgba(178, 85, 63, 0.35);
+  --on-accent: #ffffff;
+
+  --ok: #4f7f5c;
+  --warn: #9f6c14;
+  --danger: #b2433a;
+  --warn-soft: #f5e8c6;
+  --danger-soft: #f4ddd6;
+
+  --c-key: #b2553f;
+  --c-url: #3f7a78;
+  --c-app: #72609a;
+  --c-ai: #a84f78;
+  --c-tool: #8a6a24;
+
+  --subtle: rgba(60, 50, 35, 0.05);
+  --subtle-2: rgba(60, 50, 35, 0.085);
+  --grid: rgba(60, 50, 35, 0.06);
+  --grid-2: rgba(60, 50, 35, 0.12);
+
+  --r: 5px;
+  --r-lg: 8px;
+  --shadow: 0 1px 2px rgba(80, 60, 30, 0.1), 0 4px 10px -6px rgba(80, 60, 30, 0.2);
+  --shadow-lg: 0 18px 40px -16px rgba(80, 60, 30, 0.35);
+
+  --display: KaiTi, STKaiti, 'Segoe Print', 'Microsoft YaHei UI', serif;
+
+  --jn-pencil: #5c5a56;
+  --jn-ruled: repeating-linear-gradient(180deg, transparent 0 27px, rgba(120, 150, 190, 0.26) 27px 28px);
+  --jn-tape-sage: repeating-linear-gradient(45deg, rgba(140, 180, 150, 0.6) 0 6px, rgba(165, 198, 172, 0.5) 6px 12px);
+  --jn-tape-coral: repeating-linear-gradient(45deg, rgba(235, 150, 130, 0.6) 0 5px, rgba(245, 178, 158, 0.5) 5px 10px);
+  --jn-tape-mustard: radial-gradient(circle, rgba(255, 255, 255, 0.55) 1.2px, transparent 1.6px) 0 0 / 7px 7px, rgba(222, 182, 90, 0.55);
+  --jn-dots: radial-gradient(circle, rgba(60, 50, 35, 0.2) 1px, transparent 1.5px);
+  --jn-kraft: #d9c29a;
+  --jn-kraft-ink: #3a2c1a;
+  --jn-switch: #5f8a6a;
+}
+
+:root[data-theme='dark'] {
+  /* 夜里的手账：深色的纸，白色铅笔，胶带颜色压暗一些 */
+  --bg: #23211e;
+  --mica: #1c1a17;
+  --mica-a: rgba(235, 150, 130, 0.06);
+  --mica-b: rgba(140, 180, 150, 0.06);
+  --surface: #2a2824;
+  --surface-2: #302d28;
+  --hover: #34312b;
+  --line: #3b3731;
+  --line-strong: #8f887c;
+
+  --text: #ece6da;
+  --text-2: #c2bbae;
+  --text-3: #938c80;
+  --text-4: #615c53;
+
+  --accent: #e8957e;
+  --accent-soft: rgba(232, 149, 126, 0.13);
+  --accent-line: rgba(232, 149, 126, 0.4);
+  --on-accent: #2a120a;
+
+  --ok: #93c8a0;
+  --warn: #e2b462;
+  --danger: #ec8a7e;
+  --warn-soft: rgba(226, 180, 98, 0.14);
+  --danger-soft: rgba(236, 138, 126, 0.14);
+
+  --c-key: #e8957e;
+  --c-url: #86c2bf;
+  --c-app: #b8a6d8;
+  --c-ai: #e09cbc;
+  --c-tool: #d8b878;
+
+  --subtle: rgba(236, 230, 218, 0.05);
+  --subtle-2: rgba(236, 230, 218, 0.09);
+  --grid: rgba(236, 230, 218, 0.05);
+  --grid-2: rgba(236, 230, 218, 0.1);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px -6px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 20px 44px -16px rgba(0, 0, 0, 0.65);
+
+  --jn-pencil: #c2bbae;
+  --jn-ruled: repeating-linear-gradient(180deg, transparent 0 27px, rgba(150, 180, 220, 0.1) 27px 28px);
+  --jn-tape-sage: repeating-linear-gradient(45deg, rgba(120, 165, 132, 0.42) 0 6px, rgba(140, 180, 150, 0.32) 6px 12px);
+  --jn-tape-coral: repeating-linear-gradient(45deg, rgba(220, 130, 110, 0.42) 0 5px, rgba(235, 155, 135, 0.32) 5px 10px);
+  --jn-tape-mustard: radial-gradient(circle, rgba(255, 255, 255, 0.3) 1.2px, transparent 1.6px) 0 0 / 7px 7px, rgba(200, 160, 70, 0.4);
+  --jn-dots: radial-gradient(circle, rgba(236, 230, 218, 0.16) 1px, transparent 1.5px);
+  --jn-switch: #5f8a6a;
+}
+
+/* 横线纸 */
+.content { background-image: var(--jn-ruled); }
+.nav { background-image: var(--jn-ruled); }
+
+/* 卡片：一张夹进本子里的纸条，顶上压一小段胶带 */
+.sp-card,
+.pane {
+  border-color: var(--line);
+  background-image: var(--jn-tape-sage);
+  background-repeat: no-repeat;
+  background-position: 50% 0;
+  background-size: 64px 9px;
+}
+
+/* 弹窗：两个角各贴一条胶带 */
+.dialog {
+  border-color: var(--line);
+  background-image: var(--jn-tape-coral), var(--jn-tape-coral);
+  background-repeat: no-repeat;
+  background-position: 14px 0, calc(100% - 14px) 0;
+  background-size: 48px 10px, 48px 10px;
+}
+.menu { border-color: var(--line); }
+
+/* 当前页：贴一整条鼠尾草绿胶带 */
+.nav .nv { transition: background-color 0.2s ease; }
+.nav .nv.on { background: var(--jn-tape-sage); color: var(--text); box-shadow: 0 1px 2px rgba(60, 50, 35, 0.12); }
+.nav .nv.on::before { background: var(--accent); }
+
+/* 选中行：一张纸条，左上角压一段珊瑚色胶带 */
+.g-row { transition: background-color 0.2s ease, box-shadow 0.2s ease; }
+.g-row.on {
+  background-color: var(--surface);
+  background-image: var(--jn-tape-coral);
+  background-repeat: no-repeat;
+  background-position: 6px 0;
+  background-size: 34px 7px;
+  box-shadow: var(--shadow);
+}
+
+.sp-tab.on { background: var(--jn-tape-sage); color: var(--text); }
+
+.search { background: var(--surface); border-color: var(--line); }
+.search:focus-within { border-color: var(--jn-pencil); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--jn-tape-mustard); color: var(--text); border-color: transparent; }
+
+/* 主按钮：一枚印章，外圈留一道白边 */
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28), 0 1px 0 rgba(80, 40, 20, 0.2);
+  transition: filter 0.2s ease, transform 0.12s ease;
+}
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-primary:active { transform: scale(0.97); }
+
+/* 次按钮：铅笔画的框 */
+.btn-outline {
+  background: transparent;
+  border-color: var(--jn-pencil);
+  border-radius: 8px 4px 9px 3px / 4px 8px 3px 9px;
+  transition: background-color 0.2s ease;
+}
+.btn-outline:hover { background-color: var(--subtle-2); }
+
+.seg { border-color: var(--line-strong); }
+.seg button.on { background: var(--jn-tape-sage); color: var(--text); box-shadow: none; }
+.switch.on { background: var(--jn-switch); }
+
+.mask { background: rgba(240, 232, 214, 0.55); }
+:root[data-theme='dark'] .mask { background: rgba(12, 11, 9, 0.6); }
+
+/* 提示条：一张牛皮纸标签 */
+.toast { background: var(--jn-kraft); color: var(--jn-kraft-ink); box-shadow: 0 8px 16px -8px rgba(60, 40, 15, 0.45); }
+
+/* 画布：子弹笔记的点阵；录制时边框变成铅笔虚线 */
+.hero { border-color: var(--line); background-image: var(--jn-dots); background-size: 16px 16px; }
+.hero.rec { border-color: var(--accent); border-style: dashed; box-shadow: 0 0 0 3px var(--accent-soft); }

@@ -1,0 +1,156 @@
+/* 纸刊 · Broadsheet
+   设计语言：编辑排版。直角，不用阴影，层次靠墨黑的细线和粗线；
+   标题用衬线体；只有一个强调色：朱红。悬停时按钮直接反色，干脆利落。 */
+
+:root {
+  --bg: #f6f4ef;
+  --mica: #edeae3;
+  --mica-a: rgba(0, 0, 0, 0);
+  --mica-b: rgba(0, 0, 0, 0);
+  --surface: #fbfaf7;
+  --surface-2: #efece5;
+  --hover: #ebe8e0;
+  --line: #d8d4ca;
+  --line-strong: #1c1b19;
+
+  --text: #161513;
+  --text-2: #4a4843;
+  --text-3: #807c74;
+  --text-4: #b5b1a8;
+
+  --accent: #c63c1d;
+  --accent-soft: #f6e3dc;
+  --accent-line: #e3a897;
+  --on-accent: #ffffff;
+
+  --ok: #2f7a3e;
+  --warn: #a86b00;
+  --danger: #c63c1d;
+  --warn-soft: #f5ead2;
+  --danger-soft: #f6e3dc;
+
+  --c-key: #161513;
+  --c-url: #1f5f8b;
+  --c-app: #5d4a8a;
+  --c-ai: #c63c1d;
+  --c-tool: #a86b00;
+
+  --subtle: rgba(22, 21, 19, 0.05);
+  --subtle-2: rgba(22, 21, 19, 0.09);
+  --grid: rgba(22, 21, 19, 0.05);
+  --grid-2: rgba(22, 21, 19, 0.1);
+
+  --r: 0px;
+  --r-lg: 0px;
+  --shadow: 0 0 0 transparent;
+  --shadow-lg: 0 30px 60px -30px rgba(22, 21, 19, 0.35);
+
+  --display: Georgia, 'Times New Roman', 'Microsoft YaHei UI', 'PingFang SC', serif;
+
+  --bs-ink: #161513;
+  --bs-paper: #f6f4ef;
+}
+
+:root[data-theme='dark'] {
+  /* 夜刊：反白印刷 */
+  --bg: #141412;
+  --mica: #0e0e0d;
+  --surface: #1a1a18;
+  --surface-2: #22221f;
+  --hover: #262623;
+  --line: #34332f;
+  --line-strong: #efece4;
+
+  --text: #efece4;
+  --text-2: #bdb9b0;
+  --text-3: #8b877f;
+  --text-4: #57554f;
+
+  --accent: #ff6a45;
+  --accent-soft: rgba(255, 106, 69, 0.14);
+  --accent-line: rgba(255, 106, 69, 0.45);
+  --on-accent: #1a0a05;
+
+  --ok: #7cc58b;
+  --warn: #f0b443;
+  --danger: #ff6a45;
+  --warn-soft: rgba(240, 180, 67, 0.14);
+  --danger-soft: rgba(255, 106, 69, 0.14);
+
+  --c-key: #efece4;
+  --c-url: #7cb4e0;
+  --c-app: #b3a2e6;
+  --c-ai: #ff6a45;
+  --c-tool: #f0b443;
+
+  --subtle: rgba(239, 236, 228, 0.05);
+  --subtle-2: rgba(239, 236, 228, 0.09);
+  --grid: rgba(239, 236, 228, 0.05);
+  --grid-2: rgba(239, 236, 228, 0.1);
+
+  --shadow-lg: 0 30px 60px -30px rgba(0, 0, 0, 0.7);
+
+  --bs-ink: #efece4;
+  --bs-paper: #141412;
+}
+
+/* 版面分栏：侧栏和内容之间一道墨线 */
+.content { border-left-color: var(--line-strong); }
+.toolbar { box-shadow: inset 0 -1px 0 var(--line-strong); }
+
+/* 导航：当前页整块反色，像报头的栏目标签 */
+.nav .nv { transition: background-color 0.12s linear, color 0.12s linear; }
+.nav .nv.on { background: var(--bs-ink); color: var(--bs-paper); }
+.nav .nv.on::before { background: var(--accent); }
+
+/* 搜索框只留一条下划线 */
+.search { background: transparent; border-color: transparent; box-shadow: inset 0 -1px 0 var(--line-strong); }
+.search:focus-within { box-shadow: inset 0 -2px 0 var(--accent); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--bs-ink); color: var(--bs-paper); }
+
+/* 列表：选中行上下两道墨线 */
+.g-row { transition: background-color 0.12s linear; }
+.g-row.on {
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 var(--line-strong), inset 0 -1px 0 var(--line-strong), inset 4px 0 0 var(--accent);
+}
+
+/* 卡片：顶部一道粗线，像版面的分栏标题 */
+.sp-card,
+.pane { border-color: var(--line); box-shadow: inset 0 3px 0 var(--line-strong); }
+.sp-tab.on { background: transparent; color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* 按钮：悬停直接反色 */
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  box-shadow: none;
+  transition: background-color 0.12s linear, color 0.12s linear, border-color 0.12s linear;
+}
+.btn-primary:hover { background: var(--bs-ink); border-color: var(--bs-ink); color: var(--bs-paper); }
+.btn-outline {
+  background: transparent;
+  border-color: var(--line-strong);
+  transition: background-color 0.12s linear, color 0.12s linear;
+}
+.btn-outline:hover { background: var(--bs-ink); color: var(--bs-paper); }
+
+.seg { border-color: var(--line-strong); }
+.seg button.on { background: var(--bs-ink); color: var(--bs-paper); box-shadow: none; }
+.switch.on { background: var(--accent); }
+:root[data-theme='dark'] .switch.on { background: #d4492a; }
+
+.menu,
+.dialog { border-color: var(--line-strong); }
+.dialog { box-shadow: inset 0 4px 0 var(--accent), var(--shadow-lg); }
+.menu { box-shadow: 6px 6px 0 var(--subtle-2); }
+.mask { background: rgba(246, 244, 239, 0.72); }
+:root[data-theme='dark'] .mask { background: rgba(10, 10, 9, 0.7); }
+.toast { background: var(--bs-ink); color: var(--bs-paper); box-shadow: inset 4px 0 0 var(--accent); }
+
+/* 画布：一张干净的版面，录制时四边换成朱红 */
+.hero { background: var(--surface); border-color: var(--line-strong); box-shadow: none; }
+.hero.rec { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

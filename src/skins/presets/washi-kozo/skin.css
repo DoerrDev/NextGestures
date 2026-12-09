@@ -1,0 +1,173 @@
+/* 楮纸·朱印 · Kozo & Seal
+   设计语言：和纸。整窗铺一层楮皮纤维，纸页之间用极淡的线分开；
+   墨色文字，衬线标题；唯一的颜色是朱红，用法像盖印——小、方、确定。 */
+
+:root {
+  --bg: #f3eee3;
+  --mica: #ebe4d6;
+  --mica-a: rgba(230, 214, 186, 0.4);
+  --mica-b: rgba(214, 200, 180, 0.3);
+  --surface: #f8f4ec;
+  --surface-2: #eee8dc;
+  --hover: #ebe4d6;
+  --line: #e0d7c6;
+  --line-strong: #c9bda8;
+
+  --text: #2a2622;
+  --text-2: #5d554c;
+  --text-3: #8f857a;
+  --text-4: #c0b6a9;
+
+  --accent: #b8371f;
+  --accent-soft: #f3dfd6;
+  --accent-line: #dfa898;
+  --on-accent: #fffaf2;
+
+  --ok: #557a43;
+  --warn: #a26d1e;
+  --danger: #b8371f;
+  --warn-soft: #f2e7cf;
+  --danger-soft: #f3dfd6;
+
+  --c-key: #2a2622;
+  --c-url: #3b6a78;
+  --c-app: #6d5a85;
+  --c-ai: #b8371f;
+  --c-tool: #8a6a2e;
+
+  --subtle: rgba(60, 45, 30, 0.05);
+  --subtle-2: rgba(60, 45, 30, 0.085);
+  --grid: rgba(60, 45, 30, 0.04);
+  --grid-2: rgba(60, 45, 30, 0.07);
+
+  --r: 3px;
+  --r-lg: 4px;
+  --shadow: 0 1px 0 rgba(80, 60, 40, 0.06), 0 6px 14px -10px rgba(80, 60, 40, 0.25);
+  --shadow-lg: 0 22px 44px -18px rgba(60, 45, 30, 0.32);
+
+  --display: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', STSong, Georgia, 'Microsoft YaHei UI', serif;
+
+  --wk-paper: url("assets/kozo.svg");
+  --wk-stroke: url("assets/stroke.svg");
+  --wk-seal: #b8371f;
+}
+
+:root[data-theme='dark'] {
+  /* 墨染：泼过墨的深色纸，朱印更亮一点 */
+  --bg: #1d1b18;
+  --mica: #171512;
+  --mica-a: rgba(180, 150, 110, 0.08);
+  --mica-b: rgba(160, 90, 70, 0.06);
+  --surface: #24211d;
+  --surface-2: #2b2823;
+  --hover: #302c27;
+  --line: #363029;
+  --line-strong: #4a433a;
+
+  --text: #ece5d6;
+  --text-2: #c2b8a8;
+  --text-3: #918778;
+  --text-4: #5f584e;
+
+  --accent: #e8694d;
+  --accent-soft: rgba(232, 105, 77, 0.14);
+  --accent-line: rgba(232, 105, 77, 0.42);
+  --on-accent: #220a04;
+
+  --ok: #9cc485;
+  --warn: #deb060;
+  --danger: #e8694d;
+  --warn-soft: rgba(222, 176, 96, 0.14);
+  --danger-soft: rgba(232, 105, 77, 0.14);
+
+  --c-key: #ece5d6;
+  --c-url: #86bccb;
+  --c-app: #b7a6d4;
+  --c-ai: #e8694d;
+  --c-tool: #d6b070;
+
+  --subtle: rgba(236, 229, 214, 0.05);
+  --subtle-2: rgba(236, 229, 214, 0.09);
+  --grid: rgba(236, 229, 214, 0.04);
+  --grid-2: rgba(236, 229, 214, 0.075);
+
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.25), 0 6px 14px -10px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 22px 44px -18px rgba(0, 0, 0, 0.6);
+
+  --wk-paper: url("assets/kozo-dark.svg");
+  --wk-stroke: url("assets/stroke-dark.svg");
+  --wk-seal: #d2533a;
+}
+
+/* 楮皮纤维铺满窗口；卡片是另一张更白一点的纸 */
+.nav,
+.content,
+.sp-card,
+.pane,
+.dialog,
+.menu,
+.hero { background-image: var(--wk-paper); }
+
+/* 工具栏底下一道收笔的墨痕 */
+.toolbar {
+  background-image: var(--wk-stroke);
+  background-repeat: no-repeat;
+  background-position: 12px 100%;
+  background-size: 300px 7px;
+}
+
+/* 导航：当前页文字变墨色加深，左边的指示条变成一方朱印 */
+.nav .nv { transition: background-color 0.2s ease, color 0.2s ease; }
+.nav .nv.on { background: var(--subtle-2); }
+.nav .nv.on::before { background: var(--wk-seal); border-radius: 1px; }
+
+/* 选中的一行：行首落一方朱印，再加一层极淡的纸影 */
+.g-row { transition: background-color 0.2s ease, box-shadow 0.2s ease; }
+.g-row.on {
+  background-color: var(--surface);
+  background-image: linear-gradient(var(--wk-seal), var(--wk-seal));
+  background-repeat: no-repeat;
+  background-position: 3px 9px;
+  background-size: 7px 7px;
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--line);
+}
+
+.sp-tab.on {
+  background-color: var(--surface);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.search { background: var(--surface); border-color: var(--line); }
+.search:focus-within { border-color: var(--line-strong); box-shadow: 0 2px 0 -1px var(--accent-line); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--text); color: var(--surface); }
+
+.sp-card,
+.pane { border-color: var(--line); }
+
+/* 主按钮是一方印泥色；次按钮是素纸 */
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 0 rgba(0, 0, 0, 0.08);
+  transition: filter 0.18s ease, transform 0.12s ease;
+}
+.btn-primary:hover { filter: brightness(1.06) saturate(1.05); }
+.btn-primary:active { transform: translateY(1px); filter: brightness(0.94); }
+.btn-outline { background: var(--surface); border-color: var(--line-strong); transition: border-color 0.18s ease, color 0.18s ease; }
+.btn-outline:hover { border-color: var(--text-2); color: var(--text); }
+
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.switch.on { background: var(--accent); }
+:root[data-theme='dark'] .switch.on { background: #b9472f; }
+
+.mask { background: rgba(60, 45, 30, 0.25); }
+:root[data-theme='dark'] .mask { background: rgba(0, 0, 0, 0.5); }
+.toast { background: var(--text); color: var(--surface); box-shadow: inset 3px 0 0 var(--wk-seal), var(--shadow-lg); }
+
+/* 画布：一张空白的纸；录制时纸边微微泛起朱色 */
+.hero { border-color: var(--line); box-shadow: inset 0 0 0 1px var(--surface); }
+.hero.rec { border-color: var(--accent-line); box-shadow: inset 0 0 24px -12px var(--accent); }

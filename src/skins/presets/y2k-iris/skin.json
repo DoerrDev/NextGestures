@@ -1,0 +1,25 @@
+{
+  "name": "Y2K·镭射",
+  "author": "Claude",
+  "description": "枪灰色的铬，配镭射幻彩：粉、青、柠檬绿在高光里流转；浅色是珍珠白。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "#9ff0ff" },
+    "background": { "type": "stars", "color": "#ff9ad5", "count": 20, "speed": 0.4, "opacity": 0.35 },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "aurora",
+    "trailColor": "#ff9ad5",
+    "trailAccent": "#8ff0ff",
+    "trailWidth": 4,
+    "missColor": "#868d9a",
+    "hintFont": "system-ui",
+    "hintRadius": 14,
+    "hintShadow": 22,
+    "hintMotion": "fade",
+    "hintColor": "#9ff0ff",
+    "hintBackground": "#171a20f2",
+    "hintBorder": "#ff9ad5"
+  }
+}

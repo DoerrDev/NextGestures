@@ -1,0 +1,26 @@
+{
+  "name": "夏日果园",
+  "author": "Claude",
+  "description": "番茄红、柠檬黄、叶子绿，粗粗的轮廓，按钮按下去会弹一下，像夏天的果园。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#ffc83d" },
+    "background": { "type": "bubbles", "color": "#ffc83d", "count": 16, "speed": 0.45, "opacity": 0.28 },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "ribbon",
+    "trailColor": "#ff6b4a",
+    "trailAccent": "#ffc83d",
+    "trailWidth": 5,
+    "missColor": "#9b948c",
+    "hintFont": "system-ui",
+    "hintRadius": 20,
+    "hintShadow": 0,
+    "hintMotion": "slide",
+    "hintSize": 18,
+    "hintColor": "#2a2522",
+    "hintBackground": "#ffd86b",
+    "hintBorder": "#2a2522"
+  }
+}

@@ -1,0 +1,192 @@
+/* Y2K·镭射 · Iridescent Chrome
+   设计语言：Y2K 的另一面——不是蓝色凝胶，而是深色的枪灰铬和镭射幻彩（全息贴纸那种）。
+   主按钮和筛选标签是一整块幻彩，悬停时颜色会像转动镭射纸一样偏转（hue-rotate）；
+   铬面更暗、更硬，选中时边缘泛起粉青色的光。 */
+
+:root {
+  --bg: #0f1115;
+  --mica: #0b0c10;
+  --mica-a: rgba(255, 154, 213, 0.08);
+  --mica-b: rgba(159, 240, 255, 0.07);
+  --surface: #171a20;
+  --surface-2: #1d2128;
+  --hover: #22262e;
+  --line: #2a2f38;
+  --line-strong: #3d434e;
+
+  --text: #eef0f5;
+  --text-2: #b9bfcb;
+  --text-3: #868d9a;
+  --text-4: #555b66;
+
+  --accent: #9ff0ff;
+  --accent-soft: rgba(159, 240, 255, 0.1);
+  --accent-line: rgba(159, 240, 255, 0.38);
+  --on-accent: #04161b;
+
+  --ok: #b6f28a;
+  --warn: #ffd59a;
+  --danger: #ff8aa8;
+  --warn-soft: rgba(255, 213, 154, 0.12);
+  --danger-soft: rgba(255, 138, 168, 0.12);
+
+  --c-key: #9ff0ff;
+  --c-url: #b6f28a;
+  --c-app: #c3b1ff;
+  --c-ai: #ff9ad5;
+  --c-tool: #ffd59a;
+
+  --subtle: rgba(238, 240, 245, 0.05);
+  --subtle-2: rgba(238, 240, 245, 0.09);
+  --grid: rgba(159, 240, 255, 0.05);
+  --grid-2: rgba(255, 154, 213, 0.09);
+
+  --r: 10px;
+  --r-lg: 16px;
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 10px -2px rgba(0, 0, 0, 0.5);
+  --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 56px -16px rgba(0, 0, 0, 0.75);
+
+  --y-iris: linear-gradient(115deg, #ff9ad5 0%, #c3b1ff 24%, #9ff0ff 50%, #c8ff9a 76%, #ffd59a 100%);
+  --y-gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.08) 48%, rgba(255, 255, 255, 0) 52%);
+  --y-chrome: linear-gradient(180deg, #4a515c 0%, #2c3139 46%, #16191e 50%, #22262d 54%, #343a43 100%);
+  --y-card: linear-gradient(180deg, #1c2027, #14171c);
+  --y-hi: rgba(255, 255, 255, 0.12);
+  --y-ink: #101218;
+  --y-glow-a: rgba(255, 154, 213, 0.4);
+  --y-glow-b: rgba(159, 240, 255, 0.4);
+  --y-well: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+  --y-switch: #2f8c9c;
+}
+
+:root[data-theme='light'] {
+  /* 珍珠白 */
+  --bg: #f3f1f6;
+  --mica: #e9e6ef;
+  --mica-a: rgba(255, 154, 213, 0.25);
+  --mica-b: rgba(159, 240, 255, 0.3);
+  --surface: #fbfafd;
+  --surface-2: #eeebf3;
+  --hover: #ebe7f1;
+  --line: #dedae6;
+  --line-strong: #c3bdd0;
+
+  --text: #1d1a26;
+  --text-2: #4e4860;
+  --text-3: #7f7893;
+  --text-4: #b3adc2;
+
+  --accent: #6a3fd0;
+  --accent-soft: rgba(106, 63, 208, 0.1);
+  --accent-line: rgba(106, 63, 208, 0.35);
+  --on-accent: #ffffff;
+
+  --ok: #2f8a55;
+  --warn: #a5701e;
+  --danger: #c23a64;
+  --warn-soft: #f4ead6;
+  --danger-soft: #f8dfe8;
+
+  --c-key: #6a3fd0;
+  --c-url: #0f8584;
+  --c-app: #a03fb0;
+  --c-ai: #c2387a;
+  --c-tool: #b0641a;
+
+  --subtle: rgba(40, 30, 70, 0.05);
+  --subtle-2: rgba(40, 30, 70, 0.085);
+  --grid: rgba(106, 63, 208, 0.05);
+  --grid-2: rgba(255, 100, 180, 0.1);
+
+  --shadow: inset 0 1px 0 #ffffff, 0 2px 8px -3px rgba(60, 40, 100, 0.2);
+  --shadow-lg: inset 0 1px 0 #ffffff, 0 24px 50px -18px rgba(60, 40, 100, 0.35);
+
+  --y-chrome: linear-gradient(180deg, #ffffff 0%, #f0edf5 44%, #dcd6e6 50%, #ebe7f1 53%, #f8f6fb 100%);
+  --y-card: linear-gradient(180deg, #ffffff, #f5f3f8);
+  --y-hi: #ffffff;
+  --y-glow-a: rgba(255, 100, 180, 0.28);
+  --y-glow-b: rgba(60, 200, 230, 0.28);
+  --y-well: inset 0 1px 2px rgba(60, 40, 100, 0.12);
+  --y-switch: #6a3fd0;
+}
+
+.content { border-left-color: var(--line); }
+.nav { background-image: linear-gradient(180deg, var(--subtle), transparent 30%); }
+.toolbar { box-shadow: inset 0 -1px 0 var(--line); }
+
+/* 卡片：铬面，顶边一线高光；弹窗顶上一道幻彩 */
+.sp-card,
+.pane,
+.menu { background-image: var(--y-card); border-color: var(--line); }
+.dialog {
+  border-color: var(--line);
+  background-image: var(--y-iris), var(--y-card);
+  background-repeat: no-repeat;
+  background-size: 100% 2px, 100% 100%;
+}
+
+/* 导航当前页：铬条 + 幻彩指示 + 两侧粉青微光 */
+.nav .nv { transition: box-shadow 0.25s ease; }
+.nav .nv.on {
+  background: var(--y-chrome);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 var(--y-hi), 0 0 0 1px var(--line-strong), -2px 0 14px -6px var(--y-glow-a), 2px 0 14px -6px var(--y-glow-b);
+}
+.nav .nv.on::before { background: var(--y-iris); }
+
+.sp-tab.on { background: var(--y-chrome); color: var(--text); box-shadow: inset 0 1px 0 var(--y-hi), 0 0 0 1px var(--line-strong); }
+
+/* 选中行：边缘泛起粉、青两色的光 */
+.g-row { transition: box-shadow 0.25s ease, background-color 0.2s ease; }
+.g-row.on {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--accent-line), -6px 0 18px -10px var(--y-glow-a), 6px 0 18px -10px var(--y-glow-b);
+}
+
+.search { background: var(--surface-2); border-color: var(--line-strong); box-shadow: var(--y-well); }
+.search:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 1px var(--accent-line), -4px 0 14px -6px var(--y-glow-a), 4px 0 14px -6px var(--y-glow-b); }
+
+.fchip { border-color: var(--line-strong); transition: filter 0.4s ease; }
+.fchip.on { background: var(--y-gloss), var(--y-iris); color: var(--y-ink); border-color: transparent; }
+.fchip.on:hover { filter: hue-rotate(40deg); }
+
+/* 主按钮：一整块镭射贴纸，悬停时颜色偏转 */
+.btn-primary {
+  background: var(--y-gloss), var(--y-iris);
+  color: var(--y-ink);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 4px 16px -6px var(--y-glow-a), 0 4px 16px -6px var(--y-glow-b);
+  transition: filter 0.5s ease, box-shadow 0.3s ease, transform 0.12s ease;
+}
+.btn-primary:hover { filter: hue-rotate(50deg) saturate(1.1); }
+.btn-primary:active { transform: translateY(1px); filter: hue-rotate(90deg) brightness(0.95); }
+
+.btn-outline {
+  background: var(--y-chrome);
+  border-color: var(--line-strong);
+  box-shadow: inset 0 1px 0 var(--y-hi);
+  transition: box-shadow 0.25s ease;
+}
+.btn-outline:hover { box-shadow: inset 0 1px 0 var(--y-hi), -3px 0 12px -6px var(--y-glow-a), 3px 0 12px -6px var(--y-glow-b); }
+.btn-outline:active { filter: brightness(0.9); }
+
+.seg { border-color: var(--line-strong); background: var(--surface-2); }
+.seg button.on { background: var(--y-chrome); color: var(--text); box-shadow: inset 0 1px 0 var(--y-hi), inset 0 -2px 0 var(--accent); }
+.switch.on { background: var(--y-switch); box-shadow: 0 0 10px -2px var(--y-glow-b); }
+.sp-sw.on { background: var(--y-iris); border-color: transparent; }
+.sp-sw.on::after { background: var(--y-ink); }
+
+.mask { background: rgba(5, 6, 9, 0.6); }
+:root[data-theme='light'] .mask { background: rgba(243, 241, 246, 0.6); }
+.toast { background: var(--y-chrome); color: var(--text); border-color: var(--line-strong); box-shadow: var(--shadow-lg), -4px 0 18px -8px var(--y-glow-a), 4px 0 18px -8px var(--y-glow-b); }
+
+/* 画布：顶上两团幻彩反光；录制时边缘的光在粉、青、绿之间流转 */
+.hero {
+  border-color: var(--line-strong);
+  background-image: radial-gradient(70% 40% at 20% 0%, var(--y-glow-a), transparent 70%), radial-gradient(60% 40% at 90% 10%, var(--y-glow-b), transparent 70%);
+}
+.hero.rec { animation: y-iris 4.5s linear infinite; }
+@keyframes y-iris {
+  0%, 100% { box-shadow: 0 0 0 1.5px #ff9ad5, 0 0 22px -6px #ff9ad5; }
+  33%      { box-shadow: 0 0 0 1.5px #9ff0ff, 0 0 22px -6px #9ff0ff; }
+  66%      { box-shadow: 0 0 0 1.5px #c8ff9a, 0 0 22px -6px #c8ff9a; }
+}

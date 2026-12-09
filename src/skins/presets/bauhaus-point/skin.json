@@ -1,0 +1,26 @@
+{
+  "name": "包豪斯·点线面",
+  "author": "Claude",
+  "description": "赭黄、锈红、青绿和炭黑，圆和胶囊形，背景里是几块安静的几何色面。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#d9932b" },
+    "background": { "type": "particles", "color": "#a94a28", "count": 16, "speed": 0.2, "opacity": 0.16 },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "constellation",
+    "trailColor": "#e08a2e",
+    "trailAccent": "#5cc0b8",
+    "trailWidth": 3,
+    "missColor": "#968e82",
+    "hintFont": "sans-serif",
+    "hintRadius": 32,
+    "hintShadow": 10,
+    "hintMotion": "fade",
+    "hintSize": 16,
+    "hintColor": "#efe8da",
+    "hintBackground": "#2b2a27f2",
+    "hintBorder": "#d9932b"
+  }
+}

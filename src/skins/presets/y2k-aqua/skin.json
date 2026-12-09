@@ -1,0 +1,25 @@
+{
+  "name": "Y2K·铝与凝胶",
+  "author": "Claude",
+  "description": "千禧年的电子产品：拉丝铝、镀铬的高光、水蓝色的果冻按钮和一块背光小屏。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#5aaaf5" },
+    "background": { "type": "bubbles", "color": "#8ccaff", "count": 18, "speed": 0.5, "opacity": 0.3 },
+    "transition": "rise"
+  },
+  "appearance": {
+    "trailBrush": "blade",
+    "trailColor": "#9fb8d8",
+    "trailAccent": "#ffffff",
+    "trailWidth": 4,
+    "missColor": "#8f98a6",
+    "hintFont": "system-ui",
+    "hintRadius": 12,
+    "hintShadow": 18,
+    "hintMotion": "slide",
+    "hintColor": "#1c2330",
+    "hintBackground": "#eef1f5f2",
+    "hintBorder": "#a7b0bd"
+  }
+}

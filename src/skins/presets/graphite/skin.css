@@ -1,0 +1,173 @@
+/* 石墨 · Graphite
+   设计语言：精确 / 工程图纸。几乎直角，细线，标题用等宽字体；
+   内容区铺一层点阵，卡片四角有定位标记；唯一的颜色是新芽绿。 */
+
+:root {
+  --bg: #121314;
+  --mica: #0d0e0f;
+  --mica-a: rgba(197, 240, 90, 0.04);
+  --mica-b: rgba(120, 140, 160, 0.06);
+  --surface: #18191b;
+  --surface-2: #1e1f22;
+  --hover: #222428;
+  --line: #2a2c30;
+  --line-strong: #3d4046;
+
+  --text: #e8e9ea;
+  --text-2: #a9adb2;
+  --text-3: #7b8087;
+  --text-4: #4d5157;
+
+  --accent: #c5f05a;
+  --accent-soft: rgba(197, 240, 90, 0.09);
+  --accent-line: rgba(197, 240, 90, 0.38);
+  --on-accent: #141a05;
+
+  --ok: #9bd83a;
+  --warn: #f0b443;
+  --danger: #ff6b5e;
+  --warn-soft: rgba(240, 180, 67, 0.12);
+  --danger-soft: rgba(255, 107, 94, 0.12);
+
+  --c-key: #c5f05a;
+  --c-url: #6cc8e8;
+  --c-app: #b1a4f0;
+  --c-ai: #f08ac0;
+  --c-tool: #f0b443;
+
+  --subtle: rgba(232, 233, 234, 0.045);
+  --subtle-2: rgba(232, 233, 234, 0.085);
+  --grid: rgba(232, 233, 234, 0.035);
+  --grid-2: rgba(232, 233, 234, 0.07);
+
+  --r: 2px;
+  --r-lg: 3px;
+  --shadow: 0 0 0 transparent;
+  --shadow-lg: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+
+  --display: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'Microsoft YaHei UI', monospace;
+
+  --gr-dot: rgba(232, 233, 234, 0.06);
+  --gr-tick: #5a5e66;
+  --gr-switch: #6f9a1e;
+}
+
+:root[data-theme='light'] {
+  /* 白图纸：浅灰纸面，绿色压深到能在白底上读清 */
+  --bg: #f3f4f5;
+  --mica: #e9ebed;
+  --mica-a: rgba(120, 160, 40, 0.06);
+  --mica-b: rgba(120, 140, 160, 0.08);
+  --surface: #fbfbfc;
+  --surface-2: #eef0f2;
+  --hover: #e8eaed;
+  --line: #dadde1;
+  --line-strong: #b9bec5;
+
+  --text: #15171a;
+  --text-2: #4a5058;
+  --text-3: #7d848d;
+  --text-4: #b4b9c0;
+
+  --accent: #4b6b00;
+  --accent-soft: rgba(110, 150, 20, 0.1);
+  --accent-line: rgba(75, 107, 0, 0.4);
+  --on-accent: #ffffff;
+
+  --ok: #3f7a12;
+  --warn: #a86b00;
+  --danger: #c23a2e;
+  --warn-soft: #f5ebd3;
+  --danger-soft: #f7e0dd;
+
+  --c-key: #4b6b00;
+  --c-url: #1d6e8c;
+  --c-app: #5e4fa8;
+  --c-ai: #b0336f;
+  --c-tool: #a86b00;
+
+  --subtle: rgba(21, 23, 26, 0.045);
+  --subtle-2: rgba(21, 23, 26, 0.08);
+  --grid: rgba(21, 23, 26, 0.04);
+  --grid-2: rgba(21, 23, 26, 0.08);
+
+  --shadow-lg: 0 20px 50px -20px rgba(21, 23, 26, 0.3);
+
+  --gr-dot: rgba(21, 23, 26, 0.08);
+  --gr-tick: #8a9098;
+  --gr-switch: #4b6b00;
+}
+
+/* 点阵纸 */
+.content {
+  background-image: radial-gradient(circle, var(--gr-dot) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+
+/* 卡片、面板、弹窗：四角的定位标记 */
+.sp-card,
+.pane,
+.dialog {
+  border-color: var(--line);
+  background-image:
+    linear-gradient(var(--gr-tick), var(--gr-tick)), linear-gradient(var(--gr-tick), var(--gr-tick)),
+    linear-gradient(var(--gr-tick), var(--gr-tick)), linear-gradient(var(--gr-tick), var(--gr-tick)),
+    linear-gradient(var(--gr-tick), var(--gr-tick)), linear-gradient(var(--gr-tick), var(--gr-tick)),
+    linear-gradient(var(--gr-tick), var(--gr-tick)), linear-gradient(var(--gr-tick), var(--gr-tick));
+  background-repeat: no-repeat;
+  background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px;
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+}
+
+.nav { box-shadow: inset -1px 0 0 var(--line); }
+.nav .nv { transition: background-color 0.12s linear, color 0.12s linear; }
+.nav .nv.on { background: var(--surface-2); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line); }
+
+.search { background: var(--surface); border-color: var(--line-strong); }
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-line); }
+
+.fchip { border-color: var(--line-strong); }
+.fchip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+.g-row { transition: background-color 0.12s linear, box-shadow 0.12s linear; }
+.g-row.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+
+.sp-tab.on { background: var(--surface-2); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line); }
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  box-shadow: none;
+  transition: filter 0.12s linear;
+}
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-primary:active { filter: brightness(0.92); }
+.btn-outline {
+  background: transparent;
+  border-color: var(--line-strong);
+  transition: border-color 0.12s linear, color 0.12s linear;
+}
+.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+.seg { border-color: var(--line-strong); }
+.seg button.on { background: var(--surface-2); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.switch.on { background: var(--gr-switch); }
+
+.menu { border-color: var(--line-strong); }
+.dialog { box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-lg); }
+.mask { background: rgba(8, 9, 10, 0.62); }
+:root[data-theme='light'] .mask { background: rgba(240, 242, 244, 0.7); }
+.toast { background: var(--surface-2); color: var(--text); box-shadow: inset 2px 0 0 var(--accent), 0 0 0 1px var(--line-strong); }
+
+/* 画布：更密的点阵；录制时边框亮起并缓慢明灭，像设备的工作指示灯 */
+.hero {
+  background-image: radial-gradient(circle, var(--gr-dot) 1px, transparent 1.2px);
+  background-size: 12px 12px;
+  border-color: var(--line-strong);
+}
+.hero.rec { border-color: var(--accent); animation: gr-led 2s ease-in-out infinite; }
+@keyframes gr-led {
+  0%, 100% { box-shadow: 0 0 0 1px var(--accent-line); }
+  50%      { box-shadow: 0 0 0 1px var(--accent-soft); }
+}

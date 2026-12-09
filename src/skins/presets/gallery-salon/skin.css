@@ -1,0 +1,167 @@
+/* 美术馆·沙龙厅 · Salon
+   设计语言：美术馆的另一种——十九世纪的沙龙展厅。墙是深墨绿，画框是多层的鎏金框
+   （内侧一道暗线、一圈金、外侧再一道暗线），每幅画上方有一盏射灯打出的暖光；
+   和「白盒子」的克制相反，这里是厚重、温暖、有仪式感的。标题用衬线体。 */
+
+:root {
+  --bg: #1d2b27;
+  --mica: #172420;
+  --mica-a: rgba(216, 180, 106, 0.06);
+  --mica-b: rgba(0, 0, 0, 0.2);
+  --surface: #23332e;
+  --surface-2: #2a3c36;
+  --hover: #2e413b;
+  --line: #34473f;
+  --line-strong: #c9a65a;
+
+  --text: #efe9dc;
+  --text-2: #c4bfae;
+  --text-3: #919a8e;
+  --text-4: #5d6a63;
+
+  --accent: #d8b46a;
+  --accent-soft: rgba(216, 180, 106, 0.12);
+  --accent-line: rgba(216, 180, 106, 0.42);
+  --on-accent: #1d1606;
+
+  --ok: #a8cc98;
+  --warn: #e8c070;
+  --danger: #e8807a;
+  --warn-soft: rgba(232, 192, 112, 0.12);
+  --danger-soft: rgba(232, 128, 122, 0.12);
+
+  --c-key: #e8c070;
+  --c-url: #9cc4d0;
+  --c-app: #c4acd8;
+  --c-ai: #e8909a;
+  --c-tool: #b8d090;
+
+  --subtle: rgba(239, 233, 220, 0.05);
+  --subtle-2: rgba(239, 233, 220, 0.09);
+  --grid: rgba(239, 233, 220, 0.04);
+  --grid-2: rgba(216, 180, 106, 0.09);
+
+  --r: 2px;
+  --r-lg: 3px;
+  --shadow: 0 2px 4px -2px rgba(0, 0, 0, 0.5), 0 18px 30px -16px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 30px 70px -20px rgba(0, 0, 0, 0.85);
+
+  --display: Georgia, 'Palatino Linotype', 'Book Antiqua', 'Noto Serif SC', 'Microsoft YaHei UI', serif;
+
+  --gs-gold: #c9a65a;
+  --gs-gold-hi: #ecd18e;
+  --gs-gold-dk: #6b5420;
+  --gs-frame: 0 0 0 1px var(--gs-gold-dk), 0 0 0 4px var(--gs-gold), 0 0 0 5px var(--gs-gold-dk);
+  --gs-frame-thin: 0 0 0 1px var(--gs-gold-dk), 0 0 0 2.5px var(--gs-gold), 0 0 0 3.5px var(--gs-gold-dk);
+  --gs-gild: linear-gradient(180deg, var(--gs-gold-hi), var(--gs-gold) 45%, #a8853e);
+  --gs-spot: radial-gradient(70% 60% at 50% 0%, rgba(255, 228, 170, 0.1), transparent 75%);
+  --gs-wall: radial-gradient(40% 220px at 25% 0%, rgba(255, 228, 170, 0.06), transparent), radial-gradient(40% 220px at 75% 0%, rgba(255, 228, 170, 0.06), transparent),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.18), transparent 30%);
+  --gs-switch: #9a7a30;
+}
+
+:root[data-theme='light'] {
+  /* 白天的侧厅：灰绿色的墙，金框颜色更深 */
+  --bg: #e6e8e2;
+  --mica: #dcdfd8;
+  --mica-a: rgba(216, 180, 106, 0.12);
+  --mica-b: rgba(255, 255, 255, 0.3);
+  --surface: #f5f3ec;
+  --surface-2: #eceae2;
+  --hover: #e9e7de;
+  --line: #d2d4cb;
+  --line-strong: #8a6a28;
+
+  --text: #1f2a25;
+  --text-2: #4c5650;
+  --text-3: #7c847e;
+  --text-4: #b0b5ae;
+
+  --accent: #7a5a1c;
+  --accent-soft: rgba(138, 106, 40, 0.1);
+  --accent-line: rgba(138, 106, 40, 0.38);
+  --on-accent: #ffffff;
+
+  --ok: #3f6e4a;
+  --warn: #8a6214;
+  --danger: #a8322a;
+  --warn-soft: #f2e8cf;
+  --danger-soft: #f3dedb;
+
+  --c-key: #7a5a1c;
+  --c-url: #2f6478;
+  --c-app: #6a4f80;
+  --c-ai: #a8322a;
+  --c-tool: #4f6e2a;
+
+  --subtle: rgba(30, 40, 35, 0.05);
+  --subtle-2: rgba(30, 40, 35, 0.085);
+  --grid: rgba(30, 40, 35, 0.045);
+  --grid-2: rgba(138, 106, 40, 0.1);
+
+  --shadow: 0 2px 4px -2px rgba(30, 40, 35, 0.25), 0 18px 30px -18px rgba(30, 40, 35, 0.45);
+  --shadow-lg: 0 30px 60px -24px rgba(30, 40, 35, 0.45);
+
+  --gs-gold: #b8954a;
+  --gs-gold-hi: #e2c682;
+  --gs-gold-dk: #6b5420;
+  --gs-spot: radial-gradient(70% 60% at 50% 0%, rgba(255, 245, 215, 0.7), transparent 75%);
+  --gs-wall: radial-gradient(40% 220px at 25% 0%, rgba(255, 250, 230, 0.6), transparent), radial-gradient(40% 220px at 75% 0%, rgba(255, 250, 230, 0.6), transparent);
+  --gs-switch: #8a6a28;
+}
+
+/* 墙面和射灯 */
+.content { background-image: var(--gs-wall); border-left-color: var(--gs-gold-dk); }
+.nav { background-image: linear-gradient(90deg, transparent 85%, rgba(0, 0, 0, 0.12)); }
+.toolbar { box-shadow: inset 0 -1px 0 var(--line); }
+
+/* 鎏金画框，画面上方一盏射灯 */
+.sp-card,
+.pane { border-color: transparent; background-image: var(--gs-spot); box-shadow: var(--gs-frame), var(--shadow); }
+.dialog { border-color: transparent; background-image: var(--gs-spot); box-shadow: var(--gs-frame), var(--shadow-lg); }
+.menu { border-color: var(--gs-gold-dk); box-shadow: var(--gs-frame-thin), 0 20px 40px -16px rgba(0, 0, 0, 0.6); }
+
+/* 导航：当前页是一块镀金的铭牌 */
+.nav .nv { transition: background-color 0.3s ease, box-shadow 0.3s ease; }
+.nav .nv.on { background: var(--gs-gild); color: #241a06; box-shadow: 0 0 0 1px var(--gs-gold-dk), inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 10px -6px rgba(0, 0, 0, 0.6); }
+.nav .nv.on::before { background: var(--gs-gold-dk); }
+
+/* 选中行：装进一个细一点的金框 */
+.g-row { transition: box-shadow 0.3s ease, background-color 0.3s ease; }
+.g-row.on { background-color: var(--surface); background-image: var(--gs-spot); box-shadow: var(--gs-frame-thin), 0 10px 20px -12px rgba(0, 0, 0, 0.6); }
+
+.sp-tab.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 2px 0 0 var(--gs-gold); }
+
+.search { background: var(--surface-2); border-color: var(--line); }
+.search:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 1px var(--accent-line); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--gs-gild); color: #241a06; border-color: var(--gs-gold-dk); }
+
+.btn-primary {
+  background: var(--gs-gild);
+  color: #241a06;
+  border-color: var(--gs-gold-dk);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 8px -4px rgba(0, 0, 0, 0.5);
+  transition: filter 0.25s ease;
+}
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-primary:active { filter: brightness(0.92); }
+.btn-outline { background: transparent; border-color: var(--gs-gold); color: var(--accent); transition: background-color 0.25s ease; }
+.btn-outline:hover { background: var(--accent-soft); }
+
+.seg { border-color: var(--line); }
+.seg button.on { background: var(--gs-gild); color: #241a06; box-shadow: 0 0 0 1px var(--gs-gold-dk); }
+.switch.on { background: var(--gs-switch); }
+
+.mask { background: rgba(8, 14, 12, 0.65); }
+:root[data-theme='light'] .mask { background: rgba(30, 40, 35, 0.3); }
+.toast { background: var(--surface); color: var(--text); box-shadow: var(--gs-frame-thin), 0 20px 40px -16px rgba(0, 0, 0, 0.6); }
+
+/* 画布：一幅装在金框里的空画布；录制时射灯慢慢亮起来 */
+.hero { border-color: transparent; background-image: var(--gs-spot); box-shadow: var(--gs-frame), var(--shadow); }
+.hero.rec { animation: gs-light 4s ease-in-out infinite; }
+@keyframes gs-light {
+  0%, 100% { box-shadow: var(--gs-frame), 0 18px 30px -16px rgba(0, 0, 0, 0.7); }
+  50%      { box-shadow: var(--gs-frame), 0 0 30px -4px rgba(236, 209, 142, 0.45), 0 18px 30px -16px rgba(0, 0, 0, 0.7); }
+}

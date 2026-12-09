@@ -1,0 +1,174 @@
+/* 藍染 · Indigo
+   设计语言：和纸 / 染布。底是靛蓝染过的纸，强调色反而是“没染上的本色”，
+   像防染（绞染）留下的白；侧栏铺一层青海波纹。 */
+
+:root {
+  --bg: #1a2540;
+  --mica: #141d33;
+  --mica-a: rgba(90, 130, 200, 0.14);
+  --mica-b: rgba(241, 236, 224, 0.04);
+  --surface: #202d4c;
+  --surface-2: #263556;
+  --hover: #2a3a5d;
+  --line: #2e3d60;
+  --line-strong: #435479;
+
+  --text: #f1ece0;
+  --text-2: #c6c8cf;
+  --text-3: #8e98ae;
+  --text-4: #5a6684;
+
+  --accent: #f1ece0;
+  --accent-soft: rgba(241, 236, 224, 0.1);
+  --accent-line: rgba(241, 236, 224, 0.32);
+  --on-accent: #1a2540;
+
+  --ok: #93cfa6;
+  --warn: #e8bf6e;
+  --danger: #f08a7c;
+  --warn-soft: rgba(232, 191, 110, 0.14);
+  --danger-soft: rgba(240, 138, 124, 0.14);
+
+  --c-key: #b7cdf3;
+  --c-url: #8fd3cf;
+  --c-app: #c7b6f0;
+  --c-ai: #f2a7c2;
+  --c-tool: #e8bf6e;
+
+  --subtle: rgba(241, 236, 224, 0.05);
+  --subtle-2: rgba(241, 236, 224, 0.09);
+  --grid: rgba(241, 236, 224, 0.045);
+  --grid-2: rgba(241, 236, 224, 0.08);
+
+  --r: 4px;
+  --r-lg: 6px;
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.2), 0 6px 16px -10px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 50px -18px rgba(5, 10, 25, 0.7);
+
+  --display: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', STSong, Georgia, 'Microsoft YaHei UI', serif;
+
+  --wi-nav: #141d33;
+  --wi-wave: url("assets/seigaiha-dark.svg");
+  --wi-fiber: url("assets/fiber-dark.svg");
+  --wi-switch: #4a6aa8;
+}
+
+:root[data-theme='light'] {
+  /* 白地藍：本色纸上印靛蓝 */
+  --bg: #f1f3f6;
+  --mica: #e6ebf2;
+  --mica-a: rgba(140, 170, 220, 0.3);
+  --mica-b: rgba(230, 222, 205, 0.3);
+  --surface: #fafbfc;
+  --surface-2: #eceff4;
+  --hover: #e6eaf1;
+  --line: #dbe1ea;
+  --line-strong: #bfc8d6;
+
+  --text: #18223a;
+  --text-2: #4a556c;
+  --text-3: #7f899c;
+  --text-4: #b4bccb;
+
+  --accent: #2b4a86;
+  --accent-soft: #e1e8f4;
+  --accent-line: #aebfdd;
+  --on-accent: #ffffff;
+
+  --ok: #3f7d55;
+  --warn: #a2701f;
+  --danger: #b34338;
+  --warn-soft: #f3ebd8;
+  --danger-soft: #f6e0dc;
+
+  --c-key: #2b4a86;
+  --c-url: #2f7676;
+  --c-app: #66569a;
+  --c-ai: #a64d72;
+  --c-tool: #8f6a24;
+
+  --subtle: rgba(24, 34, 58, 0.05);
+  --subtle-2: rgba(24, 34, 58, 0.085);
+  --grid: rgba(24, 34, 58, 0.04);
+  --grid-2: rgba(24, 34, 58, 0.075);
+
+  --shadow: 0 1px 0 rgba(24, 34, 58, 0.05), 0 6px 16px -10px rgba(24, 34, 58, 0.22);
+  --shadow-lg: 0 24px 50px -18px rgba(24, 34, 58, 0.3);
+
+  --wi-nav: #e6ebf2;
+  --wi-wave: url("assets/seigaiha-light.svg");
+  --wi-fiber: url("assets/fiber-light.svg");
+  --wi-switch: #2b4a86;
+}
+
+/* 侧栏：青海波 */
+.nav {
+  background-color: var(--wi-nav);
+  background-image: var(--wi-wave);
+  background-size: 40px 20px;
+}
+.content { border-left-color: var(--line); }
+
+/* 纸面纤维 */
+.content,
+.sp-card,
+.pane,
+.dialog,
+.hero { background-image: var(--wi-fiber); }
+
+/* 当前页：一块没染上色的本色布 */
+.nav .nv { transition: background-color 0.2s ease, color 0.2s ease; }
+.nav .nv.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.35);
+}
+.nav .nv.on::before { background: var(--on-accent); }
+
+/* 选中行：浅一层的蓝，左边一道本色的“缝线” */
+.g-row { transition: background-color 0.2s ease, box-shadow 0.2s ease; }
+.g-row.on {
+  background-color: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.sp-tab.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+
+/* 卡片边缘一圈虚线针脚 */
+.sp-card { border-style: dashed; border-color: var(--line-strong); }
+.pane { border-color: var(--line); }
+
+.search { background: var(--surface-2); border-color: var(--line); }
+.search:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--accent); color: var(--on-accent); }
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+  transition: filter 0.18s ease, transform 0.12s ease;
+}
+.btn-primary:hover { filter: brightness(0.95); }
+.btn-primary:active { transform: translateY(1px); }
+.btn-outline { background: transparent; border-color: var(--line-strong); border-style: dashed; transition: border-color 0.18s ease, color 0.18s ease; }
+.btn-outline:hover { border-style: solid; border-color: var(--accent-line); }
+
+.seg button.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.switch.on { background: var(--wi-switch); }
+
+.dialog,
+.menu { border-color: var(--line-strong); }
+.mask { background: rgba(8, 12, 24, 0.55); }
+:root[data-theme='light'] .mask { background: rgba(24, 34, 58, 0.25); }
+.toast { background: var(--accent); color: var(--on-accent); }
+
+/* 画布：录制时四周像水晕一样慢慢渗出一圈本色 */
+.hero { border-color: var(--line); }
+.hero.rec { border-color: var(--accent-line); animation: wi-soak 4s ease-in-out infinite; }
+@keyframes wi-soak {
+  0%, 100% { box-shadow: inset 0 0 0 0 var(--accent-soft); }
+  50%      { box-shadow: inset 0 0 28px 0 var(--accent-soft); }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "夜湖",
+  "author": "Claude",
+  "description": "有景深的夜色：水面一样的渐变，卡片顶边带一线月光，选中处亮起萤火般的暖光。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "background": { "type": "stars", "color": "#f0d58c", "count": 12, "speed": 0.25, "opacity": 0.3 },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "firefly",
+    "trailColor": "#f2cf72",
+    "trailAccent": "#fff8de",
+    "trailWidth": 3,
+    "missColor": "#8d99a0",
+    "hintFont": "system-ui",
+    "hintRadius": 14,
+    "hintShadow": 24,
+    "hintMotion": "fade",
+    "hintColor": "#f3e2b6",
+    "hintBackground": "#141c22e6",
+    "hintBorder": "#f2cf7255"
+  }
+}

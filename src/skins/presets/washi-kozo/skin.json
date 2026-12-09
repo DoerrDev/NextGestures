@@ -1,0 +1,24 @@
+{
+  "name": "楮纸·朱印",
+  "author": "Claude",
+  "description": "带纤维的楮皮纸，墨色的字，选中处落一方小小的朱印。",
+  "base": "light",
+  "effects": {
+    "click": { "type": "ripple", "color": "#b8371f" },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "brush",
+    "trailColor": "#c4432b",
+    "trailWidth": 5,
+    "missColor": "#9a9086",
+    "hintFont": "serif",
+    "hintRadius": 2,
+    "hintShadow": 10,
+    "hintMotion": "fade",
+    "hintSize": 20,
+    "hintColor": "#2a2622",
+    "hintBackground": "#f6f1e6f2",
+    "hintBorder": "#b8371f"
+  }
+}

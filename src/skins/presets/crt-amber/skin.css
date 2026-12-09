@@ -1,0 +1,167 @@
+/* 琥珀 · Amber Monitor
+   设计语言：CRT 的另一面——不是冷冰冰的终端，而是一台暖暖的旧显示器。
+   正文保留无衬线体（读起来舒服），只有标题等宽；圆角的显像管、四角暗角、更浓的光晕；
+   选中不是反白，而是“被电子束多扫了几遍”一样更亮。 */
+
+:root {
+  --bg: #140d05;
+  --mica: #0e0903;
+  --mica-a: rgba(255, 176, 0, 0.06);
+  --mica-b: rgba(255, 120, 0, 0.04);
+  --surface: #1a1108;
+  --surface-2: #22170b;
+  --hover: #28190a;
+  --line: #3a260f;
+  --line-strong: #5c3d17;
+
+  --text: #ffc45a;
+  --text-2: #e0a040;
+  --text-3: #a8782f;
+  --text-4: #6a4a1d;
+
+  --accent: #ffb000;
+  --accent-soft: rgba(255, 176, 0, 0.1);
+  --accent-line: rgba(255, 176, 0, 0.38);
+  --on-accent: #1a0f00;
+
+  --ok: #d8d25a;
+  --warn: #ffd98f;
+  --danger: #ff7a4a;
+  --warn-soft: rgba(255, 217, 143, 0.12);
+  --danger-soft: rgba(255, 122, 74, 0.12);
+
+  --c-key: #ffc45a;
+  --c-url: #ffe2a0;
+  --c-app: #ff9a3c;
+  --c-ai: #ffd0b0;
+  --c-tool: #ff7a2e;
+
+  --subtle: rgba(255, 176, 0, 0.05);
+  --subtle-2: rgba(255, 176, 0, 0.09);
+  --grid: rgba(255, 176, 0, 0.05);
+  --grid-2: rgba(255, 176, 0, 0.1);
+
+  --r: 6px;
+  --r-lg: 12px;
+  --shadow: 0 0 0 1px var(--line), 0 0 20px -12px rgba(255, 176, 0, 0.35);
+  --shadow-lg: 0 0 0 1px var(--line-strong), 0 0 50px -14px rgba(255, 176, 0, 0.35);
+
+  --display: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'Microsoft YaHei UI', monospace;
+
+  --am-bloom: 0 0 5px rgba(255, 176, 0, 0.4);
+  --am-scan: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 2px);
+  --am-vignette: radial-gradient(140% 120% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.45));
+  --am-tube: radial-gradient(90% 70% at 50% 40%, rgba(255, 176, 0, 0.06), transparent 70%);
+  --am-switch: #c27f00;
+}
+
+:root[data-theme='light'] {
+  /* 琥珀日光：白天关掉显示器，屏幕玻璃映着暖光 */
+  --bg: #f7f0e3;
+  --mica: #efe5d2;
+  --mica-a: rgba(255, 190, 80, 0.2);
+  --mica-b: rgba(255, 150, 60, 0.1);
+  --surface: #fcf8f0;
+  --surface-2: #f1e7d5;
+  --hover: #eee2cc;
+  --line: #e4d4b8;
+  --line-strong: #cfb68c;
+
+  --text: #3a2508;
+  --text-2: #6b4d1f;
+  --text-3: #95784c;
+  --text-4: #c6b28e;
+
+  --accent: #8a5300;
+  --accent-soft: #f6e5c4;
+  --accent-line: #e0bf86;
+  --on-accent: #ffffff;
+
+  --ok: #6c7a1a;
+  --warn: #9a6200;
+  --danger: #b2401a;
+  --warn-soft: #f6e8c8;
+  --danger-soft: #f5ddd2;
+
+  --c-key: #8a5300;
+  --c-url: #7a5f1a;
+  --c-app: #a2501a;
+  --c-ai: #8f4a5a;
+  --c-tool: #b0501a;
+
+  --subtle: rgba(90, 55, 10, 0.05);
+  --subtle-2: rgba(90, 55, 10, 0.09);
+  --grid: rgba(90, 55, 10, 0.05);
+  --grid-2: rgba(90, 55, 10, 0.1);
+
+  --shadow: 0 0 0 1px var(--line), 0 8px 20px -14px rgba(120, 70, 0, 0.35);
+  --shadow-lg: 0 0 0 1px var(--line-strong), 0 24px 50px -20px rgba(120, 70, 0, 0.35);
+
+  --am-bloom: none;
+  --am-scan: none;
+  --am-vignette: radial-gradient(140% 120% at 50% 50%, transparent 60%, rgba(150, 100, 30, 0.1));
+  --am-tube: radial-gradient(90% 70% at 50% 40%, rgba(255, 220, 150, 0.25), transparent 70%);
+  --am-switch: #8a5300;
+}
+
+/* 柔和的光晕 */
+.app { text-shadow: var(--am-bloom); }
+
+/* 显像管：内容区四角微暗、中间微亮，铺一层很细的扫描线 */
+.content { background-image: var(--am-vignette), var(--am-tube), var(--am-scan); border-left-color: var(--line); }
+.sp-card,
+.pane,
+.dialog,
+.menu { background-image: var(--am-scan); border-color: var(--line); }
+
+/* 选中：更亮，像被电子束多扫了几遍 */
+.nav .nv { transition: background-color 0.3s ease, box-shadow 0.3s ease; }
+.nav .nv.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 14px -4px var(--accent-line); }
+.nav .nv.on::before { box-shadow: 0 0 8px var(--accent); }
+
+.g-row { transition: background-color 0.3s ease, box-shadow 0.3s ease; }
+.g-row.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line), inset 0 0 20px -8px var(--accent-line); }
+
+.sp-tab.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 12px -4px var(--accent-line); }
+
+.search { background: var(--surface-2); border-color: var(--line); transition: box-shadow 0.3s ease, border-color 0.3s ease; }
+.search:focus-within { border-color: var(--accent-line); box-shadow: 0 0 16px -6px var(--accent-line); }
+
+.fchip { border-color: var(--line); }
+.fchip.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  text-shadow: none;
+  box-shadow: 0 0 16px -4px var(--accent-line);
+  transition: box-shadow 0.3s ease, filter 0.2s ease;
+}
+.btn-primary:hover { box-shadow: 0 0 24px -2px var(--accent-line); }
+.btn-primary:active { filter: brightness(0.88); }
+.btn-outline { background: transparent; border-color: var(--line-strong); transition: border-color 0.2s ease, box-shadow 0.3s ease; }
+.btn-outline:hover { border-color: var(--accent-line); box-shadow: 0 0 14px -6px var(--accent-line); }
+
+.seg { border-color: var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.switch.on { background: var(--am-switch); box-shadow: 0 0 10px -3px var(--accent-line); }
+
+.mask { background: rgba(8, 5, 1, 0.65); }
+:root[data-theme='light'] .mask { background: rgba(247, 240, 227, 0.65); }
+.toast { background: var(--surface-2); color: var(--text); box-shadow: var(--shadow-lg); }
+
+/* 画布：一块圆角的显像管，四角暗、中心亮；录制时整块屏幕慢慢“升温” */
+.hero {
+  border-color: var(--line-strong);
+  background-image: var(--am-vignette), var(--am-tube), var(--am-scan);
+  box-shadow: inset 0 0 30px -10px rgba(0, 0, 0, 0.6);
+}
+:root[data-theme='light'] .hero { box-shadow: inset 0 0 30px -14px rgba(150, 100, 30, 0.35); }
+.cv-live,
+.cv-main { filter: drop-shadow(0 0 3px var(--accent-line)); }
+.hero.rec { border-color: var(--accent-line); animation: am-warm 3.2s ease-in-out infinite; }
+@keyframes am-warm {
+  0%, 100% { box-shadow: inset 0 0 30px -10px rgba(0, 0, 0, 0.6), 0 0 16px -8px var(--accent-line); }
+  50%      { box-shadow: inset 0 0 30px -10px rgba(0, 0, 0, 0.6), 0 0 30px -6px var(--accent-line); }
+}

@@ -1,0 +1,185 @@
+/* 笔记本·方格 · Graph Notebook
+   设计语言：笔记本。白色方格纸、左边一道红色页边线；文字是蓝黑圆珠笔；
+   选中的东西被黄色荧光笔划过一道；框是手画的，四个角圆得不一样；
+   提示条是一张便利贴。标题用手写体。 */
+
+:root {
+  --bg: #fbfbf7;
+  --mica: #f1f1ea;
+  --mica-a: rgba(255, 226, 60, 0.12);
+  --mica-b: rgba(70, 120, 200, 0.08);
+  --surface: #fefefb;
+  --surface-2: #f3f3ec;
+  --hover: #f1f2e8;
+  --line: #dde3ec;
+  --line-strong: #2a3550;
+
+  --text: #1f2a44;
+  --text-2: #4a5470;
+  --text-3: #7d869c;
+  --text-4: #b4bac8;
+
+  --accent: #2a4fa8;
+  --accent-soft: rgba(255, 226, 60, 0.4);
+  --accent-line: rgba(42, 79, 168, 0.35);
+  --on-accent: #ffffff;
+
+  --ok: #2f7d4a;
+  --warn: #a86a00;
+  --danger: #c8352e;
+  --warn-soft: #fbf0c8;
+  --danger-soft: #fbe0de;
+
+  --c-key: #2a4fa8;
+  --c-url: #1f7a7a;
+  --c-app: #6a3fa0;
+  --c-ai: #c8352e;
+  --c-tool: #b0621a;
+
+  --subtle: rgba(31, 42, 68, 0.045);
+  --subtle-2: rgba(31, 42, 68, 0.08);
+  --grid: rgba(70, 120, 200, 0.12);
+  --grid-2: rgba(70, 120, 200, 0.22);
+
+  --r: 6px;
+  --r-lg: 10px;
+  --shadow: 0 1px 0 rgba(31, 42, 68, 0.08), 0 3px 8px -4px rgba(31, 42, 68, 0.15);
+  --shadow-lg: 0 18px 40px -16px rgba(31, 42, 68, 0.3);
+
+  --display: 'Segoe Print', 'Ink Free', KaiTi, STKaiti, 'Microsoft YaHei UI', cursive;
+
+  --nb-ink: #1f2a44;
+  --nb-red: #e05a5a;
+  --nb-sq: linear-gradient(rgba(70, 120, 200, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(70, 120, 200, 0.12) 1px, transparent 1px);
+  --nb-sq-fine: linear-gradient(rgba(70, 120, 200, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(70, 120, 200, 0.08) 1px, transparent 1px);
+  --nb-margin: linear-gradient(90deg, transparent 47px, rgba(224, 90, 90, 0.45) 47px 48px, transparent 48px);
+  --nb-hl: linear-gradient(177deg, transparent 0 14%, rgba(255, 226, 60, 0.55) 18% 84%, transparent 88%);
+  --nb-hl-green: linear-gradient(177deg, transparent 0 14%, rgba(120, 220, 140, 0.5) 18% 84%, transparent 88%);
+  --nb-wobble: 14px 4px 12px 5px / 5px 12px 4px 14px;
+  --nb-wobble-btn: 18px 6px 16px 5px / 6px 14px 6px 16px;
+  --nb-sticky: #ffe58a;
+  --nb-sticky-ink: #2a2a1a;
+}
+
+:root[data-theme='dark'] {
+  /* 夜里的方格本：深蓝的纸，白色中性笔，荧光笔更亮 */
+  --bg: #1a1f2b;
+  --mica: #151923;
+  --mica-a: rgba(255, 226, 60, 0.06);
+  --mica-b: rgba(110, 160, 255, 0.06);
+  --surface: #1e2431;
+  --surface-2: #242b3a;
+  --hover: #283042;
+  --line: #2f3749;
+  --line-strong: #c9d1e3;
+
+  --text: #e7e9ee;
+  --text-2: #b6bccb;
+  --text-3: #868ea2;
+  --text-4: #555d70;
+
+  --accent: #7ea6ff;
+  --accent-soft: rgba(255, 226, 60, 0.22);
+  --accent-line: rgba(126, 166, 255, 0.4);
+  --on-accent: #0c1a3a;
+
+  --ok: #7fd09a;
+  --warn: #f0c060;
+  --danger: #ff7a70;
+  --warn-soft: rgba(240, 192, 96, 0.14);
+  --danger-soft: rgba(255, 122, 112, 0.14);
+
+  --c-key: #7ea6ff;
+  --c-url: #6fd0d0;
+  --c-app: #b99af0;
+  --c-ai: #ff8a80;
+  --c-tool: #f0a868;
+
+  --subtle: rgba(231, 233, 238, 0.05);
+  --subtle-2: rgba(231, 233, 238, 0.09);
+  --grid: rgba(120, 170, 255, 0.09);
+  --grid-2: rgba(120, 170, 255, 0.17);
+
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 4px 10px -4px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 20px 44px -16px rgba(0, 0, 0, 0.65);
+
+  --nb-ink: #c9d1e3;
+  --nb-red: #ff7a70;
+  --nb-sq: linear-gradient(rgba(120, 170, 255, 0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(120, 170, 255, 0.09) 1px, transparent 1px);
+  --nb-sq-fine: linear-gradient(rgba(120, 170, 255, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(120, 170, 255, 0.06) 1px, transparent 1px);
+  --nb-margin: linear-gradient(90deg, transparent 47px, rgba(255, 122, 112, 0.35) 47px 48px, transparent 48px);
+  --nb-hl: linear-gradient(177deg, transparent 0 14%, rgba(255, 226, 60, 0.28) 18% 84%, transparent 88%);
+  --nb-hl-green: linear-gradient(177deg, transparent 0 14%, rgba(120, 230, 150, 0.26) 18% 84%, transparent 88%);
+}
+
+/* 方格纸 + 红色页边线 */
+.content {
+  background-image: var(--nb-margin), var(--nb-sq);
+  background-size: 100% 100%, 20px 20px, 20px 20px;
+}
+.nav { background-image: var(--nb-sq-fine); background-size: 20px 20px; }
+
+/* 卡片：手画的框 */
+.sp-card,
+.pane { border-color: var(--nb-ink); border-radius: var(--nb-wobble); }
+.menu,
+.dialog { border-color: var(--nb-ink); }
+
+/* 选中 = 荧光笔划过 */
+.nav .nv { transition: background-color 0.2s ease; }
+.nav .nv.on { background-color: transparent; background-image: var(--nb-hl); color: var(--text); }
+.nav .nv.on::before { background: var(--nb-red); }
+
+.g-row { transition: background-color 0.2s ease; }
+.g-row.on { background-color: transparent; background-image: var(--nb-hl); box-shadow: inset 0 -1.5px 0 var(--accent-line); }
+
+.sp-tab.on { background-color: transparent; background-image: var(--nb-hl); color: var(--text); }
+
+.search { background: var(--surface); border-color: var(--line); }
+.search:focus-within { border-color: var(--nb-ink); }
+
+/* 筛选标签：选中时被红笔圈起来 */
+.fchip { border-color: transparent; transition: box-shadow 0.2s ease; }
+.fchip.on { background: transparent; color: var(--text); box-shadow: 0 0 0 1.5px var(--nb-red); border-radius: 16px 10px 18px 9px / 10px 16px 9px 18px; }
+
+/* 主按钮：蓝色圆珠笔涂满的一块，悬停时微微歪一下 */
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  border-radius: var(--nb-wobble-btn);
+  box-shadow: 0 2px 0 rgba(20, 30, 70, 0.25);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.btn-primary:hover { transform: rotate(-1deg); filter: brightness(1.06); }
+.btn-primary:active { transform: rotate(0) scale(0.98); }
+.btn-outline {
+  background: transparent;
+  border-color: var(--nb-ink);
+  border-radius: var(--nb-wobble-btn);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.btn-outline:hover { background-color: transparent; background-image: var(--nb-hl); transform: rotate(1deg); }
+.btn-outline:active { transform: scale(0.98); }
+
+.seg { border-color: var(--nb-ink); }
+.seg button.on { background-color: transparent; background-image: var(--nb-hl-green); color: var(--text); box-shadow: none; }
+.switch.on { background: #2a4fa8; }
+
+.mask { background: rgba(240, 240, 232, 0.55); }
+:root[data-theme='dark'] .mask { background: rgba(10, 12, 18, 0.6); }
+
+/* 提示条是一张便利贴 */
+.toast { background: var(--nb-sticky); color: var(--nb-sticky-ink); border-radius: 2px; box-shadow: 0 10px 18px -10px rgba(80, 60, 0, 0.45), inset 0 -10px 16px -14px rgba(160, 120, 0, 0.35); }
+
+/* 画布：工程方格纸（细格 + 每 5 格一道粗线）；录制时被红笔慢慢描了一圈 */
+.hero {
+  border-color: var(--line);
+  background-image: linear-gradient(var(--grid-2) 1px, transparent 1px), linear-gradient(90deg, var(--grid-2) 1px, transparent 1px), var(--nb-sq-fine);
+  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;
+}
+.hero.rec { border-color: var(--nb-red); animation: nb-circle 3s ease-in-out infinite; }
+@keyframes nb-circle {
+  0%, 100% { box-shadow: 0 0 0 1px var(--nb-red); }
+  50%      { box-shadow: 0 0 0 2.5px var(--nb-red); }
+}

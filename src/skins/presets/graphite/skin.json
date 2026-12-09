@@ -1,0 +1,26 @@
+{
+  "name": "石墨",
+  "author": "Claude",
+  "description": "工程图纸一样精确：石墨灰、点阵网格、卡片四角的定位标记，只有一抹新芽绿。",
+  "base": "dark",
+  "effects": {
+    "click": { "type": "ripple", "color": "var(--accent)" },
+    "background": { "type": "particles", "color": "#c5f05a", "count": 22, "speed": 0.3, "opacity": 0.14 },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "fiber",
+    "trailColor": "#9bd83a",
+    "trailAccent": "#eaffc4",
+    "trailWidth": 3,
+    "missColor": "#8a9096",
+    "hintFont": "monospace",
+    "hintRadius": 2,
+    "hintShadow": 12,
+    "hintMotion": "fade",
+    "hintSize": 15,
+    "hintColor": "#c5f05a",
+    "hintBackground": "#121314f0",
+    "hintBorder": "#3d4046"
+  }
+}

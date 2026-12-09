@@ -1,6 +1,6 @@
 import { parseAppearance, resolveTrail } from './appearance'
 import { describe, expect, it } from 'vitest'
-import { presetSkins } from './presets'
+import { bundledPresetId, presetSkins } from './presets'
 import { parseHeader, parseUserSkin, resolveTone, thumbColors, validateCss, type RawSkin } from './skins'
 
 const raw = (over: Partial<RawSkin>): RawSkin => ({ id: 'x', kind: 'dir', css: ':root{}', manifest: null, error: null, detail: null, ...over })
@@ -98,5 +98,27 @@ describe('bundled presets', () => {
       expect(validateCss(skin!.css), id).toBeNull()
       expect(skin!.tones, id).toEqual(['light', 'dark'])
     }
+  })
+
+  it('loads all 29 manifest presets with both tones, their effects and resolved assets', () => {
+    const imported = presets.filter((skin) => bundledPresetId(`user:${skin.id.slice(7)}`) === skin.id)
+    expect(imported).toHaveLength(29)
+    expect(new Set(presets.map((skin) => skin.id)).size).toBe(presets.length)
+    for (const skin of imported) {
+      expect(skin.error, skin.id).toBeNull()
+      expect(skin.removed, skin.id).toBe(0)
+      expect(skin.tones, skin.id).toEqual(['light', 'dark'])
+      expect(skin.effects.transition, skin.id).not.toBeNull()
+      expect(skin.css, skin.id).not.toMatch(/url\(\s*["']?assets\//)
+    }
+  })
+
+  it('recognizes a copied skin but preserves locally edited versions', () => {
+    const id = 'hygge-hearth'
+    const preset = presets.find((skin) => skin.id === `preset:${id}`)!
+    const local = { ...preset, id: `user:${id}`, source: 'dir' as const, css: preset.css.replace(/\r?\n/g, '\r\n') }
+    expect(bundledPresetId(local.id, local)).toBe(preset.id)
+    expect(bundledPresetId(local.id, { ...local, css: `${local.css}\n:root{--bg:#000}` })).toBeUndefined()
+    expect(bundledPresetId(local.id, { ...local, error: { code: 'json' } })).toBeUndefined()
   })
 })
