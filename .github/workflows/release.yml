@@ -76,15 +76,27 @@ jobs:
 
       - name: Prepare release notes
         id: notes
-        shell: bash
+        shell: pwsh
         run: |
-          if [ -s Release.md ]; then
-            echo "path=Release.md" >> "$GITHUB_OUTPUT"
-            echo "gen=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "path=" >> "$GITHUB_OUTPUT"
-            echo "gen=true" >> "$GITHUB_OUTPUT"
-          fi
+          # Release.md keeps the full history (bundled into the app); the GitHub
+          # release page and updater manifest only get the current version's section.
+          $version = "${env:GITHUB_REF_NAME}" -replace '^v', ''
+          $section = $null
+          if (Test-Path Release.md) {
+            $text = Get-Content Release.md -Raw -Encoding utf8
+            $pattern = '(?ms)^#{1,6}[ \t]+v' + [regex]::Escape($version) + '(?=[ \t\r\n]|$).*?(?=^#{1,6}[ \t]+v\d+\.\d+\.\d+|\z)'
+            $m = [regex]::Match($text, $pattern)
+            if ($m.Success) { $section = $m.Value.Trim() }
+          }
+          if ($section) {
+            Set-Content release-notes.md $section -Encoding utf8 -NoNewline
+            "path=release-notes.md" >> $env:GITHUB_OUTPUT
+            "gen=false" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Host "No Release.md section for v$version, falling back to generated notes"
+            "path=" >> $env:GITHUB_OUTPUT
+            "gen=true" >> $env:GITHUB_OUTPUT
+          }
 
       - name: Build updater manifest
         shell: pwsh
@@ -92,7 +104,7 @@ jobs:
           $version = "${env:GITHUB_REF_NAME}" -replace '^v', ''
           $exe = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
           $signature = Get-Content "$($exe.FullName).sig" -Raw
-          $notes = if (Test-Path Release.md) { Get-Content Release.md -Raw } else { "Release $version" }
+          $notes = if (Test-Path release-notes.md) { Get-Content release-notes.md -Raw -Encoding utf8 } else { "Release $version" }
 
           $manifest = [ordered]@{
             version   = $version
