@@ -14,23 +14,14 @@ interface Props {
 }
 
 const versionHeading = /^#{1,6}[ \t]+v(\d+\.\d+\.\d+(?:-[\w.-]+)?)(?=[ \t\r\n]|$)/gm
-const versionOrder = new Intl.Collator('en', { numeric: true })
 
-function mergeReleaseNotes(local: string, remote: string) {
-  const versions = new Map<string, string>()
-  const otherNotes: string[] = []
-  for (const notes of [local, remote]) {
-    const headings = [...notes.matchAll(versionHeading)]
-    const intro = notes.slice(0, headings[0]?.index ?? notes.length).trim()
-    if (intro && !otherNotes.includes(intro)) otherNotes.unshift(intro)
-    for (const [index, heading] of headings.entries()) {
-      versions.set(heading[1], notes.slice(heading.index, headings[index + 1]?.index).trim())
-    }
-  }
-  const history = [...versions]
-    .sort(([a], [b]) => versionOrder.compare(b, a))
-    .map(([, notes]) => notes)
-  return [...otherNotes, ...history].join('\n\n')
+function notesForVersion(notes: string, version: string, allowUnversioned = false) {
+  const headings = [...notes.matchAll(versionHeading)]
+  if (headings.length === 0) return allowUnversioned ? notes.trim() : ''
+
+  const index = headings.findIndex((heading) => heading[1] === version)
+  if (index === -1) return ''
+  return notes.slice(headings[index].index, headings[index + 1]?.index).trim()
 }
 
 function ReleaseNotes({ body }: { body: string }) {
@@ -55,7 +46,11 @@ export function VersionDialog({ version, update, updateStatus, onCheck, onClose 
   const [error, setError] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const availableUpdate = updateStatus === 'checked' ? update : null
-  const notes = mergeReleaseNotes(bundledNotes, availableUpdate?.body ?? '')
+  const currentNotes = notesForVersion(bundledNotes, version)
+  const newNotes = availableUpdate
+    ? notesForVersion(availableUpdate.body ?? '', availableUpdate.version, true)
+    : ''
+  const notes = [newNotes, currentNotes].filter(Boolean).join('\n\n')
 
   useEffect(() => {
     const element = dialog.current
