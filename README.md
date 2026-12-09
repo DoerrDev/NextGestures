@@ -3,6 +3,8 @@
 
   # NextGestures
 
+  **简体中文** · [English](README.en.md) · [繁體中文](README.zh-TW.md)
+
   一款轻量、可自由定制的 Windows 鼠标手势工具
 
   [下载](../../releases/latest) · [使用文档](https://doerrdev.github.io/NG-Doc/) · [发布说明](Release.md)
