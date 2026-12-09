@@ -56,6 +56,10 @@ const filters = (): [Exclude<Filter, 'conf'>, string][] => [
 ]
 const KIND_FILTER = { path: 'draw', edge: 'edge', hotkey: 'hot', none: 'draw' } as const
 const NARROW = 1180
+/** 编辑面板默认占工作区的比例，以及宽度上下限 */
+const PANE_RATIO = 0.28
+const PANE_MIN = 360
+const PANE_MAX = 720
 
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
@@ -151,22 +155,34 @@ export function App() {
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
-  const [paneW, setPaneW] = useState(() => Number(localStorage.getItem('paneW')) || 420)
+  /** 编辑面板占工作区宽度的比例；窗口缩放时按比例跟随，拖动分隔条只改比例 */
+  const [paneRatio, setPaneRatio] = useState(() => {
+    const saved = Number(localStorage.getItem('paneRatio'))
+    return saved > 0 && saved < 1 ? saved : PANE_RATIO
+  })
 
   /** 拖动分隔条调整右侧编辑面板宽度 */
   const startResize = (e: React.PointerEvent) => {
+    if (e.button !== 0) return
     e.preventDefault()
+    const splitter = e.currentTarget as HTMLElement
+    const boardW = splitter.parentElement?.getBoundingClientRect().width || window.innerWidth
+    const startW = splitter.nextElementSibling?.getBoundingClientRect().width ?? boardW * paneRatio
     const startX = e.clientX
-    const startW = paneW
-    const move = (ev: PointerEvent) => setPaneW(Math.min(720, Math.max(340, startW + startX - ev.clientX)))
+    let moved = false
+    let ratio = paneRatio
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.abs(ev.clientX - startX) < 3) return
+      moved = true
+      const w = Math.min(PANE_MAX, Math.max(PANE_MIN, startW + startX - ev.clientX))
+      ratio = Math.round((w / boardW) * 1000) / 1000
+      setPaneRatio(ratio)
+    }
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       document.body.classList.remove('resizing')
-      setPaneW((w) => {
-        localStorage.setItem('paneW', String(w))
-        return w
-      })
+      if (moved) localStorage.setItem('paneRatio', String(ratio))
     }
     document.body.classList.add('resizing')
     window.addEventListener('pointermove', move)
@@ -585,7 +601,7 @@ export function App() {
           />
         )}
 
-        <div className="board" hidden={page !== 'gestures'} style={{ gridTemplateColumns: `minmax(0, 1fr) 1px ${paneW}px` }}>
+        <div className="board" hidden={page !== 'gestures'} style={{ gridTemplateColumns: `minmax(0, 1fr) 1px clamp(${PANE_MIN}px, ${(paneRatio * 100).toFixed(1)}%, ${PANE_MAX}px)` }}>
           <main className={activePassthrough ? 'main dim' : 'main'}>
             <div className="toolbar">
               <div className="crumb">
@@ -714,7 +730,15 @@ export function App() {
             )}
           </main>
 
-          <div className="splitter" onPointerDown={startResize} />
+          <div
+            className="splitter"
+            title={t('paneResizeHint')}
+            onPointerDown={startResize}
+            onDoubleClick={() => {
+              localStorage.removeItem('paneRatio')
+              setPaneRatio(PANE_RATIO)
+            }}
+          />
 
           {editing && editLive ? (
             <GesturePane

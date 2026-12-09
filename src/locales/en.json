@@ -259,6 +259,7 @@
   "configPath": "Config file",
   "autostart": "Launch at startup",
   "saved": "Saved",
+  "paneResizeHint": "Drag to resize · double-click to fit automatically",
   "updateAvailable": "New version available",
   "updateCurrent": "Current version",
   "updateNow": "Update now",

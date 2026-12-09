@@ -71,8 +71,43 @@ export function ActionText({ g, aiActions }: { g: Gesture; aiActions: AiAction[]
       </span>
     )
   }
-  if (a.kind === 'open_url') return <span className="act-txt mono">{a.url.replace(/^https?:\/\//, '')}</span>
-  return <span className="act-txt">{describeAction(a, aiActions) || '—'}</span>
+  if (a.kind === 'open_url') {
+    return (
+      <span className="act-txt mono" title={a.url}>
+        {a.url.replace(/^https?:\/\/(www\.)?/, '')}
+      </span>
+    )
+  }
+  const full = describeAction(a, aiActions) || '—'
+  if (a.kind === 'command') {
+    const aumid = appsFolderId(a.program, a.args)
+    if (aumid) return <span className="act-txt" title={full}>{aumidName(aumid)}</span>
+    const sep = Math.max(a.program.lastIndexOf('\\'), a.program.lastIndexOf('/'))
+    if (sep >= 0) {
+      const rest = full.slice(sep + 1)
+      return (
+        <span className="act-txt path" title={full}>
+          <span className="dir">{full.slice(0, sep + 1)}</span>
+          <span className="file">{rest}</span>
+        </span>
+      )
+    }
+  }
+  return <span className="act-txt" title={full}>{full}</span>
+}
+
+/** `explorer.exe shell:appsFolder\<AUMID>` 形式的 UWP 启动命令，返回 AUMID */
+function appsFolderId(program: string, args: string[]): string | null {
+  const text = [program, ...args].join(' ')
+  const m = /shell:appsFolder\\(\S+)/i.exec(text)
+  return m ? m[1] : null
+}
+
+/** 从 AUMID 里取出可读的应用名，如 5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App → WhatsAppDesktop */
+function aumidName(aumid: string): string {
+  const family = aumid.split('!')[0].replace(/_[a-z0-9]{13}$/i, '')
+  const parts = family.split('.')
+  return parts.length > 1 ? parts.slice(1).join('.') : family
 }
 
 interface Props {
