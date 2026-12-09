@@ -12,7 +12,7 @@
 </div>
 
 <div align="center">
-  <img src="preview.png" alt="NextGestures 預覽" width="100%" />
+  <img src="preview_tw.png" alt="NextGestures 繁體中文介面" width="100%" />
 </div>
 
 ## 這是什麼

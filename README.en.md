@@ -12,7 +12,7 @@
 </div>
 
 <div align="center">
-  <img src="preview.png" alt="NextGestures preview" width="100%" />
+  <img src="preview_en.png" alt="NextGestures English interface" width="100%" />
 </div>
 
 ## What is NextGestures?

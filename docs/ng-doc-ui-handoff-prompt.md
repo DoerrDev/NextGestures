@@ -10,7 +10,7 @@
 |---|---|
 | `src/styles.css`（主仓库） | **设计的唯一来源**。应用的令牌、组件长相都以它为准 |
 | `docs/docs-ui-proposals.html`（主仓库） | 选定方案的静态样稿，用浏览器打开后看 `#a`，是你要对齐的视觉目标 |
-| `preview.png`（主仓库） | 应用主窗口的真实截图 |
+| `preview_cn.png`（主仓库） | 应用主窗口的简体中文截图 |
 | `NG-Doc/.vitepress/theme/tokens.css` | 应用令牌 + VitePress 变量映射 + 旧 `--ng-*` 兼容别名 |
 | `NG-Doc/.vitepress/theme/style.css` | 外壳样式：顶栏、侧栏、内容面板、正文排版、提示块、表格、`.ng-fig`、`.shot` |
 | `NG-Doc/.vitepress/theme/Home.vue` | 新首页（首屏 + 6 张功能卡片 + 更多入口 + 页脚） |
@@ -98,7 +98,7 @@ git show HEAD:.vitepress/theme/style.css       # 对应的 keyframes（"功能�
 
 ### 4. 截图（只检查，不改图）
 
-`NG-Doc/public/images/ui/*.png` 一共 25 张，是旧版应用的截图。你没法生成真实截图，**不要编辑、替换或伪造图片**。逐张对照 `preview.png` 和当前 UI 代码，列出明显过时的截图和原因，留给人工重拍。
+`NG-Doc/public/images/ui/*.png` 一共 25 张，是旧版应用的截图。你没法生成真实截图，**不要编辑、替换或伪造图片**。逐张对照 `preview_cn.png` 和当前 UI 代码，列出明显过时的截图和原因，留给人工重拍。
 
 ### 5. 收尾
 
