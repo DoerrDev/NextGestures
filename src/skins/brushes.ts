@@ -8,15 +8,15 @@
 
 export const BRUSH_IDS = [
   'solid', 'comet', 'blade', 'branch', 'petalstorm', 'brush', 'wash', 'nib', 'drybrush', 'ember', 'lightning', 'echo', 'wake', 'galaxy', 'constellation',
-  'tube', 'dual', 'fiber', 'aurora', 'cutter', 'holo', 'pixel', 'blocks', 'ribbon', 'lightpaint', 'inkbleed', 'sketch', 'dust',
-  'vine', 'firefly', 'flame', 'smoke', 'bubble', 'raindrop', 'waterfilm',
+  'tube', 'dual', 'fiber', 'aurora', 'cutter', 'holo', 'pixel', 'blocks', 'ribbon', 'lightpaint', 'mist', 'sketch', 'dust',
+  'vine', 'firefly', 'flame', 'smoke', 'haze', 'dawn', 'bubble', 'raindrop', 'waterfilm',
 ] as const
 export type BrushId = (typeof BRUSH_IDS)[number]
 
 export const isBrush = (v: unknown): v is BrushId => typeof v === 'string' && (BRUSH_IDS as readonly string[]).includes(v)
 
 /** 已下线的笔刷改用替代品，旧皮肤不会因此退回实线 */
-export const RETIRED_BRUSHES: Record<string, BrushId> = { petal: 'branch', ink: 'brush', pearl: 'galaxy', ripple: 'wake', stars: 'galaxy', neon: 'tube', flow: 'fiber', laser: 'cutter' }
+export const RETIRED_BRUSHES: Record<string, BrushId> = { petal: 'branch', ink: 'brush', pearl: 'galaxy', ripple: 'wake', stars: 'galaxy', neon: 'tube', flow: 'fiber', laser: 'cutter', inkbleed: 'mist' }
 
 /** 留痕时长上限；0 表示松手立即清除（实线的默认行为） */
 export const MAX_LIFETIME = 3000
@@ -54,13 +54,15 @@ export const BRUSH_DEFAULTS: Record<BrushId, { accent: string; lifetime: number 
   blocks: { accent: '#ffe14f', lifetime: 1300 },
   ribbon: { accent: '#ffd27f', lifetime: 1000 },
   lightpaint: { accent: '#ff4fd8', lifetime: 1200 },
-  inkbleed: { accent: '#c8d8ff', lifetime: 1400 },
+  mist: { accent: '#ffffff', lifetime: 2200 },
   sketch: { accent: '#9fb6d8', lifetime: 1000 },
   dust: { accent: '#fff3d6', lifetime: 1500 },
   vine: { accent: '#ff9ec7', lifetime: 1600 },
   firefly: { accent: '#fffbe0', lifetime: 1800 },
   flame: { accent: '#ffd36b', lifetime: 1100 },
   smoke: { accent: '#ffffff', lifetime: 1800 },
+  haze: { accent: '#ffffff', lifetime: 2200 },
+  dawn: { accent: '#ffd9a0', lifetime: 2400 },
   bubble: { accent: '#ffffff', lifetime: 1600 },
   raindrop: { accent: '#ffffff', lifetime: 2400 },
   waterfilm: { accent: '#ffffff', lifetime: 2800 },
@@ -580,6 +582,72 @@ function bandPath(ctx: Ctx, S: Sample[], half: (s: Sample, i: number) => number,
 
 /** 消退时宽度收窄的系数：比直接降透明度好，整块填充不会出现分段接缝 */
 const shrinkOf = (a: number) => (a <= 0 ? 0 : a ** 0.6)
+
+/* ================= 雾 ================= */
+
+/** 一团没有边的雾：径向渐变，从中心慢慢过渡到透明 */
+function mistPuff(ctx: Ctx, x: number, y: number, r: number, col: RGB, a: number) {
+  if (r <= 0.5 || a <= 0.004) return
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+  g.addColorStop(0, rgb(col, a))
+  g.addColorStop(0.35, rgb(col, a * 0.72))
+  g.addColorStop(0.7, rgb(col, a * 0.25))
+  g.addColorStop(1, rgb(col, 0))
+  ctx.fillStyle = g
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, TAU)
+  ctx.fill()
+}
+
+/** 松手后的进度：按住时为 0，留痕到期时为 1；雾在消退时散得更快 */
+const releaseOf = (f: Frame) => (f.released < 0 || f.L <= 0 ? 0 : f.released / f.L)
+
+/**
+ * 雾团越散越大时逐步减少数量、提高留下那些的浓度：总量不变，但避免几十层极淡的渐变叠出网纹。
+ * 每团有固定的退场线，按扩散程度 g 平滑淡出，不会一帧里突然消失。返回浓度倍率。
+ */
+function mistThin(seed: number, g: number) {
+  const p = 1 / (1 + 0.8 * g * g)
+  return clamp01((p - hash(seed + 9.17)) / 0.12) / Math.max(p, 0.08)
+}
+
+/** 刚画下时的一根细芯，零点几秒内化进雾里，手势形状在雾散开前看得清 */
+function mistCore(ctx: Ctx, f: Frame, S: Sample[]) {
+  poly(ctx, f, { S, w: 2 * f.m, col: rgb(f.C), alpha: (s) => f.A(s) * 0.55 * Math.exp(-f.age(s) / 420) })
+}
+
+/**
+ * 沿笔迹放雾团，离开笔迹的距离、半径都按 √时间 增长，浓度按面积摊薄：
+ * 不会停在某个宽度，只会越散越开越淡。color 和 lift 给晨光雾用来调色、上升。
+ */
+function diffuseMist(ctx: Ctx, f: Frame, color: (s: Sample, sd: number, t: number, g: number) => RGB, lift?: (sd: number, t: number, rel: number) => number) {
+  const { m, clock, S } = f
+  const cut = firstAlive(f)
+  if (S.length - cut < 2) return
+  const rel = releaseOf(f)
+  mistCore(ctx, f, S.slice(cut))
+  for (let i = cut; i < S.length; i++) {
+    const s = S[i]
+    const al = f.A(s)
+    if (al <= 0) continue
+    const t = f.reduced ? 0.6 : f.age(s) / 1000 + rel * 0.9
+    const g = Math.sqrt(t)
+    for (let k = 0; k < 2; k++) {
+      const sd = i * 1.913 + k * 7.71
+      const side = hash(sd) < 0.5 ? -1 : 1
+      const reach = 0.2 + 0.8 * hash(sd + 1)
+      const wob = noise(sd * 0.37 + clock * 0.00035) - 0.5
+      const dist = (1 + 15 * g) * m * reach + wob * 6 * m * g
+      const along = (hash(sd + 2) - 0.5) * 4 * m + (noise(sd * 0.71 - clock * 0.0003) - 0.5) * 12 * m * g
+      const r0 = (4 + 3 * hash(sd + 3)) * m
+      const r = r0 + 9 * g * m * (0.7 + 0.6 * hash(sd + 4))
+      const up = lift ? lift(sd, t, rel) : 0
+      const x = s.x + s.nx * side * dist + s.tx * along
+      const y = s.y + s.ny * side * dist + s.ty * along - up
+      mistPuff(ctx, x, y, r, color(s, sd, t, g), 0.2 * al * (r0 / r) ** 0.9 * mistThin(sd, g))
+    }
+  }
+}
 
 /** 消退从起点往笔尖推进，返回第一个仍可见的采样点；描边类画法要去掉已消失的前缀，否则零宽处会留下一根线 */
 function firstAlive(f: Frame) {
@@ -1102,70 +1170,9 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
     }
   },
 
-  /** 水彩：三层透明颜料逐渐渗开，边缘颜料堆积变深；局部回水形成花边；点缀色是干后沉淀的颜料颗粒 */
-  inkbleed(ctx, f) {
-    const { C, Ac, m, D } = f
-    const cut = firstAlive(f)
-    const S = f.S.slice(cut)
-    const n = S.length
-    if (n < 2) return
-    const spread = S.map((s) => (f.reduced ? 1 : 1 - Math.exp(-f.age(s) / 700)))
-    const base = S.map((_s, i) => (2.4 + 3.6 * Math.exp(-f.v[i + cut] * 0.8)) * m)
-    const shrink = S.map((s) => shrinkOf(f.A(s)))
-    const taper = S.map((s) => Math.min(1, s.d / (6 * m) + 0.35) * Math.min(1, (D - s.d) / (6 * m) + 0.35))
-    const half = (k: number) => (s: Sample, i: number) =>
-      (base[i] * (0.55 + 0.25 * k) + spread[i] * (2.5 + 2.5 * k) * m) * (0.72 + 0.56 * noise(s.d / (9 * m) + k * 31.7)) * shrink[i] * taper[i]
-    const off = (k: number) => (s: Sample, i: number) => (noise(s.d / (26 * m) + k * 7.3) - 0.5) * 3.5 * m * spread[i]
-    for (let k = 2; k >= 0; k--) {
-      bandPath(ctx, S, half(k), off(k))
-      ctx.fillStyle = rgb(lerp(C, WHITE, 0.08 * k), 0.12 + 0.03 * (2 - k))
-      ctx.fill()
-      // 边缘堆积：一宽一窄两道描边，外深内浅
-      ctx.strokeStyle = rgb(lerp(C, BLACK, 0.15), 0.1)
-      ctx.lineWidth = 2.4 * m
-      ctx.stroke()
-      ctx.strokeStyle = rgb(lerp(C, BLACK, 0.2), 0.3 - 0.06 * k)
-      ctx.lineWidth = 0.8 * m
-      ctx.stroke()
-    }
-    // 回水花：水从中间往外推颜料，中间变浅、边上一圈深色
-    for (let i = 4; i < n; i += 7) {
-      const sd = (i + cut) * 2.37
-      if (hash(sd) > 0.45) continue
-      const s = S[i]
-      const g = f.reduced ? 1 : clamp01((f.age(s) - 250 - 350 * hash(sd + 1)) / 700)
-      if (g <= 0 || shrink[i] <= 0) continue
-      const r = (2.5 + 4 * hash(sd + 2)) * m * (1 - (1 - g) ** 3) * shrink[i]
-      const o = (hash(sd + 3) - 0.5) * base[i] * 1.2
-      const cx = s.x + s.nx * o
-      const cy = s.y + s.ny * o
-      ctx.beginPath()
-      for (let k = 0; k < 14; k++) {
-        const a = (k / 14) * TAU
-        const rr = r * (0.8 + 0.4 * hash(sd + k * 1.7))
-        k ? ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr)
-      }
-      ctx.closePath()
-      ctx.fillStyle = rgb(lerp(C, WHITE, 0.45), 0.1)
-      ctx.fill()
-      ctx.strokeStyle = rgb(lerp(C, BLACK, 0.2), 0.32)
-      ctx.lineWidth = 0.7 * m
-      ctx.stroke()
-    }
-    // 颜料颗粒：越干越明显
-    const mid = half(1)
-    const midOff = off(1)
-    for (let i = 0; i < n; i++) {
-      const al = shrink[i] * Math.sqrt(spread[i])
-      if (al <= 0.02) continue
-      const s = S[i]
-      for (let k = 0; k < 2; k++) {
-        const sd = (i + cut) * 3.71 + k * 1.3
-        if (hash(sd) < 0.55) continue
-        const o = (hash(sd + 1) - 0.5) * 2 * mid(s, i) * 0.85 + midOff(s, i)
-        dot(ctx, s.x + s.nx * o, s.y + s.ny * o, (0.35 + 0.5 * hash(sd + 2)) * m, rgb(k ? lerp(C, BLACK, 0.35) : Ac, 0.55 * al))
-      }
-    }
+  /** 晨雾：笔迹由许多没有边的雾团组成，向两侧一直扩散、变大、变淡，松手后散得更快；只用主色 */
+  mist(ctx, f) {
+    diffuseMist(ctx, f, () => f.C)
   },
 
   /** 铅笔素描：几遍深浅不一的铅笔线，两端出头；线里有石墨颗粒的深浅；暗面一侧随后补上斜排线 */
@@ -1458,6 +1465,56 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
         ctx.stroke()
       }
     }
+  },
+
+  /** 风雾：雾团被一阵斜上方的微风带走，一边飘一边拉长、卷动、变淡；只用主色 */
+  haze(ctx, f) {
+    const { C, m, clock, S } = f
+    const cut = firstAlive(f)
+    if (S.length - cut < 2) return
+    const rel = releaseOf(f)
+    const wx = 0.9
+    const wy = -0.42
+    const wa = Math.atan2(wy, wx)
+    mistCore(ctx, f, S.slice(cut))
+    for (let i = cut; i < S.length; i++) {
+      const s = S[i]
+      const al = f.A(s)
+      if (al <= 0) continue
+      const t = f.reduced ? 0.4 : f.age(s) / 1000 + rel * 1.1
+      const g = Math.sqrt(t)
+      for (let k = 0; k < 2; k++) {
+        const sd = i * 2.131 + k * 5.37
+        const speed = (10 + 16 * hash(sd)) * m
+        const tt = Math.max(0, t - 0.15 - 0.35 * hash(sd + 1))
+        // 风先慢后快，再叠一层随时间卷动的横向摆动
+        const go = speed * (tt + 0.35 * tt * tt)
+        const curl = (noise(sd * 0.53 + clock * 0.0006) - 0.5) * 16 * m * Math.sqrt(tt)
+        const side = (hash(sd + 2) - 0.5) * 6 * m
+        const r0 = (4 + 3 * hash(sd + 3)) * m
+        const r = r0 + 8 * g * m
+        ctx.save()
+        ctx.translate(s.x + wx * go - wy * curl + s.nx * side, s.y + wy * go + wx * curl + s.ny * side)
+        ctx.rotate(wa)
+        ctx.scale(1 + Math.min(1.2, tt * 0.9), 1)
+        mistPuff(ctx, 0, 0, r, C, 0.15 * al * (r0 / r) * mistThin(sd, g))
+        ctx.restore()
+      }
+    }
+  },
+
+  /** 晨光雾：雾团向两侧扩散，颜色在主色和点缀色（晨光）之间缓慢流动，越散越亮；松手后雾往上升着散掉 */
+  dawn(ctx, f) {
+    const { C, Ac, m, clock } = f
+    diffuseMist(
+      ctx,
+      f,
+      (s, sd, t, g) => {
+        const warm = clamp01((noise(s.d / (70 * m) - clock * 0.00025) - 0.35) * 1.8) * clamp01(t * 1.5)
+        return lerp(lerp(C, Ac, warm * (0.4 + 0.6 * hash(sd + 6))), WHITE, 0.25 * clamp01(g - 0.3))
+      },
+      (sd, t, rel) => (6 * t + 18 * rel * rel) * m * (0.5 + hash(sd + 5)),
+    )
   },
 
   /** 肥皂泡：从笔迹里冒出、回弹着变大，越大浮得越快；薄膜有彩虹色和窗形高光，破裂时溅出小水珠 */
