@@ -259,6 +259,7 @@
   "configPath": "設定檔",
   "autostart": "開機自動啟動",
   "saved": "已儲存",
+  "paneResizeHint": "拖曳調整寬度 · 按兩下恢復自動",
   "updateAvailable": "發現新版本",
   "updateCurrent": "目前版本",
   "updateNow": "立即更新",
