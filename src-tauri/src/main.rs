@@ -28,47 +28,39 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Emitter, Manager, RunEvent, WindowEvent, Wry};
 
-use gesture_platform::{hook, hotkey};
+use gesture_platform::hotkey;
 use state::AppState;
 
 struct TrayToggles {
     open: MenuItem<Wry>,
     quit: MenuItem<Wry>,
-    gestures: CheckMenuItem<Wry>,
-    shortcuts_paused: CheckMenuItem<Wry>,
+    pause: CheckMenuItem<Wry>,
 }
 
-/// 统一的手势总开关入口：钩子状态 + 托盘勾选 + 通知前端
+/// 统一的总开关入口：鼠标手势 + 快捷键 + 托盘状态 + 通知前端
 pub fn set_enabled(app: &AppHandle, on: bool) {
-    hook::set_enabled(on);
-    if let Some(toggles) = app.try_state::<TrayToggles>() {
-        let _ = toggles.gestures.set_checked(on);
-    }
-    let _ = app.emit("enabled:changed", on);
-    engine::toast(app, if on { i18n::t("toast.gesturesOn") } else { i18n::t("toast.gesturesOff") });
-}
-
-fn toggle_shortcuts(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let message = match state.toggle_shortcuts_paused() {
-        Ok(true) => i18n::t("toast.hotkeysPaused").to_string(),
-        Ok(false) => {
+    let message = match state.set_paused(!on) {
+        Ok(()) if on => {
             let failed = hotkey::failures();
             if failed.is_empty() {
-                i18n::t("toast.hotkeysResumed").to_string()
+                i18n::t("toast.resumed").to_string()
             } else {
-                i18n::t("toast.hotkeysResumedBusy").replace("{}", &failed.join(i18n::t("listSep")))
+                i18n::t("toast.resumedBusy").replace("{}", &failed.join(i18n::t("listSep")))
             }
         }
+        Ok(()) => i18n::t("toast.paused").to_string(),
         Err(error) => {
-            log::warn!("切换快捷键暂停状态失败: {error:#}");
-            i18n::t("toast.hotkeysToggleFailed").to_string()
+            log::warn!("切换总开关时更新快捷键失败: {error:#}");
+            i18n::t("toast.toggleFailed").to_string()
         }
     };
-    let _ = app
-        .state::<TrayToggles>()
-        .shortcuts_paused
-        .set_checked(state.shortcuts_paused());
+    let paused = state.paused();
+    if let Some(toggles) = app.try_state::<TrayToggles>() {
+        let _ = toggles.pause.set_checked(paused);
+    }
+    refresh_tray_icon(app, paused);
+    let _ = app.emit("enabled:changed", !paused);
     engine::toast(app, &message);
 }
 
@@ -281,16 +273,16 @@ fn dispatch_shortcut(app: &AppHandle, chord: hotkey::Chord) {
     let state = app.state::<AppState>();
     // Registration updates wait for this thread, so never block on the configuration lock here.
     let Ok(config) = state.config.try_read() else { return };
-    if state.shortcuts_paused() {
-        return;
-    }
+    // 暂停期间只有总开关快捷键保持注册，用来恢复
     if hotkey::Chord::parse(&config.settings.toggle_hotkey).ok() == Some(chord) {
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
-            if !handle.state::<AppState>().shortcuts_paused() {
-                set_enabled(&handle, !hook::is_enabled());
-            }
+            let paused = handle.state::<AppState>().paused();
+            set_enabled(&handle, paused);
         });
+        return;
+    }
+    if state.paused() {
         return;
     }
     // 前台程序的配置组优先，其次 Global；「交给程序自带手势」的程序里不响应
@@ -321,51 +313,28 @@ pub fn main_shown() -> bool {
 pub fn refresh_tray_texts(app: &AppHandle) {
     if let Some(items) = app.try_state::<TrayToggles>() {
         let _ = items.open.set_text(i18n::t("tray.settings"));
-        let _ = items.gestures.set_text(i18n::t("tray.enabled"));
-        let _ = items.shortcuts_paused.set_text(i18n::t("tray.shortcutsPaused"));
+        let _ = items.pause.set_text(i18n::t("tray.pause"));
         let _ = items.quit.set_text(i18n::t("tray.quit"));
     }
+    refresh_tray_icon(app, app.state::<AppState>().paused());
 }
 
 fn build_tray(app: &mut App) -> tauri::Result<()> {
+    let paused = app.state::<AppState>().paused();
     let open = MenuItem::with_id(app, "settings", i18n::t("tray.settings"), true, None::<&str>)?;
-    let gestures =
-        CheckMenuItem::with_id(app, "enabled", i18n::t("tray.enabled"), true, hook::is_enabled(), None::<&str>)?;
-    let shortcuts_paused = CheckMenuItem::with_id(
-        app,
-        "shortcuts-paused",
-        i18n::t("tray.shortcutsPaused"),
-        true,
-        app.state::<AppState>().shortcuts_paused(),
-        None::<&str>,
-    )?;
+    let pause = CheckMenuItem::with_id(app, "pause", i18n::t("tray.pause"), true, paused, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", i18n::t("tray.quit"), true, None::<&str>)?;
-    let menu = Menu::with_items(
-        app,
-        &[
-            &open,
-            &gestures,
-            &shortcuts_paused,
-            &PredefinedMenuItem::separator(app)?,
-            &quit,
-        ],
-    )?;
+    let menu = Menu::with_items(app, &[&open, &pause, &PredefinedMenuItem::separator(app)?, &quit])?;
 
-    app.manage(TrayToggles {
-        open,
-        quit,
-        gestures,
-        shortcuts_paused,
-    });
-    TrayIconBuilder::with_id("tray")
-        .icon(tray_icon())
-        .tooltip("NextGestures")
+    app.manage(TrayToggles { open, quit, pause });
+    TrayIconBuilder::with_id(TRAY_ID)
+        .icon(tray_icon(paused))
+        .tooltip(tray_tooltip(paused))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {
             "settings" => settings_window::show(app),
-            "enabled" => set_enabled(app, !hook::is_enabled()),
-            "shortcuts-paused" => toggle_shortcuts(app),
+            "pause" => set_enabled(app, app.state::<AppState>().paused()),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -383,7 +352,30 @@ fn build_tray(app: &mut App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// 托盘图标：与应用图标同源（icons/icon.svg 生成的 32x32）
-fn tray_icon() -> Image<'static> {
-    Image::from_bytes(include_bytes!("../icons/32x32.png")).expect("embedded tray icon is a valid PNG")
+const TRAY_ID: &str = "tray";
+
+/// 托盘图标：与应用图标同源（icons/icon.svg 生成的 32x32）；暂停时去色并调淡
+fn tray_icon(paused: bool) -> Image<'static> {
+    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png")).expect("embedded tray icon is a valid PNG");
+    if !paused {
+        return icon;
+    }
+    let mut rgba = icon.rgba().to_vec();
+    for px in rgba.chunks_exact_mut(4) {
+        let luma = (u32::from(px[0]) * 299 + u32::from(px[1]) * 587 + u32::from(px[2]) * 114) / 1000;
+        px[..3].fill(luma as u8);
+        px[3] = (u32::from(px[3]) * 55 / 100) as u8;
+    }
+    Image::new_owned(rgba, icon.width(), icon.height())
+}
+
+fn tray_tooltip(paused: bool) -> String {
+    if paused { format!("NextGestures · {}", i18n::t("tray.pausedTip")) } else { "NextGestures".into() }
+}
+
+fn refresh_tray_icon(app: &AppHandle, paused: bool) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_icon(Some(tray_icon(paused)));
+        let _ = tray.set_tooltip(Some(tray_tooltip(paused)));
+    }
 }

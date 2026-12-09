@@ -42,14 +42,14 @@ fn spawn_internal(app: AppHandle, action: Action, chord: Option<hotkey::Chord>) 
             };
             let ok = chord.wait_for_release()
                 && foreground == Some(window::foreground_hwnd())
-                && !app.state::<AppState>().shortcuts_paused();
+                && !app.state::<AppState>().paused();
             crate::capture::release(&app, id, ok);
             return;
         }
         if let Some(chord) = chord
             && (!chord.wait_for_release()
                 || foreground != Some(window::foreground_hwnd())
-                || app.state::<AppState>().shortcuts_paused())
+                || app.state::<AppState>().paused())
         {
             return;
         }

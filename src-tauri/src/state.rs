@@ -16,7 +16,8 @@ pub struct AppState {
     /// 上次由本进程写入时的 mtime，用来区分外部编辑
     mtime: RwLock<Option<SystemTime>>,
     pub recording: AtomicBool,
-    shortcuts_paused: AtomicBool,
+    /// 总开关关闭：鼠标手势停用，只保留总开关快捷键的注册，其他快捷键还给系统
+    paused: AtomicBool,
     /// 累计成功触发次数，到 LEARNING_FIRES 就不再增加（也不再写盘）
     fired: AtomicU32,
     fired_path: PathBuf,
@@ -48,7 +49,7 @@ impl AppState {
             config: RwLock::new(config),
             config_revision: AtomicU64::new(0),
             recording: AtomicBool::new(false),
-            shortcuts_paused: AtomicBool::new(false),
+            paused: AtomicBool::new(false),
             fired: AtomicU32::new(fired),
             fired_path,
             verify_until: Mutex::new(None),
@@ -128,30 +129,22 @@ impl AppState {
         self.sync_shortcuts(&config, false)
     }
 
-    pub fn shortcuts_paused(&self) -> bool {
-        self.shortcuts_paused.load(Relaxed)
+    pub fn paused(&self) -> bool {
+        self.paused.load(Relaxed)
     }
 
-    pub fn toggle_shortcuts_paused(&self) -> Result<bool> {
+    /// 总开关：同时停用 / 恢复鼠标手势和快捷键。暂停期间总开关快捷键保持注册，便于再按一次恢复。
+    pub fn set_paused(&self, paused: bool) -> Result<()> {
         // 和配置写入串行化，确保恢复时注册的是最新配置。
         let config = self.config.write().unwrap();
-        let paused = !self.shortcuts_paused();
-        if paused {
-            hotkey::set(Vec::new(), false)?;
-        } else {
-            hotkey::set(shortcut_bindings(&config, false)?, false)?;
-        }
-        self.shortcuts_paused.store(paused, Relaxed);
-        Ok(paused)
+        self.paused.store(paused, Relaxed);
+        hook::set_enabled(!paused);
+        hotkey::set(shortcut_bindings(&config, false, paused)?, false)
     }
 
     fn sync_shortcuts(&self, config: &Config, strict: bool) -> Result<()> {
-        // 暂停期间仍校验组合键和重复项，系统占用情况留待恢复时检查。
-        let bindings = shortcut_bindings(config, strict)?;
-        if !self.shortcuts_paused() {
-            hotkey::set(bindings, strict)?;
-        }
-        Ok(())
+        // 暂停期间仍校验全部组合键和重复项，其他快捷键的系统占用情况留待恢复时检查。
+        hotkey::set(shortcut_bindings(config, strict, self.paused())?, strict)
     }
 
     /// 修改配置并落盘。先校验快捷键，运行时则一并重新注册；落盘失败时恢复原来的注册。
@@ -202,8 +195,8 @@ fn hotkey_spec(config: &Config) -> (&[String], Vec<(&str, &[String])>) {
 }
 
 /// 总开关 + 所有手势快捷键去重后的注册表。同一组合键可以出现在不同配置组里（按前台程序分派），
-/// 但同一配置组内不能重复，也不能与总开关相同。
-fn shortcut_bindings(config: &Config, strict: bool) -> Result<Vec<hotkey::Binding>> {
+/// 但同一配置组内不能重复，也不能与总开关相同。`paused` 时照常校验，但只返回总开关。
+fn shortcut_bindings(config: &Config, strict: bool, paused: bool) -> Result<Vec<hotkey::Binding>> {
     let mut bindings: Vec<hotkey::Binding> = Vec::new();
     let mut toggle_chord = None;
     let toggle = &config.settings.toggle_hotkey;
@@ -245,6 +238,9 @@ fn shortcut_bindings(config: &Config, strict: bool) -> Result<Vec<hotkey::Bindin
             }
         }
     }
+    if paused {
+        bindings.truncate(usize::from(toggle_chord.is_some()));
+    }
     Ok(bindings)
 }
 
@@ -257,12 +253,54 @@ mod tests {
     use super::*;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         MOD_ALT, MOD_CONTROL, MOD_SHIFT, RegisterHotKey, UnregisterHotKey, VIRTUAL_KEY, VK_F21,
-        VK_F22,
+        VK_F22, VK_F23,
     };
+
+    /// 在第一个非直通配置组里加一个只有快捷键的手势
+    fn add_hotkey_gesture(cfg: &mut Config) -> &mut gesture_core::Gesture {
+        let profile = cfg.profiles.iter_mut().find(|p| !p.passthrough).expect("default config has a profile");
+        profile.gestures.push(gesture_core::Gesture {
+            id: "pause-test".into(),
+            name: "pause-test".into(),
+            enabled: true,
+            deletable: true,
+            trigger: None,
+            region: None,
+            wheel: vec![],
+            left_click: false,
+            dwell_ms: 0,
+            fire_mode: gesture_core::FireMode::OnRelease,
+            points: vec![],
+            times: vec![],
+            action: gesture_core::Action::Screenshot,
+            hotkey: vec![],
+        });
+        profile.gestures.last_mut().unwrap()
+    }
+
+    #[test]
+    fn paused_bindings_keep_only_the_toggle_but_still_validate() {
+        let keys = |key: &str| ["ctrl", "alt", "shift", key].map(String::from).to_vec();
+        let mut cfg = Config::default();
+        cfg.settings.toggle_hotkey = keys("f21");
+        add_hotkey_gesture(&mut cfg).hotkey = keys("f22");
+        let labels = |paused| -> Vec<String> {
+            shortcut_bindings(&cfg, true, paused).unwrap().into_iter().map(|(_, label)| label).collect()
+        };
+        assert!(labels(false).contains(&keys("f22").join(" + ")));
+        assert_eq!(labels(true), vec![keys("f21").join(" + ")]);
+
+        cfg.settings.toggle_hotkey.clear();
+        assert!(shortcut_bindings(&cfg, true, true).unwrap().is_empty());
+
+        // 暂停时也拒绝与总开关重复的手势快捷键
+        cfg.settings.toggle_hotkey = keys("f22");
+        assert!(shortcut_bindings(&cfg, true, true).is_err());
+    }
 
     #[test]
     #[ignore = "checks temporary global hotkey registrations on the Windows desktop"]
-    fn paused_shortcuts_release_keys_and_resume_with_latest_config() {
+    fn pause_releases_gesture_hotkeys_keeps_toggle_and_resumes_with_latest_config() {
         let dir = tempfile::tempdir().unwrap();
         let state = AppState::load(dir.path().join("config.toml")).unwrap();
         let keys = |key: &str| ["ctrl", "alt", "shift", key].map(String::from).to_vec();
@@ -273,20 +311,22 @@ mod tests {
             }
             result.is_ok()
         };
-        assert!(available(VK_F21) && available(VK_F22));
+        assert!(available(VK_F21) && available(VK_F22) && available(VK_F23));
         hotkey::start(|_| {});
         state.init_shortcuts().unwrap();
         state
             .update(|cfg| {
                 cfg.settings.toggle_hotkey = keys("f21");
+                add_hotkey_gesture(cfg).hotkey = keys("f22");
                 Ok(())
             })
             .unwrap();
-        assert!(!available(VK_F21));
+        assert!(!available(VK_F21) && !available(VK_F22));
 
-        let gestures_enabled = hook::is_enabled();
-        assert!(state.toggle_shortcuts_paused().unwrap());
-        assert!(available(VK_F21));
+        state.set_paused(true).unwrap();
+        assert!(state.paused() && !hook::is_enabled());
+        // 总开关仍占着，手势快捷键还给系统
+        assert!(!available(VK_F21) && available(VK_F22));
         assert!(
             state
                 .update(|cfg| {
@@ -297,15 +337,16 @@ mod tests {
         );
         state
             .update(|cfg| {
-                cfg.settings.toggle_hotkey = keys("f22");
+                cfg.settings.toggle_hotkey = keys("f23");
                 Ok(())
             })
             .unwrap();
-        assert!(available(VK_F22));
+        assert!(available(VK_F21) && available(VK_F22) && !available(VK_F23));
 
-        assert!(!state.toggle_shortcuts_paused().unwrap());
-        assert!(available(VK_F21) && !available(VK_F22));
-        assert_eq!(hook::is_enabled(), gestures_enabled);
-        assert!(state.toggle_shortcuts_paused().unwrap());
+        state.set_paused(false).unwrap();
+        assert!(!state.paused() && hook::is_enabled());
+        assert!(!available(VK_F22) && !available(VK_F23));
+        state.set_paused(true).unwrap();
+        state.set_paused(false).unwrap();
     }
 }

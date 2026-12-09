@@ -54,25 +54,20 @@ pub fn current() -> Lang {
 /// 条目顺序：[zh-CN, zh-TW, en]
 const TABLE: &[(&str, [&str; 3])] = &[
     ("tray.settings", ["设置", "設定", "Settings"]),
-    ("tray.enabled", ["启用手势", "啟用手勢", "Enable gestures"]),
-    ("tray.shortcutsPaused", ["暂停快捷键", "暫停快速鍵", "Pause hotkeys"]),
+    ("tray.pause", ["暂停手势和快捷键", "暫停手勢和快速鍵", "Pause gestures and hotkeys"]),
+    ("tray.pausedTip", ["已暂停", "已暫停", "Paused"]),
     ("tray.quit", ["退出", "結束", "Quit"]),
-    ("toast.gesturesOn", ["手势已启用", "手勢已啟用", "Gestures enabled"]),
-    ("toast.gesturesOff", ["手势已停用", "手勢已停用", "Gestures disabled"]),
-    ("toast.hotkeysPaused", ["快捷键已暂停", "快速鍵已暫停", "Hotkeys paused"]),
-    ("toast.hotkeysResumed", ["快捷键已恢复", "快速鍵已恢復", "Hotkeys resumed"]),
+    ("toast.paused", ["手势和快捷键已暂停", "手勢和快速鍵已暫停", "Gestures and hotkeys paused"]),
+    ("toast.resumed", ["手势和快捷键已恢复", "手勢和快速鍵已恢復", "Gestures and hotkeys resumed"]),
     (
-        "toast.hotkeysResumedBusy",
+        "toast.resumedBusy",
         [
-            "快捷键已恢复，以下组合键被占用：{}",
-            "快速鍵已恢復，以下組合鍵被佔用：{}",
-            "Hotkeys resumed, these combinations are in use: {}",
+            "已恢复，以下快捷键被占用：{}",
+            "已恢復，以下快速鍵被佔用：{}",
+            "Resumed, these hotkeys are in use: {}",
         ],
     ),
-    (
-        "toast.hotkeysToggleFailed",
-        ["切换快捷键暂停状态失败", "切換快速鍵暫停狀態失敗", "Failed to toggle hotkey pause"],
-    ),
+    ("toast.toggleFailed", ["切换暂停状态时快捷键更新失败", "切換暫停狀態時快速鍵更新失敗", "Failed to update hotkeys while toggling pause"]),
     ("listSep", ["、", "、", ", "]),
 ];
 
