@@ -1,0 +1,14 @@
+{
+  "id": "actions-screenshot",
+  "doc": "actions/screenshot",
+  "title": { "zh-CN": "区域截图", "zh-TW": "區域截圖", "en": "Region Screenshot" },
+  "steps": [
+    { "shot": "act-shot", "focus": ["pane"], "ring": "tile", "text": { "zh-CN": "在「执行动作」里点「截图」", "zh-TW": "在「執行動作」裡點「截圖」", "en": "Select Screenshot in the action grid" } },
+    { "shot": "act-shot", "focus": ["pane"], "ring": "record", "text": { "zh-CN": "设置触发方式，例如一个鼠标手势", "zh-TW": "設定觸發方式，例如一個滑鼠手勢", "en": "Set a trigger, such as a mouse gesture" } },
+    { "shot": "act-shot", "focus": ["pane"], "ring": "recordKeys", "click": "recordKeys", "text": { "zh-CN": "或者在「快捷键」里录一个 F1", "zh-TW": "或者在「快速鍵」裡錄一個 F1", "en": "Or set a hotkey like F1" } },
+    { "shot": "act-shot-key", "focus": ["pane"], "ring": "fireMode", "text": { "zh-CN": "截图动作固定为松手后执行", "zh-TW": "截圖動作固定為放開後執行", "en": "The action always runs after you release the trigger" } },
+    { "shot": "act-shot-key", "focus": ["pane"], "ring": "save", "click": "save", "text": { "zh-CN": "点「保存」，触发一次试试", "zh-TW": "點「儲存」，觸發一次試試", "en": "Click Save, then try the trigger" } },
+    { "demo": "capture-select", "text": { "zh-CN": "拖选区域，或者单击吸附窗口和界面元素", "zh-TW": "拖曳選取區域，或單擊吸附視窗和介面元件", "en": "Drag to select, or click a highlighted element" } },
+    { "demo": "capture-pin", "text": { "zh-CN": "按 Ctrl+T 贴到屏幕", "zh-TW": "按 Ctrl+T 貼到螢幕", "en": "Press Ctrl+T to pin it to the screen" } }
+  ]
+}

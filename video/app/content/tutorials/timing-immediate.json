@@ -1,0 +1,13 @@
+{
+  "id": "timing-immediate",
+  "doc": "timing/immediate",
+  "title": { "zh-CN": "马上执行", "zh-TW": "馬上執行", "en": "Run on Match" },
+  "steps": [
+    { "shot": "main", "ring": "add", "click": "add", "text": { "zh-CN": "选中配置组，新增或编辑一条手势", "zh-TW": "選取設定組，新增或編輯一條手勢", "en": "Choose a profile and create or edit a gesture" } },
+    { "shot": "act-hotkey-set", "focus": ["pane"], "ring": "tile", "text": { "zh-CN": "录制好轨迹，选好动作", "zh-TW": "錄製好軌跡，選好動作", "en": "Record a stroke and choose an action" } },
+    { "shot": "tim-release", "focus": ["pane"], "ring": "fire-Immediate", "click": "fire-Immediate", "text": { "zh-CN": "在「执行时机」里点「画到即执行」", "zh-TW": "在「執行時機」裡點「畫到即執行」", "en": "Set the timing to Run on match" } },
+    { "shot": "tim-immediate", "focus": ["pane"], "ring": "save", "click": "save", "text": { "zh-CN": "点「保存」", "zh-TW": "點「儲存」", "en": "Save the gesture" } },
+    { "demo": "draw-close-tab", "text": { "zh-CN": "画到足够相似的一刻，动作就会执行", "zh-TW": "畫到足夠相似的一刻，動作就會執行", "en": "The action runs as soon as the shape matches" } },
+    { "shot": "act-shot", "focus": ["pane"], "ring": "fireMode", "text": { "zh-CN": "截图、贴图、录屏、AI 动作固定松手后执行", "zh-TW": "截圖、貼圖、螢幕錄影、AI 動作固定放開後執行", "en": "Screenshot, pin, recording, and AI actions run on release" } }
+  ]
+}

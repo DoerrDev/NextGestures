@@ -1,0 +1,187 @@
+{
+ "solid": [
+  "实线",
+  "實線",
+  "solid"
+ ],
+ "comet": [
+  "彗星",
+  "彗星",
+  "comet"
+ ],
+ "blade": [
+  "刀光",
+  "刀光",
+  "blade"
+ ],
+ "branch": [
+  "樱枝",
+  "櫻枝",
+  "cherry branch"
+ ],
+ "petalstorm": [
+  "花吹雪",
+  "花吹雪",
+  "petal storm"
+ ],
+ "brush": [
+  "毛笔",
+  "毛筆",
+  "calligraphy brush"
+ ],
+ "wash": [
+  "晕染",
+  "暈染",
+  "ink wash"
+ ],
+ "nib": [
+  "硬笔",
+  "硬筆",
+  "broad nib"
+ ],
+ "drybrush": [
+  "飞白",
+  "飛白",
+  "dry brush"
+ ],
+ "ember": [
+  "余烬",
+  "餘燼",
+  "embers"
+ ],
+ "lightning": [
+  "电弧",
+  "電弧",
+  "lightning"
+ ],
+ "echo": [
+  "残影",
+  "殘影",
+  "echo"
+ ],
+ "wake": [
+  "航迹",
+  "航跡",
+  "wake"
+ ],
+ "galaxy": [
+  "星河",
+  "星河",
+  "milky way"
+ ],
+ "constellation": [
+  "星座",
+  "星座",
+  "constellation"
+ ],
+ "tube": [
+  "霓虹",
+  "霓虹",
+  "neon tube"
+ ],
+ "dual": [
+  "双管霓虹",
+  "雙管霓虹",
+  "dual neon"
+ ],
+ "fiber": [
+  "流光",
+  "流光",
+  "optical fiber"
+ ],
+ "aurora": [
+  "极光",
+  "極光",
+  "aurora"
+ ],
+ "cutter": [
+  "激光",
+  "雷射",
+  "laser cutter"
+ ],
+ "holo": [
+  "全息",
+  "全像",
+  "hologram"
+ ],
+ "pixel": [
+  "像素",
+  "像素",
+  "pixel"
+ ],
+ "blocks": [
+  "积木",
+  "積木",
+  "blocks"
+ ],
+ "ribbon": [
+  "丝带",
+  "絲帶",
+  "ribbon"
+ ],
+ "lightpaint": [
+  "光绘",
+  "光繪",
+  "light painting"
+ ],
+ "mist": [
+  "晨雾",
+  "晨霧",
+  "mist"
+ ],
+ "sketch": [
+  "素描",
+  "素描",
+  "sketch"
+ ],
+ "dust": [
+  "流沙",
+  "流沙",
+  "dust"
+ ],
+ "vine": [
+  "藤蔓",
+  "藤蔓",
+  "vine"
+ ],
+ "firefly": [
+  "萤火",
+  "螢火",
+  "fireflies"
+ ],
+ "flame": [
+  "火焰",
+  "火焰",
+  "flame"
+ ],
+ "smoke": [
+  "轻烟",
+  "輕煙",
+  "smoke"
+ ],
+ "haze": [
+  "风雾",
+  "風霧",
+  "haze"
+ ],
+ "dawn": [
+  "晨光雾",
+  "晨光霧",
+  "dawn mist"
+ ],
+ "bubble": [
+  "气泡",
+  "氣泡",
+  "bubbles"
+ ],
+ "raindrop": [
+  "雨珠",
+  "雨珠",
+  "raindrop"
+ ],
+ "waterfilm": [
+  "水膜",
+  "水膜",
+  "water film"
+ ]
+}

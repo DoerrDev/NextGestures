@@ -1,0 +1,785 @@
+{
+ "video": "promo-c",
+ "lang": "en",
+ "voice": "en-US-AndrewNeural",
+ "scenes": [
+  {
+   "id": "hook",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/hook-1.mp3",
+     "text": "How many times a day do you drag your mouse into a corner of the screen?",
+     "dur": 3.432,
+     "subs": [
+      {
+       "text": "How many times a day do you drag your mouse into a corner of the screen?",
+       "start": 0.1,
+       "end": 3.432
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/hook-2.mp3",
+     "text": "Close a tab. Hit Back. Dig through the Start menu. Try to remember that long keyboard shortcut.",
+     "dur": 6.072,
+     "subs": [
+      {
+       "text": "Close a tab. Hit Back.",
+       "start": 0.1,
+       "end": 2.057
+      },
+      {
+       "text": "Dig through the Start menu.",
+       "start": 2.057,
+       "end": 3.56
+      },
+      {
+       "text": "Try to remember that long keyboard shortcut.",
+       "start": 3.56,
+       "end": 6.072
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/hook-3.mp3",
+     "text": "Or: hold the right button, draw one stroke, and you're done.",
+     "dur": 4.056,
+     "subs": [
+      {
+       "text": "Or:",
+       "start": 0.1,
+       "end": 0.905
+      },
+      {
+       "text": "hold the right button,",
+       "start": 0.905,
+       "end": 2.047
+      },
+      {
+       "text": "draw one stroke,",
+       "start": 2.047,
+       "end": 3.177
+      },
+      {
+       "text": "and you're done.",
+       "start": 3.177,
+       "end": 4.056
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reveal",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/reveal-1.mp3",
+     "text": "This is NextGestures, a free and open-source mouse gesture tool for Windows.",
+     "dur": 4.752,
+     "subs": [
+      {
+       "text": "This is NextGestures,",
+       "start": 0.1,
+       "end": 1.446
+      },
+      {
+       "text": "a free and open-source mouse gesture tool for Windows.",
+       "start": 1.446,
+       "end": 4.752
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/reveal-2.mp3",
+     "text": "It sits quietly in the tray. Whatever you draw, it does.",
+     "dur": 3.72,
+     "subs": [
+      {
+       "text": "It sits quietly in the tray.",
+       "start": 0.1,
+       "end": 1.865
+      },
+      {
+       "text": "Whatever you draw, it does.",
+       "start": 1.865,
+       "end": 3.72
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "basics",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/basics-1.mp3",
+     "text": "Draw left to go back. Draw right to go forward.",
+     "dur": 3.264,
+     "subs": [
+      {
+       "text": "Draw left to go back.",
+       "start": 0.1,
+       "end": 1.588
+      },
+      {
+       "text": "Draw right to go forward.",
+       "start": 1.588,
+       "end": 3.264
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/basics-2.mp3",
+     "text": "Down, then right, closes the tab. Up, then right, brings it back.",
+     "dur": 4.824,
+     "subs": [
+      {
+       "text": "Down, then right,",
+       "start": 0.1,
+       "end": 1.218
+      },
+      {
+       "text": "closes the tab. Up, then right,",
+       "start": 1.218,
+       "end": 3.836
+      },
+      {
+       "text": "brings it back.",
+       "start": 3.836,
+       "end": 4.824
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/basics-3.mp3",
+     "text": "The things you do all day become a single stroke, and your hand never has to leave where it is.",
+     "dur": 4.872,
+     "subs": [
+      {
+       "text": "The things you do all day become a single stroke,",
+       "start": 0.1,
+       "end": 2.672
+      },
+      {
+       "text": "and your hand never has to leave where it is.",
+       "start": 2.672,
+       "end": 4.872
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/basics-4.mp3",
+     "text": "Didn't draw it quite right? It tells you on screen which gesture was closest.",
+     "dur": 4.272,
+     "subs": [
+      {
+       "text": "Didn't draw it quite right?",
+       "start": 0.1,
+       "end": 1.576
+      },
+      {
+       "text": "It tells you on screen which gesture was closest.",
+       "start": 1.576,
+       "end": 4.272
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "create",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/create-1.mp3",
+     "text": "Adding your own gesture takes about thirty seconds.",
+     "dur": 2.808,
+     "subs": [
+      {
+       "text": "Adding your own gesture takes about thirty seconds.",
+       "start": 0.1,
+       "end": 2.808
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/create-2.mp3",
+     "text": "Click New Gesture, click Record, and draw an N anywhere on the screen.",
+     "dur": 4.152,
+     "subs": [
+      {
+       "text": "Click New Gesture, click Record,",
+       "start": 0.1,
+       "end": 2.083
+      },
+      {
+       "text": "and draw an N anywhere on the screen.",
+       "start": 2.083,
+       "end": 4.152
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/create-3.mp3",
+     "text": "For the action, pick Launch app, search for Notepad, and save.",
+     "dur": 4.128,
+     "subs": [
+      {
+       "text": "For the action,",
+       "start": 0.1,
+       "end": 1.122
+      },
+      {
+       "text": "pick Launch app,",
+       "start": 1.122,
+       "end": 2.167
+      },
+      {
+       "text": "search for Notepad, and save.",
+       "start": 2.167,
+       "end": 4.128
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/create-4.mp3",
+     "text": "Back on the desktop, draw an N, and Notepad opens.",
+     "dur": 3.648,
+     "subs": [
+      {
+       "text": "Back on the desktop, draw an N,",
+       "start": 0.1,
+       "end": 2.276
+      },
+      {
+       "text": "and Notepad opens.",
+       "start": 2.276,
+       "end": 3.648
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "actions",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/actions-1.mp3",
+     "text": "And a gesture can do a lot more than press a shortcut.",
+     "dur": 3.12,
+     "subs": [
+      {
+       "text": "And a gesture can do a lot more than press a shortcut.",
+       "start": 0.1,
+       "end": 3.12
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/actions-2.mp3",
+     "text": "It can type a whole key sequence, open a website, or search for the text you selected.",
+     "dur": 4.704,
+     "subs": [
+      {
+       "text": "It can type a whole key sequence,",
+       "start": 0.1,
+       "end": 1.927
+      },
+      {
+       "text": "open a website,",
+       "start": 1.927,
+       "end": 2.925
+      },
+      {
+       "text": "or search for the text you selected.",
+       "start": 2.925,
+       "end": 4.704
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/actions-3.mp3",
+     "text": "It can send an HTTP request to your own service, saving the selection straight into your notes.",
+     "dur": 5.4,
+     "subs": [
+      {
+       "text": "It can send an HTTP request to your own service,",
+       "start": 0.1,
+       "end": 3.153
+      },
+      {
+       "text": "saving the selection straight into your notes.",
+       "start": 3.153,
+       "end": 5.4
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/actions-4.mp3",
+     "text": "Screenshots, pinned images and screen recordings are one stroke away, too.",
+     "dur": 4.56,
+     "subs": [
+      {
+       "text": "Screenshots,",
+       "start": 0.1,
+       "end": 1.098
+      },
+      {
+       "text": "pinned images and screen recordings are one stroke away,",
+       "start": 1.098,
+       "end": 3.826
+      },
+      {
+       "text": "too.",
+       "start": 3.826,
+       "end": 4.56
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "triggers",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/triggers-1.mp3",
+     "text": "Strokes aren't the only way to trigger them.",
+     "dur": 2.256,
+     "subs": [
+      {
+       "text": "Strokes aren't the only way to trigger them.",
+       "start": 0.1,
+       "end": 2.256
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/triggers-2.mp3",
+     "text": "Push the mouse into the top-right corner and pause: there's the desktop.",
+     "dur": 3.984,
+     "subs": [
+      {
+       "text": "Push the mouse into the top-right corner and pause:",
+       "start": 0.1,
+       "end": 2.828
+      },
+      {
+       "text": "there's the desktop.",
+       "start": 2.828,
+       "end": 3.984
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/triggers-3.mp3",
+     "text": "Scroll the wheel along the left edge to flip through browser tabs.",
+     "dur": 3.36,
+     "subs": [
+      {
+       "text": "Scroll the wheel along the left edge to flip through browser tabs.",
+       "start": 0.1,
+       "end": 3.36
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/triggers-4.mp3",
+     "text": "Middle button, side buttons, right button plus wheel, global hotkeys: mix them however you like.",
+     "dur": 6.312,
+     "subs": [
+      {
+       "text": "Middle button, side buttons,",
+       "start": 0.1,
+       "end": 2.155
+      },
+      {
+       "text": "right button plus wheel,",
+       "start": 2.155,
+       "end": 3.501
+      },
+      {
+       "text": "global hotkeys:",
+       "start": 3.501,
+       "end": 4.739
+      },
+      {
+       "text": "mix them however you like.",
+       "start": 4.739,
+       "end": 6.312
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "apps",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/apps-1.mp3",
+     "text": "The same gesture can do different things in different apps.",
+     "dur": 3.072,
+     "subs": [
+      {
+       "text": "The same gesture can do different things in different apps.",
+       "start": 0.1,
+       "end": 3.072
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/apps-2.mp3",
+     "text": "Draw left in the browser to go back. In Photoshop, the same stroke is Undo.",
+     "dur": 4.872,
+     "subs": [
+      {
+       "text": "Draw left in the browser to go back.",
+       "start": 0.1,
+       "end": 2.274
+      },
+      {
+       "text": "In Photoshop,",
+       "start": 2.274,
+       "end": 3.283
+      },
+      {
+       "text": "the same stroke is Undo.",
+       "start": 3.283,
+       "end": 4.872
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/apps-3.mp3",
+     "text": "When you're gaming, set the game to Use the app's own gestures, and the right button belongs to the game again.",
+     "dur": 5.448,
+     "subs": [
+      {
+       "text": "When you're gaming,",
+       "start": 0.1,
+       "end": 1.05
+      },
+      {
+       "text": "set the game to Use the app's own gestures,",
+       "start": 1.05,
+       "end": 3.189
+      },
+      {
+       "text": "and the right button belongs to the game again.",
+       "start": 3.189,
+       "end": 5.448
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/apps-4.mp3",
+     "text": "And when you have lots of gestures, the Map view lays every direction out on one page, so you can see what's still free.",
+     "dur": 6.312,
+     "subs": [
+      {
+       "text": "And when you have lots of gestures,",
+       "start": 0.1,
+       "end": 1.783
+      },
+      {
+       "text": "the Map view lays every direction out on one page,",
+       "start": 1.783,
+       "end": 4.595
+      },
+      {
+       "text": "so you can see what's still free.",
+       "start": 4.595,
+       "end": 6.312
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ai",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/ai-1.mp3",
+     "text": "Now for the most interesting part: AI actions.",
+     "dur": 3.168,
+     "subs": [
+      {
+       "text": "Now for the most interesting part: AI actions.",
+       "start": 0.1,
+       "end": 3.168
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/ai-2.mp3",
+     "text": "Select a paragraph in another language, draw a stroke, and the translation pops up right next to it.",
+     "dur": 5.544,
+     "subs": [
+      {
+       "text": "Select a paragraph in another language,",
+       "start": 0.1,
+       "end": 2.191
+      },
+      {
+       "text": "draw a stroke,",
+       "start": 2.191,
+       "end": 3.225
+      },
+      {
+       "text": "and the translation pops up right next to it.",
+       "start": 3.225,
+       "end": 5.544
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/ai-3.mp3",
+     "text": "Select a rough draft, press a hotkey, and it becomes a polished work email, replacing the original in place.",
+     "dur": 6.6,
+     "subs": [
+      {
+       "text": "Select a rough draft,",
+       "start": 0.1,
+       "end": 1.47
+      },
+      {
+       "text": "press a hotkey,",
+       "start": 1.47,
+       "end": 2.66
+      },
+      {
+       "text": "and it becomes a polished work email,",
+       "start": 2.66,
+       "end": 4.631
+      },
+      {
+       "text": "replacing the original in place.",
+       "start": 4.631,
+       "end": 6.6
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/ai-4.mp3",
+     "text": "Translate, polish, summarize, or write your own prompt. Any OpenAI-compatible service works.",
+     "dur": 6.72,
+     "subs": [
+      {
+       "text": "Translate, polish, summarize,",
+       "start": 0.1,
+       "end": 2.78
+      },
+      {
+       "text": "or write your own prompt.",
+       "start": 2.78,
+       "end": 4.112
+      },
+      {
+       "text": "Any OpenAI-compatible service works.",
+       "start": 4.112,
+       "end": 6.72
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "capture",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/capture-1.mp3",
+     "text": "The screenshot tool is always close at hand.",
+     "dur": 2.832,
+     "subs": [
+      {
+       "text": "The screenshot tool is always close at hand.",
+       "start": 0.1,
+       "end": 2.832
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/capture-2.mp3",
+     "text": "Select an area, add boxes, arrows or pixelation, then pin it on top of everything while you code or fill in a form.",
+     "dur": 7.056,
+     "subs": [
+      {
+       "text": "Select an area, add boxes,",
+       "start": 0.1,
+       "end": 2.3
+      },
+      {
+       "text": "arrows or pixelation,",
+       "start": 2.3,
+       "end": 3.598
+      },
+      {
+       "text": "then pin it on top of everything while you code or fill in a form.",
+       "start": 3.598,
+       "end": 7.056
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/capture-3.mp3",
+     "text": "Need to show how something works? Record the screen straight to MP4 or GIF.",
+     "dur": 4.776,
+     "subs": [
+      {
+       "text": "Need to show how something works?",
+       "start": 0.1,
+       "end": 1.829
+      },
+      {
+       "text": "Record the screen straight to MP4 or GIF.",
+       "start": 1.829,
+       "end": 4.776
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "looks",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/looks-1.mp3",
+     "text": "It can look good, too.",
+     "dur": 1.872,
+     "subs": [
+      {
+       "text": "It can look good, too.",
+       "start": 0.1,
+       "end": 1.872
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/looks-2.mp3",
+     "text": "Over thirty trail brushes, over thirty skins, from quiet porcelain, to retro amber.",
+     "dur": 5.496,
+     "subs": [
+      {
+       "text": "Over thirty trail brushes,",
+       "start": 0.1,
+       "end": 1.771
+      },
+      {
+       "text": "over thirty skins,",
+       "start": 1.771,
+       "end": 2.997
+      },
+      {
+       "text": "from quiet porcelain,",
+       "start": 2.997,
+       "end": 4.295
+      },
+      {
+       "text": "to retro amber.",
+       "start": 4.295,
+       "end": 5.496
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/looks-3.mp3",
+     "text": "And if none of them feel right, you can write your own skin in CSS.",
+     "dur": 3.792,
+     "subs": [
+      {
+       "text": "And if none of them feel right,",
+       "start": 0.1,
+       "end": 1.47
+      },
+      {
+       "text": "you can write your own skin in CSS.",
+       "start": 1.47,
+       "end": 3.792
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "onboarding",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/onboarding-1.mp3",
+     "text": "The first time you open it, a five-minute tutorial",
+     "dur": 3.12,
+     "subs": [
+      {
+       "text": "The first time you open it,",
+       "start": 0.1,
+       "end": 1.675
+      },
+      {
+       "text": "a five-minute tutorial",
+       "start": 1.675,
+       "end": 3.12
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/onboarding-2.mp3",
+     "text": "walks you through the real interface, step by step, until you've drawn your first gesture.",
+     "dur": 4.848,
+     "subs": [
+      {
+       "text": "walks you through the real interface,",
+       "start": 0.1,
+       "end": 1.819
+      },
+      {
+       "text": "step by step,",
+       "start": 1.819,
+       "end": 2.876
+      },
+      {
+       "text": "until you've drawn your first gesture.",
+       "start": 2.876,
+       "end": 4.848
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "outro",
+   "lines": [
+    {
+     "src": "vo/promo-c/en/outro-1.mp3",
+     "text": "NextGestures. Hold the right button, draw one stroke.",
+     "dur": 3.672,
+     "subs": [
+      {
+       "text": "NextGestures.",
+       "start": 0.1,
+       "end": 1.324
+      },
+      {
+       "text": "Hold the right button,",
+       "start": 1.324,
+       "end": 2.49
+      },
+      {
+       "text": "draw one stroke.",
+       "start": 2.49,
+       "end": 3.672
+      }
+     ]
+    },
+    {
+     "src": "vo/promo-c/en/outro-2.mp3",
+     "text": "The download link and the docs are in the post.",
+     "dur": 2.64,
+     "subs": [
+      {
+       "text": "The download link and the docs are in the post.",
+       "start": 0.1,
+       "end": 2.64
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

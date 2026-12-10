@@ -1,0 +1,13 @@
+{
+  "id": "settings-feedback",
+  "doc": "settings/feedback",
+  "title": { "zh-CN": "快速反馈", "zh-TW": "快速回饋", "en": "Quick Feedback" },
+  "steps": [
+    { "shot": "fb-help", "ring": "author", "click": "author", "text": { "zh-CN": "打开快速反馈", "zh-TW": "開啟快速回饋", "en": "Open Quick Feedback" } },
+    { "shot": "fb-filled", "focus": ["form"], "ring": "nickname", "text": { "zh-CN": "在「昵称」中填写你的称呼，例如「张哥」", "zh-TW": "在「暱稱」中填寫你的稱呼，例如「張哥」", "en": "Enter a nickname, such as Alex" } },
+    { "shot": "fb-filled", "focus": ["form"], "ring": "message", "text": { "zh-CN": "在「新消息」框中写下需求或问题", "zh-TW": "在「新訊息」框中寫下需求或問題", "en": "Enter your question or suggestion under New message" } },
+    { "shot": "fb-filled", "focus": ["form"], "ring": "send", "click": "send", "text": { "zh-CN": "点「发送反馈」，或按 Ctrl+Enter", "zh-TW": "點「傳送意見回饋」，或按 Ctrl+Enter", "en": "Click Send feedback or press Ctrl+Enter" } },
+    { "shot": "fb-sent", "focus": ["form"], "ring": "sent", "text": { "zh-CN": "发送成功后，消息出现在「对话记录」里", "zh-TW": "傳送成功後，訊息出現在「對話記錄」裡", "en": "Once sent, your message appears in the conversation" } },
+    { "shot": "fb-sent", "focus": ["form"], "ring": "history", "text": { "zh-CN": "对话记录每隔几秒自动更新一次", "zh-TW": "對話記錄每隔幾秒自動更新一次", "en": "The conversation refreshes every few seconds" } }
+  ]
+}

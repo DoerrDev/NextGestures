@@ -1,0 +1,15 @@
+{
+  "id": "triggers-gesture",
+  "doc": "triggers/gesture",
+  "title": { "zh-CN": "手势触发", "zh-TW": "手勢觸發", "en": "Mouse Stroke Triggers" },
+  "steps": [
+    { "shot": "main", "ring": "add", "click": "add", "text": { "zh-CN": "选中配置组，点「新增手势」", "zh-TW": "選取設定組，點「新增手勢」", "en": "Select a profile and click New Gesture" } },
+    { "shot": "new-empty", "focus": ["pane"], "ring": "recordButton", "click": "recordButton", "text": { "zh-CN": "在「鼠标轨迹」点「录制」", "zh-TW": "在「滑鼠軌跡」點「錄製」", "en": "Under Mouse stroke, click Record" } },
+    { "shot": "new-recording", "focus": ["record"], "ring": "record", "text": { "zh-CN": "按住触发键画出轨迹，然后松开", "zh-TW": "按住觸發鍵畫出軌跡，然後放開", "en": "Hold a trigger button, draw the stroke, and release" } },
+    { "shot": "new-recorded", "focus": ["pane"], "ring": "hold", "text": { "zh-CN": "「按住」一栏会自动选中录到的按键", "zh-TW": "「按住」一欄會自動選取錄到的按鍵", "en": "The Hold row selects the recorded button automatically" } },
+    { "shot": "new-recorded", "focus": ["pane"], "ring": "fireMode", "text": { "zh-CN": "选择「执行时机」", "zh-TW": "選擇「執行時機」", "en": "Choose the timing" } },
+    { "shot": "new-picked", "focus": ["pane"], "ring": "selection", "text": { "zh-CN": "在下方选一个动作", "zh-TW": "在下方選一個動作", "en": "Select an action" } },
+    { "shot": "new-picked", "focus": ["pane"], "ring": "save", "click": "save", "text": { "zh-CN": "点「保存」", "zh-TW": "點「儲存」", "en": "Click Save" } },
+    { "demo": "launch-notepad", "text": { "zh-CN": "回到任意窗口，画出同样的形状", "zh-TW": "回到任意視窗，畫出同樣的形狀", "en": "In another window, draw the shape again to test it" } }
+  ]
+}

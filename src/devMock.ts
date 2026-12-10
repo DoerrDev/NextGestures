@@ -68,7 +68,17 @@ const global: Profile = {
   ],
 }
 
-const config: Config = {
+/**
+ * 截图/录视频脚本可以在页面加载前设置 window.__NG_MOCK__，换成自己的示例数据（比如按界面语言给出手势名）。
+ * build 拿到和这里相同的构造函数，返回完整配置；apps 替换程序列表。
+ */
+type MockHooks = {
+  build?: (h: { g: typeof g; hk: typeof hk; edge: typeof edge; btn: typeof btn }) => Config
+  apps?: unknown[]
+}
+const hooks = (window as { __NG_MOCK__?: MockHooks }).__NG_MOCK__
+
+const config: Config = hooks?.build?.({ g, hk, edge, btn }) ?? {
   version: 1,
   settings: {
     trigger_buttons: ['Right', 'Middle', 'X1', 'X2'],
@@ -270,6 +280,7 @@ export function installDevMock() {
         case 'permission_status':
           return { required: false, accessibility: true, screen_capture: true, input_monitoring: true }
         case 'list_installed_apps':
+          if (hooks?.apps) return hooks.apps
           return [
             { id: 'ng', name: 'NextGestures', path: 'C:\\Program Files\\NextGestures\\NextGestures.exe', icon: null, profile_target: null },
             { id: 'yuque', name: '语雀', path: 'C:\\Users\\demo\\AppData\\Local\\Programs\\yuque\\语雀.exe', icon: null, profile_target: 'yuque.exe' },

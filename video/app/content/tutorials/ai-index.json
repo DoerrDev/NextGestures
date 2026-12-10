@@ -1,0 +1,16 @@
+{
+  "id": "ai-index",
+  "doc": "ai/index",
+  "title": { "zh-CN": "AI 动作：配置与使用", "zh-TW": "AI 動作：設定與使用", "en": "AI Actions: Setup and use" },
+  "steps": [
+    { "shot": "ai", "ring": "settings", "click": "settings", "text": { "zh-CN": "在「AI 动作」页点右上角的「模型设置」", "zh-TW": "在「AI 動作」頁點右上角的「模型設定」", "en": "Open AI Actions and click Model settings" } },
+    { "shot": "ai-service", "focus": ["panel"], "ring": "service", "text": { "zh-CN": "填写「OpenAI 兼容接口地址」", "zh-TW": "填寫「OpenAI 相容介面位址」", "en": "Enter the OpenAI-compatible API URL" } },
+    { "shot": "ai-service", "focus": ["panel"], "ring": "apiKey", "text": { "zh-CN": "「API 密钥」填服务商提供的密钥", "zh-TW": "「API 金鑰」填服務商提供的金鑰", "en": "Enter the API Key from your provider" } },
+    { "shot": "ai-service", "focus": ["panel"], "ring": "model", "text": { "zh-CN": "「模型」这一项必须填写", "zh-TW": "「模型」這一項必須填寫", "en": "Model is required" } },
+    { "shot": "ai-service", "focus": ["panel"], "ring": "save", "text": { "zh-CN": "点「保存」", "zh-TW": "點「儲存」", "en": "Click Save" } },
+    { "shot": "ai-mail", "focus": ["form"], "ring": "bind", "click": "bind", "text": { "zh-CN": "选中一个动作，点「保存并绑定手势」", "zh-TW": "選取一個動作，點「儲存並綁定手勢」", "en": "Select an action and click Save and bind gesture" } },
+    { "shot": "ai-bound", "focus": ["pane"], "ring": "recordButton", "text": { "zh-CN": "设置触发方式后保存即可", "zh-TW": "設定觸發方式後儲存即可", "en": "Set a trigger and save" } },
+    { "shot": "ai-bound-tile", "focus": ["pane"], "ring": "aiGroup", "text": { "zh-CN": "也可以在「AI 动作」分组中点击要绑定的动作", "zh-TW": "也可以在「AI 動作」分組中點擊要綁定的動作", "en": "Or select it from the AI actions group in the action grid" } },
+    { "demo": "ai-mail", "text": { "zh-CN": "在任意程序里选中文字，然后画手势", "zh-TW": "在任意程式裡選取文字，然後畫手勢", "en": "Select text in any app, then draw the gesture" } }
+  ]
+}

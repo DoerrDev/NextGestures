@@ -1,0 +1,15 @@
+{
+  "id": "actions-key-sequence",
+  "doc": "actions/key-sequence",
+  "title": { "zh-CN": "按键序列", "zh-TW": "按鍵序列", "en": "Key Sequence" },
+  "steps": [
+    { "shot": "act-seq", "focus": ["pane"], "ring": "tile", "text": { "zh-CN": "在「高级」分组里点「按键序列」", "zh-TW": "在「進階」分組裡點「按鍵序列」", "en": "Choose Sequence under Advanced" } },
+    { "shot": "act-seq", "focus": ["pane"], "ring": "seqRecord", "click": "seqRecord", "text": { "zh-CN": "点击「开始录制」", "zh-TW": "點擊「開始錄製」", "en": "Click Start recording" } },
+    { "shot": "act-seq-rec", "focus": ["pane"], "ring": "seqBox", "text": { "zh-CN": "在键盘上依次按下需要的按键", "zh-TW": "在鍵盤上依次按下需要的按鍵", "en": "Press the keys in order" } },
+    { "shot": "act-seq-rec", "focus": ["pane"], "ring": "seqBox", "text": { "zh-CN": "按下和松开的每一步都会实时出现在列表里", "zh-TW": "按下和放開的每一步都會實時出現在清單裡", "en": "Each press and release appears in the list as it happens" } },
+    { "shot": "act-seq-rec", "focus": ["pane"], "ring": "seqRecord", "click": "seqRecord", "text": { "zh-CN": "点击「停止录制」", "zh-TW": "點擊「停止錄製」", "en": "Click Stop recording" } },
+    { "shot": "act-seq-set", "focus": ["pane"], "ring": "seqTest", "click": "seqTest", "text": { "zh-CN": "点击「测试」", "zh-TW": "點擊「測試」", "en": "Click Test" } },
+    { "shot": "act-seq-test", "focus": ["pane"], "ring": "testHint", "text": { "zh-CN": "在倒计时结束前切换到目标窗口", "zh-TW": "在倒計時結束前切換到你想操作的視窗", "en": "Switch to the intended window before the countdown ends" } },
+    { "shot": "act-seq-test", "focus": ["pane"], "ring": "save", "text": { "zh-CN": "确认后点「保存」", "zh-TW": "確認後點「儲存」", "en": "After checking the result, click Save" } }
+  ]
+}

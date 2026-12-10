@@ -1,0 +1,12 @@
+{
+  "id": "profiles-global",
+  "doc": "profiles/global",
+  "title": { "zh-CN": "Global 配置组", "zh-TW": "Global 設定組", "en": "Global Profile" },
+  "steps": [
+    { "shot": "main", "ring": "prof-global", "text": { "zh-CN": "「全局」是配置组列表里固定的第一项", "zh-TW": "「全域」是設定組清單裡固定的第一項", "en": "Global is always the first profile in the sidebar" } },
+    { "shot": "main", "ring": "list", "text": { "zh-CN": "里面的手势和快捷键在所有程序中都能使用", "zh-TW": "裡面的手勢和快速鍵在所有程式中都能使用", "en": "Its gestures and hotkeys are available across apps" } },
+    { "shot": "main", "ring": "add", "text": { "zh-CN": "新增、编辑手势的方法与其他配置组相同", "zh-TW": "新增、編輯手勢的方法與其他設定組相同", "en": "Add and edit gestures in Global as in an app profile" } },
+    { "shot": "prof-chrome", "ring": "item", "text": { "zh-CN": "前台程序有配置组时，先在该组里找", "zh-TW": "前景程式有設定組時，先在該組裡找", "en": "When the foreground app has a profile, it is checked first" } },
+    { "shot": "prof-chrome", "ring": "list", "text": { "zh-CN": "没有匹配的手势时，才到 Global 里找", "zh-TW": "沒有匹配的手勢時，才到 Global 裡找", "en": "Global is checked if the app profile has no match" } }
+  ]
+}

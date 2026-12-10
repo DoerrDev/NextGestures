@@ -1,0 +1,15 @@
+{
+  "id": "triggers-wheel",
+  "doc": "triggers/wheel",
+  "title": { "zh-CN": "滚轮触发", "zh-TW": "滾輪觸發", "en": "Wheel Triggers" },
+  "steps": [
+    { "shot": "main", "ring": "add", "click": "add", "text": { "zh-CN": "选中配置组，点「新增手势」", "zh-TW": "選取設定組，點「新增手勢」", "en": "Select a profile and click New Gesture" } },
+    { "shot": "new-empty", "focus": ["pane"], "ring": "recordButton", "click": "recordButton", "text": { "zh-CN": "在「鼠标轨迹」点「录制」", "zh-TW": "在「滑鼠軌跡」點「錄製」", "en": "Under Mouse stroke, click Record" } },
+    { "shot": "trig-wheel", "focus": ["record"], "ring": "record", "text": { "zh-CN": "按住触发键滚动滚轮，然后松开触发键", "zh-TW": "按住觸發鍵捲動滾輪，然後放開觸發鍵", "en": "Hold a trigger button, scroll, and release the button" } },
+    { "shot": "trig-wheel", "focus": ["pane"], "ring": "extra", "text": { "zh-CN": "录制区会显示录到的滚轮方向", "zh-TW": "錄製區會顯示錄到的滾輪方向", "en": "Check the recorded wheel directions" } },
+    { "shot": "trig-wheel", "focus": ["pane"], "ring": "hold", "text": { "zh-CN": "确认「按住」一栏的按键", "zh-TW": "確認「按住」一欄的按鍵", "en": "Check the trigger button in the Hold row" } },
+    { "shot": "trig-wheel", "focus": ["pane"], "ring": "fireMode", "text": { "zh-CN": "执行时机默认「松开后」", "zh-TW": "執行時機預設「放開後」", "en": "On release runs the action when you release the button" } },
+    { "shot": "trig-wheel", "focus": ["pane"], "ring": "save", "click": "save", "text": { "zh-CN": "选择动作，点「保存」", "zh-TW": "選擇動作，點「儲存」", "en": "Choose an action and click Save" } },
+    { "demo": "edge-wheel-tabs", "text": { "zh-CN": "不想按键，也可以直接在屏幕边角滚", "zh-TW": "不想按鍵，也可以直接在螢幕邊角滾", "en": "To scroll without holding a button, use a screen edge" } }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ai-presets",
+  "doc": "ai/presets",
+  "title": { "zh-CN": "内置预设", "zh-TW": "內建預設", "en": "Built-in presets" },
+  "steps": [
+    { "shot": "ai", "ring": "list", "text": { "zh-CN": "预设放在「AI 动作」页的「我的动作」里", "zh-TW": "預設放在「AI 動作」頁的「我的動作」裡", "en": "Presets are under My actions on the AI Actions page" } },
+    { "shot": "ai", "ring": "item-ai-tr", "text": { "zh-CN": "「AI 翻译」：外文译成简体中文，中文译成英文", "zh-TW": "「AI 翻譯」：外文譯成簡體中文，中文譯成英文", "en": "AI Translation: Chinese to English, other text to Chinese" } },
+    { "demo": "ai-translate", "text": { "zh-CN": "结果显示在选区旁的卡片里，不会替换原文", "zh-TW": "結果顯示在選區旁的卡片裡，不會替換原文", "en": "The result appears in a card. The original stays in place" } },
+    { "shot": "ai", "ring": "item-ai-pol", "click": "item-ai-pol", "text": { "zh-CN": "「AI 润色」把英文改写成地道的英文", "zh-TW": "「AI 潤色」把英文改寫成地道的英文", "en": "AI Polishing rewrites English to sound natural" } },
+    { "shot": "ai-polish", "focus": ["form"], "ring": "resultMode", "text": { "zh-CN": "它会直接替换选中的原文", "zh-TW": "它會直接替換選取的原文", "en": "It replaces the selection with a more natural version" } },
+    { "shot": "ai-polish", "focus": ["form"], "ring": "notes", "text": { "zh-CN": "替换完成后，卡片会变成「修改说明」", "zh-TW": "替換完成後，卡片會變成「修改說明」", "en": "After the replacement, the card shows Edit notes" } }
+  ]
+}

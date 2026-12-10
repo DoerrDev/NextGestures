@@ -1,0 +1,13 @@
+{
+  "id": "timing-on-release",
+  "doc": "timing/on-release",
+  "title": { "zh-CN": "松手执行", "zh-TW": "放開執行", "en": "On Release" },
+  "steps": [
+    { "shot": "main", "ring": "add", "click": "add", "text": { "zh-CN": "新增或编辑手势", "zh-TW": "新增或編輯手勢", "en": "Add or edit a gesture" } },
+    { "shot": "tim-release", "focus": ["pane"], "ring": "fire-OnRelease", "text": { "zh-CN": "「执行时机」默认就是「松开后」，无需改动", "zh-TW": "「執行時機」預設就是「放開後」，無需改動", "en": "On release is the default timing. Keep it selected" } },
+    { "demo": "draw-close-tab", "text": { "zh-CN": "按住触发键画轨迹，画完松开", "zh-TW": "按住觸發鍵畫軌跡，畫完放開", "en": "Hold the trigger button, draw, and release" } },
+    { "demo": "miss-hint", "text": { "zh-CN": "画错了可以画到不匹配的轨迹再松开", "zh-TW": "畫錯了可以畫到不匹配的軌跡再放開", "en": "Wrong shape? Extend it until nothing matches, then release" } },
+    { "shot": "act-shot", "focus": ["pane"], "ring": "fireMode", "text": { "zh-CN": "截图等动作不能选「画到即执行」", "zh-TW": "截圖等動作不能選「畫到即執行」", "en": "Region screenshots run on release. Run on match is disabled" } },
+    { "shot": "tim-immediate", "focus": ["pane"], "ring": "fire-Immediate", "text": { "zh-CN": "追求速度时可选「画到即执行」", "zh-TW": "追求速度時可選「畫到即執行」", "en": "Use Run on match for distinct shapes that should run fast" } }
+  ]
+}

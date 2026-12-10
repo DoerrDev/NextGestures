@@ -1,0 +1,12 @@
+{
+  "id": "actions-record",
+  "doc": "actions/record",
+  "title": { "zh-CN": "区域录屏", "zh-TW": "區域螢幕錄影", "en": "Region Recording" },
+  "steps": [
+    { "shot": "act-record", "focus": ["pane"], "ring": "tile", "text": { "zh-CN": "在「执行动作」里点「录屏」", "zh-TW": "在「執行動作」裡點「螢幕錄影」", "en": "Choose Record in the action grid" } },
+    { "shot": "act-record", "focus": ["pane"], "ring": "record", "text": { "zh-CN": "设置触发方式", "zh-TW": "設定觸發方式", "en": "Set a trigger" } },
+    { "shot": "act-record", "focus": ["pane"], "ring": "fireMode", "text": { "zh-CN": "录屏动作固定为松手后执行", "zh-TW": "螢幕錄影動作固定為放開後執行", "en": "Recording always starts after you release the trigger" } },
+    { "shot": "act-record", "focus": ["pane"], "ring": "save", "click": "save", "text": { "zh-CN": "点「保存」", "zh-TW": "點「儲存」", "en": "Click Save" } },
+    { "demo": "capture-record", "text": { "zh-CN": "触发后拖选录制区域，点「开始录制」", "zh-TW": "觸發後拖曳選取錄製區域，點「開始錄影」", "en": "Trigger it, select a region, and click Start recording" } }
+  ]
+}

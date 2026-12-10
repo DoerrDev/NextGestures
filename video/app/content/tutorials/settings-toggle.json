@@ -1,0 +1,15 @@
+{
+  "id": "settings-toggle",
+  "doc": "settings/toggle",
+  "title": { "zh-CN": "开关手势与快捷键", "zh-TW": "開關手勢與快速鍵", "en": "Pause Gestures and Hotkeys" },
+  "steps": [
+    { "shot": "main", "ring": "power", "click": "power", "text": { "zh-CN": "左侧导航栏底部的「手势识别」开关", "zh-TW": "左側導覽列底部的「手勢辨識」開關", "en": "Use Gesture recognition at the bottom of the navigation" } },
+    { "shot": "toggle-off", "ring": "state", "text": { "zh-CN": "顶部显示「运行中」或「已暂停」", "zh-TW": "上方顯示「執行中」或「已暫停」", "en": "The sidebar shows whether gestures are running or paused" } },
+    { "shot": "toggle-off", "ring": "pausebar", "text": { "zh-CN": "关闭后，鼠标、滚轮、边角手势都不再拦截", "zh-TW": "關閉後，滑鼠、滾輪、邊角手勢都不再攔截", "en": "While paused, mouse buttons and the wheel work as usual" } },
+    { "shot": "set-general", "ring": "settingsNav", "text": { "zh-CN": "开关手势快捷键在「设置」里录制", "zh-TW": "開關手勢快速鍵在「設定」裡錄製", "en": "Record a gesture toggle hotkey in Settings" } },
+    { "shot": "set-general", "focus": ["panel"], "ring": "recordKeys", "click": "recordKeys", "text": { "zh-CN": "点「录制快捷键」，按下想用的组合键", "zh-TW": "點「錄製快速鍵」，按下想用的組合鍵", "en": "Click Record hotkey and enter a combination" } },
+    { "shot": "set-general-hotkey", "focus": ["panel"], "ring": "keysBox", "text": { "zh-CN": "设置会自动保存，在任意窗口按下试试", "zh-TW": "設定會自動儲存，在任意視窗按下試試", "en": "The setting saves automatically. Test it from another window" } },
+    { "shot": "set-general-hotkey", "focus": ["panel"], "ring": "clearKeys", "text": { "zh-CN": "旁边的「清除」可以取消这个快捷键", "zh-TW": "旁邊的「清除」可以取消這個快速鍵", "en": "Use Clear to remove it" } },
+    { "shot": "set-general", "focus": ["panel"], "ring": "autostart", "text": { "zh-CN": "勾选「开机自启动」，开机直接进入托盘", "zh-TW": "勾選「開機自動啟動」，開機直接進入系統匣", "en": "With Launch at startup, the app opens in the system tray" } }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "base": { "lead": 0.6, "gap": 0.45, "tail": 0.9 },
+  "scenes": {
+    "hook": { "lead": 0.3, "tail": 1.6, "after": { "1": 0.6 } },
+    "reveal": { "lead": 2.4, "tail": 1.2 },
+    "basics": { "lead": 1.4, "gap": 0.6, "after": { "2": 0.4 }, "tail": 1.6 },
+    "create": { "lead": 1.4, "tail": 1.6 },
+    "actions": { "lead": 1.4 },
+    "triggers": { "lead": 1.4, "tail": 1.2 },
+    "apps": { "lead": 1.4 },
+    "ai": { "lead": 1.4, "gap": 0.7, "tail": 2 },
+    "capture": { "lead": 1.4, "tail": 1.4 },
+    "looks": { "lead": 1.4, "tail": 2 },
+    "onboarding": { "lead": 0.8, "tail": 1.4 },
+    "outro": { "lead": 1.2, "tail": 3 }
+  }
+}

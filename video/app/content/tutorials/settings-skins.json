@@ -1,0 +1,16 @@
+{
+  "id": "settings-skins",
+  "doc": "settings/skins",
+  "title": { "zh-CN": "皮肤与自定义皮肤", "zh-TW": "佈景主題與自訂佈景主題", "en": "Skins and Custom Skins" },
+  "steps": [
+    { "shot": "skins-top", "focus": ["tabs", "panel"], "ring": "tab", "text": { "zh-CN": "点「设置」，在「个性化」下选「外观」", "zh-TW": "點「設定」，在「個人化」下選「外觀」", "en": "Open Settings › Personalization › Appearance" } },
+    { "shot": "skins-top", "focus": ["panel"], "ring": "enable", "text": { "zh-CN": "确认「启用皮肤」已打开", "zh-TW": "確認「啟用佈景」已開啟", "en": "Turn on Enable skin" } },
+    { "shot": "skins", "focus": ["gallery"], "ring": "swatch-noir-rain", "click": "swatch-noir-rain", "text": { "zh-CN": "在「预设皮肤」中点击一张卡片", "zh-TW": "在「預設佈景主題」中點擊一張卡片", "en": "Click a card under Built-in skins" } },
+    { "demo": "skins-marquee", "text": { "zh-CN": "切换皮肤后立即生效", "zh-TW": "切換佈景主題後立即生效", "en": "Skin changes apply immediately" } },
+    { "shot": "skins-top", "focus": ["panel"], "ring": "mode", "text": { "zh-CN": "在「明暗模式」中选择跟随系统、浅色或深色", "zh-TW": "在「明暗模式」中選擇跟隨系統、淺色或深色", "en": "Choose system, light, or dark mode" } },
+    { "demo": "brush-grid", "text": { "zh-CN": "有些皮肤会指定轨迹笔刷、颜色或余辉", "zh-TW": "有些佈景主題會指定軌跡筆刷、顏色或餘輝", "en": "Some skins set a trail brush or color or add an afterglow" } },
+    { "shot": "skins-mine", "focus": ["mine", "skinDir"], "ring": "openFolder", "text": { "zh-CN": "在「我的皮肤」点「打开文件夹」", "zh-TW": "在「我的佈景主題」點「開啟資料夾」", "en": "In My skins, click Open folder in the Skins folder row" } },
+    { "shot": "skins-mine", "focus": ["mine", "skinDir"], "ring": "aiDesign", "click": "aiDesign", "text": { "zh-CN": "在「我的皮肤」点击「用 AI 设计」", "zh-TW": "在「我的佈景主題」點擊「用 AI 設計」", "en": "Under My skins, click Design with AI" } },
+    { "shot": "skins-ai", "focus": ["aiPanel"], "ring": "copy", "text": { "zh-CN": "输入想要的风格，点击「复制提示词」", "zh-TW": "輸入想要的風格，點擊「複製提示詞」", "en": "Describe a style, then click Copy prompt" } }
+  ]
+}

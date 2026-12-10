@@ -1,0 +1,16 @@
+{
+  "id": "profiles-passthrough",
+  "doc": "profiles/passthrough",
+  "title": { "zh-CN": "交给程序自带手势", "zh-TW": "交給程式內建手勢", "en": "Use an App’s Own Gestures" },
+  "steps": [
+    { "shot": "main", "ring": "addProfile", "click": "addProfile", "text": { "zh-CN": "点侧栏中的「添加程序配置」", "zh-TW": "點側欄中的「新增程式設定」", "en": "Click Add program profile in the sidebar" } },
+    { "shot": "prof-add-picked", "focus": ["dialog"], "ring": "catalog", "text": { "zh-CN": "从「本地程序」中搜索并选择目标", "zh-TW": "從「本機程式」中搜尋並選擇目標", "en": "Select the app from the installed apps" } },
+    { "shot": "prof-add-picked", "focus": ["dialog"], "ring": "mode-passthrough", "click": "mode-passthrough", "text": { "zh-CN": "在「在这个程序里」选「交给程序自带手势」", "zh-TW": "在「在這個程式裡」選「交給程式內建手勢」", "en": "Under In this app, choose Use the app's own gestures" } },
+    { "shot": "prof-add-pass", "focus": ["dialog"], "ring": "save", "text": { "zh-CN": "点「保存」", "zh-TW": "點「儲存」", "en": "Click Save" } },
+    { "shot": "prof-menu", "ring": "menu-passthrough", "click": "menu-passthrough", "text": { "zh-CN": "已有配置组：点「…」，选「交给程序自带手势」", "zh-TW": "已有設定組：點「…」，選「交給程式內建手勢」", "en": "Or choose Use the app's own gestures in the … menu" } },
+    { "shot": "prof-pass-on", "ring": "ban", "text": { "zh-CN": "配置组名称旁出现禁止图标", "zh-TW": "設定組名稱旁出現禁止圖示", "en": "A blocked icon appears next to the profile" } },
+    { "shot": "prof-pass-on", "ring": "banner", "text": { "zh-CN": "手势清单变暗，上方显示提示", "zh-TW": "手勢清單變暗，上方顯示提示", "en": "The list is dimmed and a banner explains it" } },
+    { "demo": "game-passthrough", "text": { "zh-CN": "程序自己的手势和鼠标操作照常工作", "zh-TW": "程式自己的手勢和滑鼠操作照常工作", "en": "The app's own controls work as usual" } },
+    { "shot": "prof-pass-off", "ring": "item", "text": { "zh-CN": "点「…」选「使用 NextGestures」恢复", "zh-TW": "點「…」選「使用 NextGestures」恢復", "en": "To restore, open … and choose Use NextGestures" } }
+  ]
+}

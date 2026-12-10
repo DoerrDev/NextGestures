@@ -1,0 +1,15 @@
+{
+  "id": "triggers-middle-button",
+  "doc": "triggers/middle-button",
+  "title": { "zh-CN": "中键与侧键触发", "zh-TW": "中鍵與側鍵觸發", "en": "Middle and Side Button Triggers" },
+  "steps": [
+    { "shot": "trig-buttons", "ring": "tab", "text": { "zh-CN": "打开「设置」→「触发与识别」页", "zh-TW": "開啟「設定」→「觸發與辨識」頁", "en": "Open Settings › Trigger & recognition" } },
+    { "shot": "trig-buttons", "focus": ["triggerButtons"], "ring": "chip-Middle", "text": { "zh-CN": "确认已勾选「中键」（默认已勾选）", "zh-TW": "確認已勾選「中鍵」（預設已勾選）", "en": "The middle button is on by default" } },
+    { "shot": "trig-buttons", "focus": ["triggerButtons"], "ring": "chips", "text": { "zh-CN": "侧键需要自己勾选「侧键 1」或「侧键 2」", "zh-TW": "側鍵需要自己勾選「側鍵 1」或「側鍵 2」", "en": "Enable Side button 1 or Side button 2 manually" } },
+    { "shot": "main", "ring": "add", "click": "add", "text": { "zh-CN": "回到「手势」页，点「新增手势」", "zh-TW": "回到「手勢」頁，點「新增手勢」", "en": "Return to Gestures and click New Gesture" } },
+    { "shot": "new-empty", "focus": ["pane"], "ring": "recordButton", "click": "recordButton", "text": { "zh-CN": "在「鼠标轨迹」点「录制」", "zh-TW": "在「滑鼠軌跡」點「錄製」", "en": "Click Record under Mouse stroke" } },
+    { "shot": "trig-middle", "focus": ["pane"], "ring": "hold-Middle", "text": { "zh-CN": "按住中键画出轨迹，「按住」会自动选中", "zh-TW": "按住中鍵畫出軌跡，「按住」會自動選取", "en": "Hold the middle button and draw. The Hold row selects it" } },
+    { "shot": "trig-middle", "focus": ["pane"], "ring": "hold", "text": { "zh-CN": "也可以在「按住」一栏直接切换触发键", "zh-TW": "也可以在「按住」一欄直接切換觸發鍵", "en": "You can also change the trigger directly in the Hold row" } },
+    { "shot": "trig-middle-ready", "focus": ["pane"], "ring": "save", "text": { "zh-CN": "填写名称，选择动作，点「保存」", "zh-TW": "填寫名稱，選擇動作，點「儲存」", "en": "Enter a name, choose an action, and click Save" } }
+  ]
+}

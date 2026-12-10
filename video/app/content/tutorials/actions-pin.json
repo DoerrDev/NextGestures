@@ -1,0 +1,12 @@
+{
+  "id": "actions-pin",
+  "doc": "actions/pin",
+  "title": { "zh-CN": "贴图", "zh-TW": "貼圖", "en": "Pin" },
+  "steps": [
+    { "demo": "capture-select", "text": { "zh-CN": "在区域截图里框选一块区域", "zh-TW": "在區域截圖裡框選一塊區域", "en": "Select a region in a region screenshot" } },
+    { "demo": "capture-pin", "text": { "zh-CN": "按 Ctrl+T 或点「贴到屏幕」", "zh-TW": "按 Ctrl+T 或點「貼到螢幕」", "en": "Press Ctrl+T or click Pin to screen" } },
+    { "shot": "row-pin", "focus": ["pane"], "ring": "tile", "text": { "zh-CN": "也可以给一条手势选「贴图」动作", "zh-TW": "也可以給一條手勢選「貼圖」動作", "en": "Or assign the Pin action to a gesture" } },
+    { "shot": "row-pin", "focus": ["pane"], "ring": "hotkeyBox", "text": { "zh-CN": "例如绑定快捷键 F3", "zh-TW": "例如綁定快速鍵 F3", "en": "For example, use F3 as its trigger" } },
+    { "shot": "row-pin-note", "focus": ["pane"], "ring": "note", "text": { "zh-CN": "剪贴板没有变化时，依次恢复关闭过的贴图", "zh-TW": "剪貼簿沒有變化時，依次恢復關閉過的貼圖", "en": "With an unchanged clipboard, Pin restores closed pins" } }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "profiles-import-export",
+  "doc": "profiles/import-export",
+  "title": { "zh-CN": "导入与导出配置", "zh-TW": "匯入與匯出設定", "en": "Import and Export Configuration" },
+  "steps": [
+    { "shot": "io-menu", "focus": ["ioMore", "menu"], "ring": "menu-export", "click": "menu-export", "text": { "zh-CN": "点工具栏的「…」→「导出配置…」", "zh-TW": "點工具列的「…」→「匯出設定…」", "en": "Open … › Export config" } },
+    { "shot": "io-export", "focus": ["dialog"], "ring": "profiles", "text": { "zh-CN": "勾选要导出的配置组，默认全选", "zh-TW": "勾選要匯出的設定組，預設全選", "en": "Select profiles. All are selected by default" } },
+    { "shot": "io-export", "focus": ["dialog"], "ring": "extras", "text": { "zh-CN": "在「附带内容」里选择 AI 动作、应用设置", "zh-TW": "在「附帶內容」裡選擇 AI 動作、應用程式設定", "en": "Choose what to include under Also include" } },
+    { "shot": "io-export", "focus": ["dialog"], "ring": "exportButton", "text": { "zh-CN": "点「导出为 .toml…」，选择保存位置", "zh-TW": "點「匯出為 .toml…」，選擇儲存位置", "en": "Click Export as .toml… and choose a destination" } },
+    { "shot": "io-menu", "focus": ["ioMore", "menu"], "ring": "menu-import", "click": "menu-import", "text": { "zh-CN": "导入：点「…」→「导入配置…」", "zh-TW": "匯入：點「…」→「匯入設定…」", "en": "To import, open … › Import config" } },
+    { "shot": "io-import-empty", "focus": ["dialog"], "ring": "pickFile", "click": "pickFile", "text": { "zh-CN": "点「选择配置文件…」，选一个 .toml 文件", "zh-TW": "點「選擇設定檔…」，選一個 .toml 檔案", "en": "Click Choose a config file… and select a .toml file" } },
+    { "shot": "io-import", "focus": ["dialog"], "ring": "stats", "text": { "zh-CN": "窗口会显示文件来源和配置组、手势数量", "zh-TW": "視窗會顯示檔案來源和設定組、手勢數量", "en": "Review the source and the counts of profiles and gestures" } },
+    { "shot": "io-import", "focus": ["dialog"], "ring": "modes", "text": { "zh-CN": "选择遇到同名内容时的处理方式", "zh-TW": "選擇遇到同名內容時的處理方式", "en": "Choose how to handle matching names" } },
+    { "shot": "io-import", "focus": ["dialog"], "ring": "importButton", "text": { "zh-CN": "确认无误后点「导入」", "zh-TW": "確認無誤後點「匯入」", "en": "Review the result and click Import" } }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "actions-http-request",
+  "doc": "actions/http-request",
+  "title": { "zh-CN": "HTTP 请求", "zh-TW": "HTTP 請求", "en": "HTTP Request" },
+  "steps": [
+    { "shot": "act-http", "focus": ["pane"], "ring": "tile", "text": { "zh-CN": "在「高级」分组里点「HTTP 请求」", "zh-TW": "在「進階」分組裡點「HTTP 請求」", "en": "Select HTTP under Advanced" } },
+    { "shot": "act-http", "focus": ["pane"], "ring": "method", "text": { "zh-CN": "左侧选请求方法，默认 POST", "zh-TW": "左側選請求方法，預設 POST", "en": "Select the method on the left. The default is POST" } },
+    { "shot": "act-http-url", "focus": ["pane"], "ring": "url", "text": { "zh-CN": "右侧填写以 https:// 开头的地址", "zh-TW": "右側填寫以 https:// 開頭的位址", "en": "Enter an address starting with https:// on the right" } },
+    { "shot": "act-http-headers", "focus": ["pane"], "ring": "headers", "text": { "zh-CN": "点「添加请求头」，填写名称和值", "zh-TW": "點「新增請求標頭」，填寫名稱和值", "en": "Click Add Header, and enter a name and value" } },
+    { "shot": "act-http-body", "focus": ["pane"], "ring": "tab-body", "text": { "zh-CN": "「请求体」里填写要发送的内容", "zh-TW": "「請求本文」裡填寫要傳送的內容", "en": "In Body, enter the content you want to send" } },
+    { "shot": "act-http-body", "focus": ["pane"], "ring": "body", "text": { "zh-CN": "JSON 里用 {selection_json}", "zh-TW": "JSON 裡用 {selection_json}", "en": "Use {selection_json} inside a JSON string in the body" } },
+    { "shot": "act-http-resp", "focus": ["pane"], "ring": "panel", "text": { "zh-CN": "在「响应」页选择怎样处理返回的内容", "zh-TW": "在「回應」頁選擇怎樣處理回傳的內容", "en": "On the Response tab, choose how to handle the response" } },
+    { "shot": "act-http-resp", "focus": ["pane"], "ring": "save", "text": { "zh-CN": "点「测试」发送一次，再点「保存」", "zh-TW": "點「測試」傳送一次，再點「儲存」", "en": "Click Test to send a request once, then click Save" } }
+  ]
+}
