@@ -150,6 +150,7 @@ export function Sidebar(props: Props) {
       <div className="nav-scroll">
         <button
           type="button"
+          data-tour="navGestures"
           className={page === 'gestures' && compact ? 'nv on' : 'nv'}
           title={tip(`${t('navGestures')} · ${totalGestures}`)}
           aria-expanded={open}
@@ -168,7 +169,7 @@ export function Sidebar(props: Props) {
         </button>
 
         {open && (
-          <div className="nv-kids">
+          <div className="nv-kids" data-tour="profiles">
             {profiles.map((p, i) => (
               <div key={p.id}>
                 {i === 1 && <div className="nv-cap">{t('navProfileCap')}</div>}
@@ -206,7 +207,7 @@ export function Sidebar(props: Props) {
                 </div>
               </div>
             ))}
-            <button type="button" className="nv kid add" title={tip(t('addProfile'))} onClick={props.onAddProfile}>
+            <button type="button" data-tour="addProfile" className="nv kid add" title={tip(t('addProfile'))} onClick={props.onAddProfile}>
               <Plus size={16} strokeWidth={1.8} />
               <span className="lbl">{t('addProfileLong')}</span>
             </button>
@@ -229,6 +230,7 @@ export function Sidebar(props: Props) {
 
         <button
           type="button"
+          data-tour="helpNav"
           className={page === 'help' ? 'nv on' : 'nv'}
           title={tip(props.unread > 0 ? `${t('navHelp')} · ${props.unread} ${t('fbUnread')}` : t('navHelp'))}
           aria-current={page === 'help' ? 'page' : undefined}
@@ -240,6 +242,7 @@ export function Sidebar(props: Props) {
         </button>
         <button
           type="button"
+          data-tour="settingsNav"
           className={page === 'settings' ? 'nv on' : 'nv'}
           title={tip(t('settings'))}
           aria-current={page === 'settings' ? 'page' : undefined}
@@ -255,6 +258,7 @@ export function Sidebar(props: Props) {
           type="button"
           role="switch"
           aria-checked={props.enabled}
+          data-tour="power"
           className="nv"
           title={props.enabled ? t('masterPauseHint') : t('masterResumeHint')}
           onClick={props.onToggleEnabled}

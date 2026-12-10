@@ -501,7 +501,7 @@ export function App() {
   const listed = own.filter(matches)
 
   const viewSwitch = (
-    <div className="seg vsw" title={t('mainSwitchView')}>
+    <div className="seg vsw" data-tour="viewSwitch" title={t('mainSwitchView')}>
       {([['list', t('mainViewList'), List], ['map', t('mainViewMap'), MapIcon]] as const).map(([v, l, Icon]) => (
         <button key={v} type="button" className={view === v ? 'on' : ''}
           onClick={() => {
@@ -610,7 +610,7 @@ export function App() {
                   {t('mainCounts', { total: own.length, enabled: own.filter((g) => g.enabled).length })}
                 </small>
               </div>
-              <label className="search">
+              <label className="search" data-tour="searchBar">
                 <Search size={15} strokeWidth={2} />
                 <input ref={searchRef} type="text" value={query} placeholder={t('mainSearchPlaceholder')} autoComplete="off"
                   spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
@@ -652,7 +652,7 @@ export function App() {
             </div>
 
             {view === 'list' && (
-              <div className="filters">
+              <div className="filters" data-tour="filters">
                 {filters().map(([f, l]) => (
                   <button key={f} type="button" className={filter === f ? 'fchip on' : 'fchip'} onClick={() => setFilter(f)}>
                     {l}
@@ -667,7 +667,7 @@ export function App() {
                   </button>
                 )}
                 <span className="grow" />
-                <span className="legend">
+                <span className="legend" data-tour="legend">
                   {(['key', 'url', 'app', 'ai', 'tool'] as const).map((c) => (
                     <span key={c}>
                       <i style={{ background: CAT_COLOR[c] }} />
