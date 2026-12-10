@@ -35,8 +35,14 @@ lipo -archs "$app/Contents/MacOS/"* 2>&1 || true
 step "Gatekeeper assessment"
 run spctl --assess --type execute --verbose=4 "$app"
 
-step "notarization ticket (stapled)"
-run xcrun stapler validate "$target"
+# Tauri notarizes and staples the .app; the dmg wrapper itself is not stapled, which is fine
+# because Gatekeeper checks the app inside it.
+step "notarization ticket (stapled to the app)"
+run xcrun stapler validate "$app"
+if [[ "$target" == *.dmg ]]; then
+  step "dmg ticket (informational)"
+  xcrun stapler validate "$target" || echo "dmg not stapled (ok: the app inside is)"
+fi
 
 [ "$fail" -eq 0 ] && echo $'\nALL CHECKS PASSED' || echo $'\nSOME CHECKS FAILED (expected for unsigned/un-notarized builds)'
 exit "$fail"
