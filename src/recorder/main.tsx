@@ -41,7 +41,7 @@ const qualityOptions = (): { value: Quality; label: string }[] => [
 
 const KEYS_HOLD_MS = 1400
 
-// 录屏时叠在录制区域底部的按键显示：这个窗口会被录进画面
+// 录屏时叠在录制区域右上角的按键显示：这个窗口会被录进画面
 function KeysWindow() {
   const [keys, setKeys] = useState<string[]>([])
   useEffect(() => {

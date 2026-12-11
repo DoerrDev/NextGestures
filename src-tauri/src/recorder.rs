@@ -322,12 +322,13 @@ fn take_keys(id: u32) -> Option<keys::KeyListener> {
 
 fn keys_rect(area: &Area) -> Rect {
     let scale = area.monitor.css_scale;
-    let width = ((560.0 * scale).round() as i32).min(area.rect.w as i32 - (16.0 * scale) as i32).max(1);
+    let margin = (16.0 * scale).round() as i32;
+    let width = ((560.0 * scale).round() as i32).min(area.rect.w as i32 - margin).max(1);
     let height = ((72.0 * scale).round() as i32).min(area.rect.h as i32).max(1);
-    let bottom_gap = (24.0 * scale).round() as i32;
+    // 右上角
     Rect {
-        x: area.rect.x + (area.rect.w as i32 - width) / 2,
-        y: (area.rect.y + area.rect.h as i32 - height - bottom_gap).max(area.rect.y),
+        x: (area.rect.x + area.rect.w as i32 - width - margin / 2).max(area.rect.x),
+        y: area.rect.y + margin / 2,
         w: width as u32,
         h: height as u32,
     }

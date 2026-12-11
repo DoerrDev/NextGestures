@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "native-ui",
   "description": "截图、贴图、录屏、结果卡片和托盘菜单窗口",
-  "windows": ["capture-*", "pin-*", "rec-toolbar", "rec-border", "rec-toolbar-*", "rec-border-*", "card", "card-*", "tray-menu"],
+  "windows": ["capture-*", "pin-*", "rec-toolbar", "rec-border", "rec-toolbar-*", "rec-border-*", "rec-keys-*", "card", "card-*", "tray-menu"],
   "permissions": ["core:event:default", "core:window:allow-start-dragging"]
 }
