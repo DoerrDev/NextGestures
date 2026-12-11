@@ -21,6 +21,7 @@ unsafe extern "C" {
         output_width: u32,
         output_height: u32,
         fps: u32,
+        shows_cursor: bool,
         excluded_windows: *const u32,
         error: *mut c_char,
     ) -> *mut c_void;
@@ -101,6 +102,7 @@ impl Capture {
                 spec.out_w,
                 spec.out_h,
                 spec.fps,
+                spec.cursor,
                 spec.exclude.as_ptr(),
                 error.as_mut_ptr(),
             )

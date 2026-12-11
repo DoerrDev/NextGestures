@@ -64,6 +64,11 @@ pub(super) struct CaptureSpec {
     pub out_h: u32,
     pub fps: u32,
     pub bitrate: u32,
+    /// 把鼠标指针录进画面
+    pub cursor: bool,
+    /// 录制系统声音（仅 Windows）
+    #[cfg(windows)]
+    pub audio: bool,
 }
 
 impl CaptureSpec {
@@ -89,6 +94,9 @@ impl CaptureSpec {
             out_h,
             fps,
             bitrate: quality.bitrate(out_w, out_h, fps),
+            cursor: false,
+            #[cfg(windows)]
+            audio: false,
         })
     }
 }

@@ -110,7 +110,7 @@ static SCShareableContent *shareable_content(char *error) API_AVAILABLE(macos(12
 }
 
 void *ng_capture_start(uint32_t display_id, int32_t x, int32_t y, uint32_t width, uint32_t height,
-                       uint32_t out_width, uint32_t out_height, uint32_t fps,
+                       uint32_t out_width, uint32_t out_height, uint32_t fps, bool shows_cursor,
                        const uint32_t *excluded, char *error) {
     @autoreleasepool {
         if (@available(macOS 12.3, *)) {
@@ -156,7 +156,7 @@ void *ng_capture_start(uint32_t display_id, int32_t x, int32_t y, uint32_t width
             config.pixelFormat = kCVPixelFormatType_32BGRA;
             config.minimumFrameInterval = CMTimeMake(1, (int32_t)fps);
             config.queueDepth = 3;
-            config.showsCursor = NO;
+            config.showsCursor = shows_cursor;
             if (@available(macOS 13.0, *)) config.capturesAudio = NO;
             if (@available(macOS 14.0, *)) config.preservesAspectRatio = NO;
 

@@ -157,6 +157,7 @@ fn main() {
             recorder::rec_stop,
             recorder::rec_cancel,
             recorder::rec_set_options,
+            recorder::rec_keys_ready,
             commands::get_config,
             commands::config_path,
             commands::save_settings,

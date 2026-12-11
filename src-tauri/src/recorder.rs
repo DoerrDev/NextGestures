@@ -4,7 +4,10 @@ mod backend;
 #[cfg(windows)]
 #[path = "recorder/win.rs"]
 mod backend;
+#[cfg(windows)]
+mod audio;
 mod common;
+mod keys;
 #[cfg(all(target_os = "macos", debug_assertions))]
 #[path = "recorder/smoke.rs"]
 pub(crate) mod smoke;
@@ -32,12 +35,14 @@ use common::{
 
 const TOOLBAR: &str = "rec-toolbar";
 const BORDER: &str = "rec-border";
+const KEYS: &str = "rec-keys";
 
 fn label(role: &str, id: u32) -> String {
     format!("{role}-{id}")
 }
 const READY_TIMEOUT: Duration = Duration::from_secs(8);
 const STATE_EVENT: &str = "rec:state";
+const KEYS_EVENT: &str = "rec:keys";
 const BORDER_READY: u8 = 1;
 const TOOLBAR_READY: u8 = 2;
 const ALL_READY: u8 = BORDER_READY | TOOLBAR_READY;
@@ -58,6 +63,7 @@ struct Controls {
     ready: u8,
     command: Option<Sender<Command>>,
     cancelled: bool,
+    keys: Option<keys::KeyListener>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
@@ -68,11 +74,29 @@ enum Phase {
     Saving,
 }
 
+/// 当前系统支持哪些录制选项，不支持的开关在工具栏里置灰。
+#[derive(Clone, Copy, Serialize)]
+struct Caps {
+    audio: bool,
+    keys: bool,
+    cursor: bool,
+}
+
+const CAPS: Caps = Caps {
+    audio: cfg!(windows),
+    keys: cfg!(windows),
+    cursor: true,
+};
+
 #[derive(Clone, Copy, Serialize)]
 pub struct State {
     phase: Phase,
     fps: u32,
     quality: Quality,
+    audio: bool,
+    keys: bool,
+    cursor: bool,
+    caps: Caps,
 }
 
 pub fn begin_selection(_app: &AppHandle) -> Result<()> {
@@ -110,10 +134,15 @@ pub fn spawn(app: AppHandle, area: Area) -> Result<()> {
                 phase: Phase::Idle,
                 fps: DEFAULT_FPS,
                 quality: Quality::Original,
+                audio: false,
+                keys: false,
+                cursor: false,
+                caps: CAPS,
             },
             ready: 0,
             command: None,
             cancelled: false,
+            keys: None,
         });
     }
     let ui = app.clone();
@@ -134,7 +163,7 @@ fn make_windows(app: &AppHandle, id: u32) -> Result<()> {
         let area = &controls.area;
         let scale = area.monitor.css_scale;
         let width = (326.0 * scale).round() as i32;
-        let height = (116.0 * scale).round() as i32;
+        let height = (150.0 * scale).round() as i32;
         let gap = (8.0 * scale).round() as i32;
         let (x, y) = toolbar_position(area.rect, area.monitor.work, width, height, gap);
         Ok((
@@ -212,7 +241,14 @@ fn make_window(
     scale: f64,
 ) -> Result<WebviewWindow> {
     let border = label == BORDER;
-    let role = if border { "border" } else { "toolbar" };
+    let keys = label == KEYS;
+    let role = if border {
+        "border"
+    } else if keys {
+        "keys"
+    } else {
+        "toolbar"
+    };
     let path = format!("recorder.html?role={role}&id={id}");
     let builder =
         WebviewWindowBuilder::new(app, self::label(label, id), WebviewUrl::App(path.into()))
@@ -222,15 +258,19 @@ fn make_window(
             .transparent(true)
             .visible(false)
             .focused(false)
-            .focusable(!border)
+            .focusable(!border && !keys)
             .resizable(false)
             .skip_taskbar(true)
             .always_on_top(true)
             .shadow(false)
-            .content_protected(true);
+            // 按键覆盖窗口要被录进画面，其余控件不录
+            .content_protected(!keys);
 
     let window = builder.build()?;
     native_window::set_frame(&window, rect)?;
+    if keys {
+        return Ok(window);
+    }
     let ui = app.clone();
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
@@ -265,13 +305,71 @@ fn close(app: &AppHandle, id: u32) {
     if with_controls(id, |_| Ok(())).is_err() {
         return;
     }
-    for label in [BORDER, TOOLBAR] {
+    let _ = take_keys(id);
+    for label in [BORDER, TOOLBAR, KEYS] {
         if let Some(window) = app.get_webview_window(&self::label(label, id)) {
             let _ = window.destroy();
         }
     }
     input_guard::set_recording_input_rect(None);
     clear(id);
+}
+
+/// 取走并丢弃按键监听器（丢弃即停止监听）。
+fn take_keys(id: u32) -> Option<keys::KeyListener> {
+    with_controls(id, |controls| Ok(controls.keys.take())).ok().flatten()
+}
+
+fn keys_rect(area: &Area) -> Rect {
+    let scale = area.monitor.css_scale;
+    let width = ((560.0 * scale).round() as i32).min(area.rect.w as i32 - (16.0 * scale) as i32).max(1);
+    let height = ((72.0 * scale).round() as i32).min(area.rect.h as i32).max(1);
+    let bottom_gap = (24.0 * scale).round() as i32;
+    Rect {
+        x: area.rect.x + (area.rect.w as i32 - width) / 2,
+        y: (area.rect.y + area.rect.h as i32 - height - bottom_gap).max(area.rect.y),
+        w: width as u32,
+        h: height as u32,
+    }
+}
+
+/// 开始监听按键并建立按键覆盖窗口（窗口自己加载完再通过 rec_keys_ready 显示）。
+fn start_keys(app: &AppHandle, id: u32) -> Result<()> {
+    let (rect, scale) = with_controls(id, |controls| {
+        Ok((keys_rect(&controls.area), controls.area.monitor.css_scale))
+    })?;
+    make_window(app, id, KEYS, rect, scale)?;
+    let target = label(KEYS, id);
+    let ui = app.clone();
+    let listener = keys::KeyListener::start(move |pressed| {
+        let _ = ui.emit_to(target.as_str(), KEYS_EVENT, pressed);
+    })?;
+    with_controls(id, |controls| {
+        controls.keys = Some(listener);
+        Ok(())
+    })
+}
+
+fn stop_keys(app: &AppHandle, id: u32) {
+    drop(take_keys(id));
+    if let Some(window) = app.get_webview_window(&label(KEYS, id)) {
+        let _ = window.destroy();
+    }
+}
+
+#[tauri::command]
+pub fn rec_keys_ready(app: AppHandle, window: WebviewWindow, id: u32) -> Result<(), String> {
+    (|| {
+        ensure!(window.label() == label(KEYS, id), "无效的按键显示窗口");
+        // 启动失败或录制已结束时，窗口可能已经没了；此时无事可做
+        with_controls(id, |_| Ok(()))?;
+        native_window::configure(&window, Level::NonActivating)?;
+        window.set_ignore_cursor_events(true)?;
+        window.show()?;
+        let _ = app;
+        Ok(())
+    })()
+    .map_err(format_error)
 }
 
 fn hide(app: &AppHandle, role: &str, id: u32) {
@@ -365,16 +463,32 @@ fn start(app: &AppHandle, id: u32) -> Result<()> {
             controls.state.phase == Phase::Idle && controls.ready == ALL_READY,
             i18n::t("b.rec.started")
         );
-        let spec = CaptureSpec::new(
+        let mut spec = CaptureSpec::new(
             &controls.area,
             controls.state.quality,
             controls.state.fps,
             exclude,
         )?;
+        spec.cursor = controls.state.cursor;
+        #[cfg(windows)]
+        {
+            spec.audio = controls.state.audio;
+        }
         controls.command = Some(sender);
         controls.state.phase = Phase::Recording;
         Ok((spec, controls.state))
     })?;
+    if state.keys {
+        if let Err(error) = start_keys(app, id).context(i18n::t("b.rec.keysFailed")) {
+            stop_keys(app, id);
+            with_controls(id, |controls| {
+                controls.command = None;
+                controls.state.phase = Phase::Idle;
+                Ok(())
+            })?;
+            return Err(error);
+        }
+    }
     let ui = app.clone();
     if let Err(error) = std::thread::Builder::new()
         .name("region-recorder".into())
@@ -392,6 +506,7 @@ fn start(app: &AppHandle, id: u32) -> Result<()> {
             let _ = ui.run_on_main_thread(move || finish(&app, id, result));
         })
     {
+        stop_keys(app, id);
         with_controls(id, |controls| {
             controls.command = None;
             controls.state.phase = Phase::Idle;
@@ -415,6 +530,7 @@ fn stop(app: &AppHandle, id: u32) -> Result<()> {
         Ok(controls.state)
     })?;
     hide(app, BORDER, id);
+    stop_keys(app, id);
     publish(app, id, state);
     Ok(())
 }
@@ -434,6 +550,7 @@ fn cancel(app: &AppHandle, id: u32) -> Result<()> {
     if keep_session {
         hide(app, BORDER, id);
         hide(app, TOOLBAR, id);
+        stop_keys(app, id);
     } else {
         close(app, id);
     }
@@ -474,6 +591,9 @@ pub fn rec_set_options(
     id: u32,
     fps: Option<u32>,
     quality: Option<Quality>,
+    audio: Option<bool>,
+    keys: Option<bool>,
+    cursor: Option<bool>,
 ) -> Result<(), String> {
     checked_toolbar(&window, id)
         .and_then(|_| {
@@ -485,6 +605,17 @@ pub fn rec_set_options(
                 }
                 if let Some(quality) = quality {
                     controls.state.quality = quality;
+                }
+                let caps = controls.state.caps;
+                for (value, supported, slot) in [
+                    (audio, caps.audio, &mut controls.state.audio),
+                    (keys, caps.keys, &mut controls.state.keys),
+                    (cursor, caps.cursor, &mut controls.state.cursor),
+                ] {
+                    if let Some(value) = value {
+                        ensure!(supported || !value, i18n::t("b.rec.optionUnsupported"));
+                        *slot = value;
+                    }
                 }
                 Ok(controls.state)
             })?;

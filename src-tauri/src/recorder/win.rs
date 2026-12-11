@@ -1,3 +1,4 @@
+use super::audio::{self, AudioTrack};
 use super::common::{CaptureSpec, Command, FrameClock, GIF_PERIOD, GifExport, gif_dimensions};
 use crate::i18n;
 use anyhow::{Context, Result, bail, ensure};
@@ -9,6 +10,9 @@ use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 use windows::Win32::System::Com::*;
 use windows::Win32::UI::HiDpi::*;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CURSOR_SHOWING, CURSORINFO, DI_NORMAL, DrawIconEx, GetCursorInfo, GetIconInfo, HICON, ICONINFO,
+};
 use windows::core::{Interface, PCWSTR};
 
 #[derive(Clone, Copy)]
@@ -190,9 +194,15 @@ struct DesktopFrame {
     region: DesktopRegion,
     width: i32,
     height: i32,
+    cursor: bool,
 }
 impl DesktopFrame {
-    unsafe fn new(region: DesktopRegion, width: u32, height: u32) -> Result<Self> {
+    unsafe fn new(
+        region: DesktopRegion,
+        width: u32,
+        height: u32,
+        cursor: bool,
+    ) -> Result<Self> {
         unsafe {
             let screen = GetDC(None);
             ensure!(!screen.is_invalid(), "读取桌面设备失败");
@@ -205,6 +215,7 @@ impl DesktopFrame {
                 region,
                 width: width as i32,
                 height: height as i32,
+                cursor,
             };
             frame.dc = CreateCompatibleDC(Some(screen));
             ensure!(!frame.dc.is_invalid(), "创建录屏缓冲区失败");
@@ -269,6 +280,9 @@ impl DesktopFrame {
                 .ok()
                 .context(i18n::t("b.rec.winScaledCapture"))?;
             }
+            if self.cursor {
+                self.draw_cursor();
+            }
             let _ = GdiFlush();
             Ok(std::slice::from_raw_parts(
                 self.bits,
@@ -277,6 +291,61 @@ impl DesktopFrame {
         }
     }
 }
+impl DesktopFrame {
+    /// BitBlt 不带鼠标指针，按当前位置把它画到缓冲区里（随缩放同比例）。
+    unsafe fn draw_cursor(&self) {
+        unsafe {
+            let mut info = CURSORINFO {
+                cbSize: size_of::<CURSORINFO>() as u32,
+                ..Default::default()
+            };
+            if GetCursorInfo(&mut info).is_err() || info.flags.0 & CURSOR_SHOWING.0 == 0 {
+                return;
+            }
+            let icon = HICON(info.hCursor.0);
+            let mut details = ICONINFO::default();
+            if GetIconInfo(icon, &mut details).is_err() {
+                return;
+            }
+            let mut mask = BITMAP::default();
+            let have_size = GetObjectW(
+                details.hbmMask.into(),
+                size_of::<BITMAP>() as i32,
+                Some((&mut mask as *mut BITMAP).cast()),
+            ) != 0;
+            // 单色指针的位图是 AND/XOR 两张叠在一起，高度要减半
+            let (cursor_w, cursor_h) = if details.hbmColor.is_invalid() {
+                (mask.bmWidth, mask.bmHeight / 2)
+            } else {
+                (mask.bmWidth, mask.bmHeight)
+            };
+            let r = self.region;
+            if have_size && cursor_w > 0 && cursor_h > 0 {
+                let scale = |value: i32, from: i32, to: i32| (value as i64 * to as i64 / from as i64) as i32;
+                let x = scale(info.ptScreenPos.x - details.xHotspot as i32 - r.x, r.width, self.width);
+                let y = scale(info.ptScreenPos.y - details.yHotspot as i32 - r.y, r.height, self.height);
+                let _ = DrawIconEx(
+                    self.dc,
+                    x,
+                    y,
+                    icon,
+                    scale(cursor_w, r.width, self.width).max(1),
+                    scale(cursor_h, r.height, self.height).max(1),
+                    0,
+                    None,
+                    DI_NORMAL,
+                );
+            }
+            if !details.hbmMask.is_invalid() {
+                let _ = DeleteObject(details.hbmMask.into());
+            }
+            if !details.hbmColor.is_invalid() {
+                let _ = DeleteObject(details.hbmColor.into());
+            }
+        }
+    }
+}
+
 impl Drop for DesktopFrame {
     fn drop(&mut self) {
         unsafe {
@@ -322,7 +391,8 @@ fn create_writer(
     fps: u32,
     bitrate: u32,
     allow_hardware: bool,
-) -> Result<(IMFSinkWriter, u32)> {
+    audio: bool,
+) -> Result<(IMFSinkWriter, u32, Option<u32>)> {
     let url: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     unsafe {
         let mut attributes = None;
@@ -348,8 +418,9 @@ fn create_writer(
         writer
             .SetInputMediaType(stream, &input, None::<&IMFAttributes>)
             .context(i18n::t("b.rec.winH264Init"))?;
+        let audio = if audio { Some(audio::add_stream(&writer)?) } else { None };
         writer.BeginWriting().context(i18n::t("b.rec.winBeginFailed"))?;
-        Ok((writer, stream))
+        Ok((writer, stream, audio))
     }
 }
 
@@ -452,27 +523,34 @@ pub(super) fn record(spec: CaptureSpec, command: Receiver<Command>, path: &Path)
     let (width, height, fps) = (spec.out_w, spec.out_h, spec.fps);
     let _media = MediaFoundation::start()?;
     unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    let mut capture = unsafe { DesktopFrame::new(region, width, height) }?;
+    let mut capture = unsafe { DesktopFrame::new(region, width, height, spec.cursor) }?;
     let bitrate = spec.bitrate;
-    let (writer, stream) = match create_writer(path, width, height, fps, bitrate, true) {
+    let (writer, stream, audio_stream) = match create_writer(path, width, height, fps, bitrate, true, spec.audio) {
         Ok(writer) => writer,
         Err(error) => {
             log::debug!("录屏硬件编码初始化回退：{error:#}");
             if path.exists() {
                 std::fs::remove_file(path).context(i18n::t("b.rec.cleanupFailed"))?;
             }
-            create_writer(path, width, height, fps, bitrate, false).with_context(|| {
+            create_writer(path, width, height, fps, bitrate, false, spec.audio).with_context(|| {
                 crate::i18n::t_with("b.rec.encoderFailed", &[("w", &width.to_string()), ("h", &height.to_string()), ("fps", &fps.to_string())])
             })?
         }
     };
     let _timer = TimerResolution::for_rate(fps);
+    let mut audio = audio_stream.map(AudioTrack::start).transpose()?;
     let mut clock = FrameClock::new(fps);
     let mut sample = frame_sample(width, height, capture.next()?, 0)?;
     loop {
         let step = clock.next(&command)?;
+        if let Some(audio) = &mut audio {
+            audio.pump(&writer, step.end)?;
+        }
         if step.last {
             submit_frame(&writer, stream, &sample, step.duration)?;
+            if let Some(audio) = &mut audio {
+                audio.finish(&writer, step.end)?;
+            }
             break;
         }
         let new_sample = frame_sample(width, height, capture.next()?, step.end)?;
@@ -489,6 +567,94 @@ mod tests {
     use super::*;
     use crate::recorder::common::save_recording;
 
+    /// 读出某条流最后一个样本的结束时间（秒）。
+    unsafe fn stream_end(reader: &IMFSourceReader, stream: u32) -> Result<f64> {
+        unsafe {
+            let mut end = 0;
+            loop {
+                let (mut flags, mut time, mut sample) = (0, 0, None);
+                reader.ReadSample(stream, 0, None, Some(&mut flags), Some(&mut time), Some(&mut sample))?;
+                if let Some(sample) = sample {
+                    end = time + sample.GetSampleDuration().unwrap_or(0);
+                }
+                if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                    return Ok(end as f64 / 1e7);
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a desktop session, an audio output device and the Media Foundation AAC encoder"]
+    fn system_audio_track_matches_video_length() -> Result<()> {
+        use gesture_platform::capture::Rect;
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("audio.mp4");
+        let spec = CaptureSpec {
+            rect: Rect { x: 0, y: 0, w: 320, h: 200 },
+            out_w: 320,
+            out_h: 200,
+            fps: 30,
+            bitrate: 2_000_000,
+            cursor: true,
+            audio: true,
+        };
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let stopper = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            let _ = sender.send(Command::Stop);
+        });
+        record(spec, receiver, &path)?;
+        stopper.join().unwrap();
+        let _media = MediaFoundation::start()?;
+        let url: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        unsafe {
+            let reader = MFCreateSourceReaderFromURL(PCWSTR(url.as_ptr()), None::<&IMFAttributes>)?;
+            let video = stream_end(&reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32)?;
+            let audio = stream_end(&reader, MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32)?;
+            eprintln!("video ends {video:.3}s, audio ends {audio:.3}s");
+            if std::env::var_os("EXPECT_SOUND").is_some() {
+                let reader =
+                    MFCreateSourceReaderFromURL(PCWSTR(url.as_ptr()), None::<&IMFAttributes>)?;
+                let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
+                let output = MFCreateMediaType()?;
+                output.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
+                output.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)?;
+                reader.SetCurrentMediaType(stream, None, &output)?;
+                let format = reader.GetCurrentMediaType(stream)?;
+                let channels = format.GetUINT32(&MF_MT_AUDIO_NUM_CHANNELS)? as usize;
+                // 每 100 ms 一格统计是否有明显的声音
+                let mut loud = std::collections::BTreeSet::new();
+                loop {
+                    let (mut flags, mut time, mut sample) = (0, 0, None);
+                    reader.ReadSample(stream, 0, None, Some(&mut flags), Some(&mut time), Some(&mut sample))?;
+                    if let Some(sample) = sample {
+                        let buffer = sample.ConvertToContiguousBuffer()?;
+                        let (mut address, mut length) = (std::ptr::null_mut(), 0);
+                        buffer.Lock(&mut address, None, Some(&mut length))?;
+                        let pcm = std::slice::from_raw_parts(address.cast::<i16>(), length as usize / 2);
+                        let rate = 48_000.0;
+                        for (index, frame) in pcm.chunks_exact(channels).enumerate() {
+                            if frame[0].unsigned_abs() > 2000 {
+                                let seconds = time as f64 / 1e7 + index as f64 / rate;
+                                loud.insert((seconds * 10.0) as u32);
+                            }
+                        }
+                        buffer.Unlock()?;
+                    }
+                    if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                        break;
+                    }
+                }
+                eprintln!("loud 100ms slots: {loud:?}");
+                assert!(loud.len() >= 8, "recorded sound is too short: {loud:?}");
+            }
+            assert!(video > 1.5, "video {video}");
+            assert!((audio - video).abs() < 0.1, "video {video} vs audio {audio}");
+        }
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires Windows Media Foundation with H.264 encoder and decoder"]
     fn media_foundation_roundtrip_cropped_frame() -> Result<()> {
@@ -503,8 +669,8 @@ mod tests {
         let (width, height) = (region.width as usize, region.height as usize);
         {
             let _media = MediaFoundation::start()?;
-            let (writer, stream) =
-                create_writer(&mp4, width as u32, height as u32, 24, 750_000, false)?;
+            let (writer, stream, _) =
+                create_writer(&mp4, width as u32, height as u32, 24, 750_000, false, false)?;
             let mut pixels = vec![0; width * height * 4];
             for frame in 0..24 {
                 for (index, pixel) in pixels.chunks_exact_mut(4).enumerate() {
