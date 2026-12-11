@@ -12,12 +12,13 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Shell::{SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGetFileInfoW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CopyImage, DestroyIcon, GA_ROOT, GetAncestor, GetForegroundWindow, GetIconInfo, GetWindowTextW,
-    GetWindowThreadProcessId, HCURSOR, ICONINFO, IDC_CROSS, IMAGE_CURSOR, LR_COPYFROMRESOURCE,
-    LoadCursorW, OCR_NORMAL, SPI_SETCURSORS, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetSystemCursor,
-    SystemParametersInfoW, WindowFromPoint,
+    CopyImage, DestroyIcon, GA_ROOT, GetAncestor, GetClassNameW, GetForegroundWindow, GetIconInfo,
+    GetWindowTextW, GetWindowThreadProcessId, HCURSOR, ICONINFO, IDC_CROSS, IMAGE_CURSOR,
+    LR_COPYFROMRESOURCE, LoadCursorW, OCR_NORMAL, SPI_SETCURSORS,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetSystemCursor, SystemParametersInfoW,
+    WindowFromPhysicalPoint, WindowFromPoint,
 };
-use windows::core::PWSTR;
+use windows::core::{PWSTR, w};
 
 pub use crate::types::WindowInfo;
 
@@ -27,7 +28,7 @@ pub fn foreground_fullscreen() -> bool {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromWindow};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_STYLE, GetClassNameW, GetShellWindow, GetWindowLongW, GetWindowRect, WS_CAPTION,
+        GWL_STYLE, GetShellWindow, GetWindowLongW, GetWindowRect, WS_CAPTION,
     };
     unsafe {
         let hwnd = GetForegroundWindow();
@@ -82,6 +83,22 @@ pub fn root_hwnd_at(pt: (i32, i32)) -> isize {
     let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
     let target = if root.0.is_null() { hwnd } else { root };
     target.0 as isize
+}
+
+/// 低级鼠标钩子给的是物理屏幕坐标。按钮可能命中任务栏子窗口，所以按根窗口类名判断。
+pub(super) fn taskbar_at(pt: (i32, i32)) -> bool {
+    unsafe {
+        let hwnd = WindowFromPhysicalPoint(POINT { x: pt.0, y: pt.1 });
+        if hwnd.is_invalid() {
+            return false;
+        }
+        let root = GetAncestor(hwnd, GA_ROOT);
+        let target = if root.is_invalid() { hwnd } else { root };
+        let mut class = [0u16; 32];
+        let len = GetClassNameW(target, &mut class) as usize;
+        let class = &class[..len];
+        class == w!("Shell_TrayWnd").as_wide() || class == w!("Shell_SecondaryTrayWnd").as_wide()
+    }
 }
 
 /// 不加载图标和标题，仅查询鼠标目标窗口的进程（包括未激活窗口）。
