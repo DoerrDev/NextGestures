@@ -339,25 +339,30 @@ fn start_keys(app: &AppHandle, id: u32) -> Result<()> {
     let (rect, scale) = with_controls(id, |controls| {
         Ok((keys_rect(&controls.area), controls.area.monitor.css_scale))
     })?;
-    // rec_start 是同步命令，正跑在主线程上；在这里直接建窗口会在 Windows 上死锁，
-    // 所以排到命令返回之后再建。
-    let ui = app.clone();
-    app.run_on_main_thread(move || {
-        if with_controls(id, |controls| Ok(controls.keys.is_some())).unwrap_or(false) {
-            if let Err(error) = make_window(&ui, id, KEYS, rect, scale) {
-                log::warn!("按键显示窗口创建失败：{error:#}");
-            }
-        }
-    })?;
     let target = label(KEYS, id);
-    let ui = app.clone();
+    let emitter = app.clone();
     let listener = keys::KeyListener::start(move |pressed| {
-        let _ = ui.emit_to(target.as_str(), KEYS_EVENT, pressed);
+        let _ = emitter.emit_to(target.as_str(), KEYS_EVENT, pressed);
     })?;
     with_controls(id, |controls| {
         controls.keys = Some(listener);
         Ok(())
-    })
+    })?;
+    // rec_start 是同步命令，正跑在主线程上；在这里直接建窗口会在 Windows 上死锁。
+    // 主线程上调 run_on_main_thread 会立刻同步执行，所以要换一个线程去投递，
+    // 让建窗口排到命令返回之后。
+    let ui = app.clone();
+    std::thread::spawn(move || {
+        let app = ui.clone();
+        let _ = ui.run_on_main_thread(move || {
+            if with_controls(id, |controls| Ok(controls.keys.is_some())).unwrap_or(false) {
+                if let Err(error) = make_window(&app, id, KEYS, rect, scale) {
+                    log::warn!("按键显示窗口创建失败：{error:#}");
+                }
+            }
+        });
+    });
+    Ok(())
 }
 
 fn stop_keys(app: &AppHandle, id: u32) {

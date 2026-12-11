@@ -195,6 +195,14 @@ struct DesktopFrame {
     width: i32,
     height: i32,
     cursor: bool,
+    cursor_shape: Option<CursorShape>,
+}
+
+/// 指针形状在换指针之前不变，缓存下来避免每帧创建、销毁 GDI 位图。
+struct CursorShape {
+    handle: isize,
+    hotspot: (i32, i32),
+    size: (i32, i32),
 }
 impl DesktopFrame {
     unsafe fn new(
@@ -216,6 +224,7 @@ impl DesktopFrame {
                 width: width as i32,
                 height: height as i32,
                 cursor,
+                cursor_shape: None,
             };
             frame.dc = CreateCompatibleDC(Some(screen));
             ensure!(!frame.dc.is_invalid(), "创建录屏缓冲区失败");
@@ -293,7 +302,7 @@ impl DesktopFrame {
 }
 impl DesktopFrame {
     /// BitBlt 不带鼠标指针，按当前位置把它画到缓冲区里（随缩放同比例）。
-    unsafe fn draw_cursor(&self) {
+    unsafe fn draw_cursor(&mut self) {
         unsafe {
             let mut info = CURSORINFO {
                 cbSize: size_of::<CURSORINFO>() as u32,
@@ -303,46 +312,55 @@ impl DesktopFrame {
                 return;
             }
             let icon = HICON(info.hCursor.0);
-            let mut details = ICONINFO::default();
-            if GetIconInfo(icon, &mut details).is_err() {
-                return;
+            let handle = info.hCursor.0 as isize;
+            if self.cursor_shape.as_ref().is_none_or(|shape| shape.handle != handle) {
+                self.cursor_shape = cursor_shape(icon, handle);
             }
-            let mut mask = BITMAP::default();
-            let have_size = GetObjectW(
-                details.hbmMask.into(),
-                size_of::<BITMAP>() as i32,
-                Some((&mut mask as *mut BITMAP).cast()),
-            ) != 0;
-            // 单色指针的位图是 AND/XOR 两张叠在一起，高度要减半
-            let (cursor_w, cursor_h) = if details.hbmColor.is_invalid() {
-                (mask.bmWidth, mask.bmHeight / 2)
-            } else {
-                (mask.bmWidth, mask.bmHeight)
+            let Some(shape) = &self.cursor_shape else {
+                return;
             };
             let r = self.region;
-            if have_size && cursor_w > 0 && cursor_h > 0 {
-                let scale = |value: i32, from: i32, to: i32| (value as i64 * to as i64 / from as i64) as i32;
-                let x = scale(info.ptScreenPos.x - details.xHotspot as i32 - r.x, r.width, self.width);
-                let y = scale(info.ptScreenPos.y - details.yHotspot as i32 - r.y, r.height, self.height);
-                let _ = DrawIconEx(
-                    self.dc,
-                    x,
-                    y,
-                    icon,
-                    scale(cursor_w, r.width, self.width).max(1),
-                    scale(cursor_h, r.height, self.height).max(1),
-                    0,
-                    None,
-                    DI_NORMAL,
-                );
-            }
-            if !details.hbmMask.is_invalid() {
-                let _ = DeleteObject(details.hbmMask.into());
-            }
-            if !details.hbmColor.is_invalid() {
-                let _ = DeleteObject(details.hbmColor.into());
-            }
+            let scale = |value: i32, from: i32, to: i32| (value as i64 * to as i64 / from as i64) as i32;
+            let x = scale(info.ptScreenPos.x - shape.hotspot.0 - r.x, r.width, self.width);
+            let y = scale(info.ptScreenPos.y - shape.hotspot.1 - r.y, r.height, self.height);
+            let _ = DrawIconEx(
+                self.dc,
+                x,
+                y,
+                icon,
+                scale(shape.size.0, r.width, self.width).max(1),
+                scale(shape.size.1, r.height, self.height).max(1),
+                0,
+                None,
+                DI_NORMAL,
+            );
         }
+    }
+}
+
+unsafe fn cursor_shape(icon: HICON, handle: isize) -> Option<CursorShape> {
+    unsafe {
+        let mut details = ICONINFO::default();
+        GetIconInfo(icon, &mut details).ok()?;
+        let mut mask = BITMAP::default();
+        let have_size = GetObjectW(
+            details.hbmMask.into(),
+            size_of::<BITMAP>() as i32,
+            Some((&mut mask as *mut BITMAP).cast()),
+        ) != 0;
+        // 单色指针的位图是 AND/XOR 两张叠在一起，高度要减半
+        let height = if details.hbmColor.is_invalid() { mask.bmHeight / 2 } else { mask.bmHeight };
+        if !details.hbmMask.is_invalid() {
+            let _ = DeleteObject(details.hbmMask.into());
+        }
+        if !details.hbmColor.is_invalid() {
+            let _ = DeleteObject(details.hbmColor.into());
+        }
+        (have_size && mask.bmWidth > 0 && height > 0).then_some(CursorShape {
+            handle,
+            hotspot: (details.xHotspot as i32, details.yHotspot as i32),
+            size: (mask.bmWidth, height),
+        })
     }
 }
 

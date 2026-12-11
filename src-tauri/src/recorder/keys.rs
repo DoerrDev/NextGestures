@@ -190,6 +190,30 @@ mod imp {
         use super::*;
 
         #[test]
+        #[ignore = "injects real key presses into the desktop session"]
+        fn listener_receives_injected_keys() -> Result<()> {
+            let (sender, receiver) = mpsc::channel();
+            let _listener = KeyListener::start(move |keys| {
+                let _ = sender.send(keys);
+            })?;
+            let key = |vk: VIRTUAL_KEY, up: bool| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: vk,
+                        dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
+                        ..Default::default()
+                    },
+                },
+            };
+            let inputs = [key(VK_F13, false), key(VK_F13, true)];
+            unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+            let got = receiver.recv_timeout(std::time::Duration::from_secs(2))?;
+            assert_eq!(got, vec!["F13".to_string()]);
+            Ok(())
+        }
+
+        #[test]
         fn shows_modifiers_with_the_main_key() {
             let mut mods = Modifiers::default();
             assert_eq!(mods.feed(VK_LCONTROL.0.into(), true), Some(vec!["Ctrl".into()]));
