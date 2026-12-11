@@ -157,7 +157,7 @@ enum Phase {
 }
 
 struct HookState {
-    /// 黑名单窗口中开始的按键序列始终原样放行，直到对应按键松开。
+    /// 交给系统或应用的按键序列，直到对应的按键松开都原样放行。
     bypass_button: Option<TriggerButton>,
     /// 超长手势取消后，继续吞掉尚未配对的触发键。
     canceled_button: Option<TriggerButton>,
@@ -294,30 +294,37 @@ fn on_idle(st: &mut HookState) {
 
 fn handle(st: &mut HookState, msg: u32, ms: &MSLLHOOKSTRUCT) -> bool {
     let pt = (ms.pt.x, ms.pt.y);
-    handle_with_blacklist(st, msg, ms, || {
+    handle_with_native_input(st, msg, ms, |button| {
         // 贴图上的按键、滚轮交给原生窗口，右键关闭不会被全局手势吞掉。
-        let native_input = msg == WM_MOUSEWHEEL || button_of(msg, ms).is_some_and(|(_, down)| down);
-        if native_input && crate::input_guard::native_input_at(pt) {
+        if crate::input_guard::native_input_at(pt) {
             return true;
         }
-        // 普通滚动、未启用的触发键和总开关关闭时不需要查询目标窗口。
-        ENABLED.load(Relaxed)
-            && super::blacklist::active()
-            && match button_of(msg, ms) {
-                Some((button, true)) => {
-                    TRIGGER_MASK.load(Relaxed) & button.bit() != 0 || CLICK_MASK.load(Relaxed) != 0
-                }
-                _ => msg == WM_MOUSEWHEEL && edge_region(pt).is_some(),
+        if !ENABLED.load(Relaxed) {
+            return false;
+        }
+        match button {
+            Some(button) => {
+                let can_trigger = TRIGGER_MASK.load(Relaxed) & button.bit() != 0
+                    || CLICK_MASK.load(Relaxed) != 0;
+                // 让任务栏和系统托盘收到原始右键，而不是松手后补发的点击。
+                can_trigger
+                    && ((button == TriggerButton::Right && super::window::taskbar_or_tray_at(pt))
+                        || super::blacklist::foreground())
             }
-            && super::blacklist::foreground()
+            None => {
+                super::blacklist::active()
+                    && edge_region(pt).is_some()
+                    && super::blacklist::foreground()
+            }
+        }
     })
 }
 
-fn handle_with_blacklist(
+fn handle_with_native_input(
     st: &mut HookState,
     msg: u32,
     ms: &MSLLHOOKSTRUCT,
-    blacklisted: impl FnOnce() -> bool,
+    needs_native_input: impl FnOnce(Option<TriggerButton>) -> bool,
 ) -> bool {
     let pt = (ms.pt.x, ms.pt.y);
 
@@ -372,18 +379,34 @@ fn handle_with_blacklist(
     }
 
     if let Some(button) = st.bypass_button {
-        if button_of(msg, ms) == Some((button, false)) {
+        if button_event == Some((button, false)) {
             st.bypass_button = None;
         }
         return false;
     }
 
-    // 在吞掉任何触发事件之前决定是否放行；整段原生手势保留给目标程序。
+    // 无按键的滚轮手势遇到新的按键要让位，这次按键仍要检查是否该放行。
+    let interrupt_wheel = st.phase != Phase::Idle
+        && st.button.is_none()
+        && matches!(
+            msg,
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN
+        );
+    let wheel_reported = interrupt_wheel && !st.wheel.is_empty();
+    if interrupt_wheel {
+        reset(st);
+    }
+
+    let button_down = button_event.and_then(|(button, down)| down.then_some(button));
+    // 在吞掉任何触发事件之前决定是否放行；整段原生输入保留给目标窗口。
     if st.phase == Phase::Idle
-        && (msg == WM_MOUSEWHEEL || button_of(msg, ms).is_some_and(|(_, down)| down))
-        && blacklisted()
+        && (msg == WM_MOUSEWHEEL || button_down.is_some())
+        && needs_native_input(button_down)
     {
-        st.bypass_button = button_of(msg, ms).map(|(button, _)| button);
+        if wheel_reported {
+            send(HookEvent::Cancel);
+        }
+        st.bypass_button = button_down;
         return false;
     }
 
@@ -460,17 +483,6 @@ fn handle_with_blacklist(
         }
         send(HookEvent::Move { point: pt });
         return false;
-    }
-
-    // 无按键手势遇到任何按键都让位，随后照常处理这次按键
-    if st.phase != Phase::Idle
-        && st.button.is_none()
-        && matches!(
-            msg,
-            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN
-        )
-    {
-        reset(st);
     }
 
     // 手势进行中屏蔽左键，避免误触下层程序
@@ -635,6 +647,43 @@ mod tests {
     }
 
     #[test]
+    fn taskbar_right_press_and_release_stay_native_after_leaving_taskbar() {
+        for active_wheel in [false, true] {
+            let mut st = state(TriggerButton::Right);
+            reset(&mut st);
+            if active_wheel {
+                begin(&mut st, None, Some(Region::Bottom), (500, 1079), 0);
+                st.phase = Phase::Gesture;
+                st.wheel.push(WheelDir::Up);
+            }
+
+            let on_taskbar = MSLLHOOKSTRUCT {
+                pt: POINT { x: 500, y: 1070 },
+                ..Default::default()
+            };
+            assert!(!handle_with_native_input(&mut st, WM_RBUTTONDOWN, &on_taskbar, |button| {
+                assert_eq!(button, Some(TriggerButton::Right));
+                true
+            }));
+            assert_eq!(st.bypass_button, Some(TriggerButton::Right));
+            assert_eq!(st.phase, Phase::Idle);
+            assert!(st.wheel.is_empty());
+
+            let off_taskbar = MSLLHOOKSTRUCT {
+                pt: POINT { x: 500, y: 1000 },
+                ..Default::default()
+            };
+            for msg in [WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP] {
+                assert!(!handle_with_native_input(&mut st, msg, &off_taskbar, |_| {
+                    panic!("must not reclassify a native right-button sequence")
+                }));
+                assert_eq!(st.phase, Phase::Idle);
+            }
+            assert!(st.bypass_button.is_none());
+        }
+    }
+
+    #[test]
     fn blacklisted_buttons_pass_entire_native_sequence_even_after_focus_changes() {
         for (down, up, data) in [
             (WM_RBUTTONDOWN, WM_RBUTTONUP, 0),
@@ -645,10 +694,10 @@ mod tests {
             let mut st = state(TriggerButton::Right);
             reset(&mut st);
             let ms = MSLLHOOKSTRUCT { mouseData: data, ..Default::default() };
-            assert!(!handle_with_blacklist(&mut st, down, &ms, || true));
+            assert!(!handle_with_native_input(&mut st, down, &ms, |_| true));
             assert!(st.bypass_button.is_some());
             for msg in [WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_LBUTTONDOWN, WM_LBUTTONUP, up] {
-                assert!(!handle_with_blacklist(&mut st, msg, &ms, || panic!("sequence must stay native")));
+                assert!(!handle_with_native_input(&mut st, msg, &ms, |_| panic!("sequence must stay native")));
                 assert_eq!(st.phase, Phase::Idle);
             }
             assert!(st.bypass_button.is_none());
@@ -661,7 +710,7 @@ mod tests {
         reset(&mut st);
         let ms = MSLLHOOKSTRUCT { mouseData: 120 << 16, ..Default::default() };
         for _ in 0..3 {
-            assert!(!handle_with_blacklist(&mut st, WM_MOUSEWHEEL, &ms, || true));
+            assert!(!handle_with_native_input(&mut st, WM_MOUSEWHEEL, &ms, |_| true));
             assert_eq!(st.phase, Phase::Idle);
             assert!(st.wheel.is_empty());
         }
@@ -731,14 +780,14 @@ mod tests {
         let up = MSLLHOOKSTRUCT { mouseData: 2 << 16, ..Default::default() };
         let mut st = state(TriggerButton::X2);
         st.region = Some(Region::Top);
-        assert!(handle_with_blacklist(&mut st, WM_XBUTTONUP, &up, || false));
+        assert!(handle_with_native_input(&mut st, WM_XBUTTONUP, &up, |_| false));
         assert_eq!(st.phase, Phase::Idle);
         // 拖动超过阈值：交还系统，后续抬起原样放行
         let mut st = state(TriggerButton::X2);
         st.region = Some(Region::Top);
         assert!(!event(&mut st, WM_MOUSEMOVE, 100));
         assert_eq!(st.phase, Phase::Idle);
-        assert!(!handle_with_blacklist(&mut st, WM_XBUTTONUP, &up, || false));
+        assert!(!handle_with_native_input(&mut st, WM_XBUTTONUP, &up, |_| false));
     }
 
     #[test]

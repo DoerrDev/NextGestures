@@ -12,12 +12,13 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Shell::{SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGetFileInfoW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CopyImage, DestroyIcon, GA_ROOT, GetAncestor, GetForegroundWindow, GetIconInfo, GetWindowTextW,
-    GetWindowThreadProcessId, HCURSOR, ICONINFO, IDC_CROSS, IMAGE_CURSOR, LR_COPYFROMRESOURCE,
-    LoadCursorW, OCR_NORMAL, SPI_SETCURSORS, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetSystemCursor,
-    SystemParametersInfoW, WindowFromPoint,
+    CopyImage, DestroyIcon, GA_ROOT, GetAncestor, GetClassNameW, GetForegroundWindow, GetIconInfo,
+    GetWindowTextW, GetWindowThreadProcessId, HCURSOR, ICONINFO, IDC_CROSS, IMAGE_CURSOR,
+    LR_COPYFROMRESOURCE, LoadCursorW, OCR_NORMAL, SPI_SETCURSORS,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetSystemCursor, SystemParametersInfoW,
+    WindowFromPhysicalPoint, WindowFromPoint,
 };
-use windows::core::PWSTR;
+use windows::core::{PWSTR, w};
 
 pub use crate::types::WindowInfo;
 
@@ -27,7 +28,7 @@ pub fn foreground_fullscreen() -> bool {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromWindow};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_STYLE, GetClassNameW, GetShellWindow, GetWindowLongW, GetWindowRect, WS_CAPTION,
+        GWL_STYLE, GetShellWindow, GetWindowLongW, GetWindowRect, WS_CAPTION,
     };
     unsafe {
         let hwnd = GetForegroundWindow();
@@ -82,6 +83,34 @@ pub fn root_hwnd_at(pt: (i32, i32)) -> isize {
     let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
     let target = if root.0.is_null() { hwnd } else { root };
     target.0 as isize
+}
+
+/// 低级鼠标钩子给的是物理屏幕坐标。可见托盘图标属于任务栏，
+/// 隐藏图标面板则有独立的根窗口。
+pub(super) fn taskbar_or_tray_at(pt: (i32, i32)) -> bool {
+    unsafe {
+        let hwnd = WindowFromPhysicalPoint(POINT { x: pt.0, y: pt.1 });
+        if hwnd.is_invalid() {
+            return false;
+        }
+        let root = GetAncestor(hwnd, GA_ROOT);
+        let target = if root.is_invalid() { hwnd } else { root };
+        // Windows 11 的隐藏图标面板类名超过 32 个字符。
+        let mut class = [0u16; 64];
+        let len = GetClassNameW(target, &mut class) as usize;
+        is_taskbar_or_tray_class(&class[..len])
+    }
+}
+
+fn is_taskbar_or_tray_class(class: &[u16]) -> bool {
+    [
+        w!("Shell_TrayWnd"),
+        w!("Shell_SecondaryTrayWnd"),
+        w!("NotifyIconOverflowWindow"), // Windows 10
+        w!("TopLevelWindowForOverflowXamlIsland"), // Windows 11
+    ]
+    .iter()
+    .any(|name| class == unsafe { name.as_wide() })
 }
 
 /// 不加载图标和标题，仅查询鼠标目标窗口的进程（包括未激活窗口）。
@@ -325,4 +354,36 @@ fn ensure_com_initialized() {
             inited.set(true);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_taskbar_or_tray_class;
+
+    #[test]
+    fn recognizes_taskbars_and_both_tray_overflow_classes() {
+        for name in [
+            "Shell_TrayWnd",
+            "Shell_SecondaryTrayWnd",
+            "NotifyIconOverflowWindow",
+            "TopLevelWindowForOverflowXamlIsland",
+        ] {
+            let class: Vec<_> = name.encode_utf16().collect();
+            assert!(is_taskbar_or_tray_class(&class), "{name}");
+        }
+    }
+
+    #[test]
+    fn ignores_unrelated_shell_and_xaml_windows() {
+        for name in [
+            "",
+            "CabinetWClass",
+            "Progman",
+            "Windows.UI.Composition.DesktopWindowContentBridge",
+            "TopLevelWindowForOverflowXamlIslandOther",
+        ] {
+            let class: Vec<_> = name.encode_utf16().collect();
+            assert!(!is_taskbar_or_tray_class(&class), "{name}");
+        }
+    }
 }
