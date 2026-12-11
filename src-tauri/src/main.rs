@@ -124,7 +124,7 @@ fn main() {
         .manage(capture::Capture::default())
         .manage(pin::State::default())
         .manage(state)
-        .manage(settings_window::Lifecycle::default())
+        .manage(settings_window::Lifecycle::load(dir.join("settings-window.json")))
         .manage(overlay::Overlay::default())
         .manage(tray_menu::TrayMenu::default())
         .invoke_handler(tauri::generate_handler![
@@ -252,8 +252,11 @@ fn main() {
                     api.prevent_close();
                     settings_window::hide(win.app_handle());
                 }
-                WindowEvent::Resized(_) => {
+                WindowEvent::Resized(size) => {
                     let shown = win.is_visible().unwrap_or(true) && !win.is_minimized().unwrap_or(false);
+                    if shown {
+                        settings_window::remember_layout(win, *size);
+                    }
                     notify_main_visibility(win.app_handle(), shown);
                 }
                 _ => {}
@@ -262,7 +265,10 @@ fn main() {
         .build(context)
         .expect("启动 NextGestures 失败")
         .run(|app, event| match event {
-            RunEvent::Exit => pin::discard_history(app),
+            RunEvent::Exit => {
+                settings_window::save_layout(app);
+                pin::discard_history(app);
+            }
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => settings_window::show(app),
             // 最后一个 WebView 被释放后，托盘、手势和快捷键仍需运行。
