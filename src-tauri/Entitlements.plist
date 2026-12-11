@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Hardened Runtime entitlements for the Developer ID build (not sandboxed).
+
+  Intentionally empty: accessibility, input monitoring and screen recording are
+  TCC permissions granted by the user, not entitlements; WKWebView does not need
+  JIT entitlements in the host process; the app sends no Apple Events and uses
+  no camera or microphone. Add keys here only when notarization or runtime
+  testing proves one is required.
+-->
+<plist version="1.0">
+<dict/>
+</plist>
