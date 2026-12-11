@@ -1,12 +1,14 @@
+#[cfg(windows)]
+mod audio;
 #[cfg(target_os = "macos")]
 #[path = "recorder/mac.rs"]
 mod backend;
 #[cfg(windows)]
 #[path = "recorder/win.rs"]
 mod backend;
-#[cfg(windows)]
-mod audio;
 mod common;
+#[cfg(windows)]
+mod dxgi;
 mod keys;
 #[cfg(all(target_os = "macos", debug_assertions))]
 #[path = "recorder/smoke.rs"]
@@ -126,7 +128,10 @@ pub fn spawn(app: AppHandle, area: Area) -> Result<()> {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     {
         let mut session = SESSION.lock().unwrap();
-        ensure!(matches!(*session, Session::Selecting), i18n::t("b.rec.noSelection"));
+        ensure!(
+            matches!(*session, Session::Selecting),
+            i18n::t("b.rec.noSelection")
+        );
         *session = Session::Controls(Controls {
             id,
             area,
@@ -317,14 +322,20 @@ fn close(app: &AppHandle, id: u32) {
 
 /// 取走并丢弃按键监听器（丢弃即停止监听）。
 fn take_keys(id: u32) -> Option<keys::KeyListener> {
-    with_controls(id, |controls| Ok(controls.keys.take())).ok().flatten()
+    with_controls(id, |controls| Ok(controls.keys.take()))
+        .ok()
+        .flatten()
 }
 
 fn keys_rect(area: &Area) -> Rect {
     let scale = area.monitor.css_scale;
     let margin = (16.0 * scale).round() as i32;
-    let width = ((560.0 * scale).round() as i32).min(area.rect.w as i32 - margin).max(1);
-    let height = ((72.0 * scale).round() as i32).min(area.rect.h as i32).max(1);
+    let width = ((560.0 * scale).round() as i32)
+        .min(area.rect.w as i32 - margin)
+        .max(1);
+    let height = ((72.0 * scale).round() as i32)
+        .min(area.rect.h as i32)
+        .max(1);
     // 右上角
     Rect {
         x: (area.rect.x + area.rect.w as i32 - width - margin / 2).max(area.rect.x),
@@ -341,9 +352,16 @@ fn start_keys(app: &AppHandle, id: u32) -> Result<()> {
     })?;
     let target = label(KEYS, id);
     let emitter = app.clone();
+    let mut first = true;
     let listener = keys::KeyListener::start(move |pressed| {
-        let _ = emitter.emit_to(target.as_str(), KEYS_EVENT, pressed);
+        if std::mem::take(&mut first) {
+            log::info!("按键显示：收到第一个按键 {pressed:?}");
+        }
+        if let Err(error) = emitter.emit_to(target.as_str(), KEYS_EVENT, pressed) {
+            log::warn!("按键显示：发送按键失败：{error}");
+        }
     })?;
+    log::info!("按键显示：监听已启动");
     with_controls(id, |controls| {
         controls.keys = Some(listener);
         Ok(())
@@ -356,8 +374,15 @@ fn start_keys(app: &AppHandle, id: u32) -> Result<()> {
         let app = ui.clone();
         let _ = ui.run_on_main_thread(move || {
             if with_controls(id, |controls| Ok(controls.keys.is_some())).unwrap_or(false) {
-                if let Err(error) = make_window(&app, id, KEYS, rect, scale) {
-                    log::warn!("按键显示窗口创建失败：{error:#}");
+                match make_window(&app, id, KEYS, rect, scale) {
+                    Ok(_) => log::info!(
+                        "按键显示：窗口已创建 ({}, {}) {}×{}",
+                        rect.x,
+                        rect.y,
+                        rect.w,
+                        rect.h
+                    ),
+                    Err(error) => log::warn!("按键显示窗口创建失败：{error:#}"),
                 }
             }
         });
@@ -382,9 +407,13 @@ pub fn rec_keys_ready(app: AppHandle, window: WebviewWindow, id: u32) -> Result<
         window.set_ignore_cursor_events(true)?;
         window.show()?;
         let _ = app;
+        log::info!("按键显示：窗口已显示");
         Ok(())
     })()
-    .map_err(format_error)
+    .map_err(|error| {
+        log::warn!("按键显示窗口初始化失败：{error:#}");
+        format_error(error)
+    })
 }
 
 fn hide(app: &AppHandle, role: &str, id: u32) {
@@ -404,7 +433,10 @@ fn publish(app: &AppHandle, id: u32, state: State) {
 
 fn report(app: &AppHandle, error: anyhow::Error) {
     log::warn!("录屏失败：{error:#}");
-    crate::engine::toast(app, &i18n::t_with("b.cap.recFailed", &[("error", &format!("{error:#}"))]));
+    crate::engine::toast(
+        app,
+        &i18n::t_with("b.cap.recFailed", &[("error", &format!("{error:#}"))]),
+    );
 }
 
 fn checked_toolbar(window: &WebviewWindow, id: u32) -> Result<()> {
@@ -539,8 +571,13 @@ fn stop(app: &AppHandle, id: u32) -> Result<()> {
             controls.state.phase == Phase::Recording,
             i18n::t("b.rec.notRecording")
         );
-        let sender = controls.command.take().context(i18n::t("b.rec.threadDied"))?;
-        sender.send(Command::Stop).context(i18n::t("b.rec.threadDied"))?;
+        let sender = controls
+            .command
+            .take()
+            .context(i18n::t("b.rec.threadDied"))?;
+        sender
+            .send(Command::Stop)
+            .context(i18n::t("b.rec.threadDied"))?;
         controls.state.phase = Phase::Saving;
         Ok(controls.state)
     })?;
@@ -613,7 +650,10 @@ pub fn rec_set_options(
     checked_toolbar(&window, id)
         .and_then(|_| {
             let state = with_controls(id, |controls| {
-                ensure!(controls.state.phase == Phase::Idle, i18n::t("b.rec.running"));
+                ensure!(
+                    controls.state.phase == Phase::Idle,
+                    i18n::t("b.rec.running")
+                );
                 if let Some(fps) = fps {
                     ensure!(FRAME_RATES.contains(&fps), i18n::t("b.rec.badFps"));
                     controls.state.fps = fps;
@@ -711,7 +751,10 @@ fn export(
         let _ = app.run_on_main_thread(move || {
             close(&ui, id);
             match result {
-                Ok(()) => crate::engine::toast(&ui, &i18n::t_with("b.rec.savedTo", &[("path", &path.display().to_string())])),
+                Ok(()) => crate::engine::toast(
+                    &ui,
+                    &i18n::t_with("b.rec.savedTo", &[("path", &path.display().to_string())]),
+                ),
                 Err(error) => export_failed(&ui, video, &source, error),
             }
         });
@@ -725,7 +768,13 @@ fn export_failed(
     error: anyhow::Error,
 ) {
     let _ = video.keep();
-    let details = i18n::t_with("b.rec.sourceKept", &[("error", &format!("{error:#}")), ("path", &source.display().to_string())]);
+    let details = i18n::t_with(
+        "b.rec.sourceKept",
+        &[
+            ("error", &format!("{error:#}")),
+            ("path", &source.display().to_string()),
+        ],
+    );
     app.dialog()
         .message(details)
         .title(i18n::t("b.rec.saveFailedTitle"))

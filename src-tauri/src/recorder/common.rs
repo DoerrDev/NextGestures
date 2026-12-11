@@ -78,10 +78,7 @@ impl CaptureSpec {
         let even_pixels =
             |units| ((units as f64 * area.monitor.pixel_per_unit).round() as u32) & !1;
         let (out_w, out_h) = quality.dimensions(even_pixels(area.rect.w), even_pixels(area.rect.h));
-        ensure!(
-            out_w >= 16 && out_h >= 16,
-            i18n::t("b.rec.tooSmallOutput")
-        );
+        ensure!(out_w >= 16 && out_h >= 16, i18n::t("b.rec.tooSmallOutput"));
         Ok(Self {
             rect: area.rect,
             #[cfg(target_os = "macos")]
@@ -115,6 +112,7 @@ pub(super) struct FrameClock {
 
 pub(super) struct FrameStep {
     pub end: i64,
+    #[cfg_attr(windows, allow(dead_code))]
     pub duration: i64,
     pub last: bool,
 }
@@ -138,7 +136,9 @@ impl FrameClock {
         let start = (self.at(self.index).as_nanos() / 100) as i64;
         let last = match command.recv_timeout(until.saturating_duration_since(Instant::now())) {
             Ok(Command::Stop) => true,
-            Ok(Command::Cancel) | Err(RecvTimeoutError::Disconnected) => bail!(i18n::t("b.rec.cancelled")),
+            Ok(Command::Cancel) | Err(RecvTimeoutError::Disconnected) => {
+                bail!(i18n::t("b.rec.cancelled"))
+            }
             Err(RecvTimeoutError::Timeout) => false,
         };
         // Hold the previous frame when capture or encoding falls behind the original time grid.
@@ -201,17 +201,21 @@ pub(super) fn toolbar_position(
 
 pub(super) fn save_recording(source: &Path, destination: &Path) -> Result<()> {
     let folder = destination.parent().context(i18n::t("b.rec.noFolder"))?;
-    let mut staged = tempfile::NamedTempFile::new_in(folder).context(i18n::t("b.rec.tempFailed"))?;
+    let mut staged =
+        tempfile::NamedTempFile::new_in(folder).context(i18n::t("b.rec.tempFailed"))?;
     if destination
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("gif"))
     {
         backend::export_gif(source, staged.as_file_mut()).context(i18n::t("b.rec.gifFailed"))?;
     } else {
-        std::io::copy(&mut std::fs::File::open(source)?, &mut staged).context(i18n::t("b.rec.mp4WriteFailed"))?;
+        std::io::copy(&mut std::fs::File::open(source)?, &mut staged)
+            .context(i18n::t("b.rec.mp4WriteFailed"))?;
     }
     staged.as_file().sync_all()?;
-    staged.persist(destination).context(i18n::t("b.rec.saveFailed"))?;
+    staged
+        .persist(destination)
+        .context(i18n::t("b.rec.saveFailed"))?;
     Ok(())
 }
 

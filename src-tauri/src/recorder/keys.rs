@@ -26,7 +26,7 @@ mod imp {
     }
 
     impl KeyListener {
-        pub fn start(on_keys: impl Fn(Vec<String>) + Send + 'static) -> Result<Self> {
+        pub fn start(mut on_keys: impl FnMut(Vec<String>) + Send + 'static) -> Result<Self> {
             let (events, receiver) = mpsc::channel();
             *EVENTS.lock().unwrap() = Some(events);
             let (ready, started) = mpsc::channel();
@@ -52,6 +52,9 @@ mod imp {
 
     impl Drop for KeyListener {
         fn drop(&mut self) {
+            // 在这里同步断开通道，工作线程随之退出。不能等钩子线程退出时再清：
+            // 那时下一次录制可能已经装好了新的通道，会被误清掉。
+            *EVENTS.lock().unwrap() = None;
             unsafe {
                 let _ = PostThreadMessageW(self.hook_thread, WM_QUIT, WPARAM(0), LPARAM(0));
             }
@@ -72,8 +75,6 @@ mod imp {
             let _ = ready.send(Ok(GetCurrentThreadId()));
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
             let _ = UnhookWindowsHookEx(hook);
-            // 断开通道，工作线程随之退出
-            *EVENTS.lock().unwrap() = None;
         }
     }
 
@@ -201,7 +202,11 @@ mod imp {
                 Anonymous: INPUT_0 {
                     ki: KEYBDINPUT {
                         wVk: vk,
-                        dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
+                        dwFlags: if up {
+                            KEYEVENTF_KEYUP
+                        } else {
+                            KEYBD_EVENT_FLAGS(0)
+                        },
                         ..Default::default()
                     },
                 },
@@ -216,15 +221,24 @@ mod imp {
         #[test]
         fn shows_modifiers_with_the_main_key() {
             let mut mods = Modifiers::default();
-            assert_eq!(mods.feed(VK_LCONTROL.0.into(), true), Some(vec!["Ctrl".into()]));
-            assert_eq!(mods.feed(VK_LSHIFT.0.into(), true), Some(vec!["Ctrl".into(), "Shift".into()]));
+            assert_eq!(
+                mods.feed(VK_LCONTROL.0.into(), true),
+                Some(vec!["Ctrl".into()])
+            );
+            assert_eq!(
+                mods.feed(VK_LSHIFT.0.into(), true),
+                Some(vec!["Ctrl".into(), "Shift".into()])
+            );
             assert_eq!(
                 mods.feed(0x53, true),
                 Some(vec!["Ctrl".into(), "Shift".into(), "S".into()])
             );
             assert_eq!(mods.feed(0x53, false), None);
             mods.feed(VK_LCONTROL.0.into(), false);
-            assert_eq!(mods.feed(VK_RETURN.0.into(), true), Some(vec!["Shift".into(), "Enter".into()]));
+            assert_eq!(
+                mods.feed(VK_RETURN.0.into(), true),
+                Some(vec!["Shift".into(), "Enter".into()])
+            );
         }
     }
 }
@@ -234,7 +248,7 @@ pub(super) struct KeyListener;
 
 #[cfg(not(windows))]
 impl KeyListener {
-    pub fn start(_on_keys: impl Fn(Vec<String>) + Send + 'static) -> anyhow::Result<Self> {
+    pub fn start(_on_keys: impl FnMut(Vec<String>) + Send + 'static) -> anyhow::Result<Self> {
         anyhow::bail!("当前系统暂不支持显示按键")
     }
 }

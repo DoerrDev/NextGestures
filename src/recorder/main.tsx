@@ -60,7 +60,7 @@ function KeysWindow() {
       }
       unlisten = dispose
       await invoke('rec_keys_ready', { id })
-    })().catch(() => {})
+    })().catch(reason => console.error('按键显示窗口初始化失败', reason))
     return () => {
       active = false
       window.clearTimeout(timer)
@@ -132,7 +132,6 @@ function RecorderWindow() {
     return () => document.removeEventListener('keydown', onKey)
   }, [busy, ready, state.phase])
 
-  if (isKeys) return <KeysWindow />
   if (isBorder) {
     return <div className="record-border" data-phase={state.phase} />
   }
@@ -183,4 +182,6 @@ function RecorderWindow() {
   )
 }
 
-void initLang().finally(() => createRoot(document.getElementById('root')!).render(<RecorderWindow />))
+// 按键显示窗口不需要工具栏的状态和快捷键，单独渲染
+void initLang().finally(() =>
+  createRoot(document.getElementById('root')!).render(isKeys ? <KeysWindow /> : <RecorderWindow />))
