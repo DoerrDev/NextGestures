@@ -1,13 +1,30 @@
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter, Manager, WebviewWindow, WebviewWindowBuilder};
+use serde::{Deserialize, Serialize};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalSize, WebviewWindow, WebviewWindowBuilder,
+    Window,
+};
 
 pub const LABEL: &str = "main";
 pub const TRAY_ARG: &str = "--tray";
 
-#[derive(Default)]
 pub struct Lifecycle {
     inner: Mutex<State>,
+    layout_path: PathBuf,
+}
+
+impl Lifecycle {
+    pub fn load(layout_path: PathBuf) -> Self {
+        Self {
+            inner: Mutex::new(State {
+                layout: WindowLayout::load(&layout_path),
+                ..State::default()
+            }),
+            layout_path,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -15,6 +32,63 @@ struct State {
     phase: Phase,
     close_token: u32,
     release_requested: bool,
+    layout: Option<WindowLayout>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+struct WindowLayout {
+    /// 最大化时保留正常窗口的尺寸；用逻辑像素适配显示缩放变化。
+    normal_size: Option<LogicalSize<f64>>,
+    maximized: bool,
+}
+
+impl Default for WindowLayout {
+    fn default() -> Self {
+        Self {
+            normal_size: None,
+            maximized: true,
+        }
+    }
+}
+
+impl WindowLayout {
+    fn load(path: &Path) -> Option<Self> {
+        let mut layout: Self = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+        layout.normal_size = layout.normal_size.filter(valid_size);
+        Some(layout)
+    }
+
+    fn save(self, path: &Path) -> anyhow::Result<()> {
+        let folder = path.parent().unwrap_or_else(|| Path::new("."));
+        let file = tempfile::NamedTempFile::new_in(folder)?;
+        serde_json::to_writer(file.as_file(), &self)?;
+        file.persist(path)?;
+        Ok(())
+    }
+
+    fn remember(&mut self, maximized: bool, size: Option<LogicalSize<f64>>) {
+        if maximized {
+            self.maximized = true;
+        } else if let Some(size) = size.filter(valid_size) {
+            self.maximized = false;
+            self.normal_size = Some(size);
+        }
+    }
+
+    fn fitted_size(self, screen: LogicalSize<f64>, available: LogicalSize<f64>) -> LogicalSize<f64> {
+        let size = self
+            .normal_size
+            .unwrap_or_else(|| LogicalSize::new(screen.width * 0.65, screen.height * 0.75));
+        // 遵守设置窗口的最小尺寸，并在更换显示器或缩放后尽量放进工作区。
+        LogicalSize::new(
+            size.width.clamp(880.0, available.width.max(880.0)),
+            size.height.clamp(560.0, available.height.max(560.0)),
+        )
+    }
+}
+
+fn valid_size(size: &LogicalSize<f64>) -> bool {
+    size.width.is_finite() && size.height.is_finite() && size.width > 0.0 && size.height > 0.0
 }
 
 #[derive(Default, PartialEq, Eq)]
@@ -58,10 +132,14 @@ pub fn show(app: &AppHandle) {
             let _ = handle.run_on_main_thread({
                 let handle = handle.clone();
                 move || {
-                    handle.state::<Lifecycle>().inner.lock().unwrap().phase = Phase::Ready;
+                    let lifecycle = handle.state::<Lifecycle>();
+                    if let Ok(win) = &result {
+                        let layout = lifecycle.inner.lock().unwrap().layout.unwrap_or_default();
+                        restore_layout(win, layout);
+                    }
+                    lifecycle.inner.lock().unwrap().phase = Phase::Ready;
                     match result {
                         Ok(win) => {
-                            size_window(&win);
                             reveal(&win);
                             #[cfg(windows)]
                             watch_occlusion(&handle);
@@ -122,18 +200,69 @@ fn reveal(win: &WebviewWindow) {
     super::notify_main_visibility(win.app_handle(), true);
 }
 
-/// 主窗口默认最大化；还原后占当前显示器 65% 宽、75% 高并居中。
-fn size_window(win: &WebviewWindow) {
-    if let Ok(Some(monitor)) = win.current_monitor() {
-        let screen = monitor.size().to_logical::<f64>(monitor.scale_factor());
-        let size = tauri::LogicalSize::new(
-            (screen.width * 0.65).max(880.0),
-            (screen.height * 0.75).max(560.0),
-        );
+/// 新窗口在显示前恢复尺寸；没有历史记录时沿用首次打开的默认布局。
+fn restore_layout(win: &WebviewWindow, layout: WindowLayout) {
+    let size = if let Ok(Some(monitor)) = win.current_monitor() {
+        let scale = monitor.scale_factor();
+        let screen = monitor.size().to_logical(scale);
+        let work = monitor.work_area().size;
+        let frame = match (win.outer_size(), win.inner_size()) {
+            (Ok(outer), Ok(inner)) => PhysicalSize::new(
+                outer.width.saturating_sub(inner.width),
+                outer.height.saturating_sub(inner.height),
+            ),
+            _ => PhysicalSize::default(),
+        };
+        let available = PhysicalSize::new(
+            work.width.saturating_sub(frame.width),
+            work.height.saturating_sub(frame.height),
+        )
+        .to_logical(scale);
+        Some(layout.fitted_size(screen, available))
+    } else {
+        layout.normal_size
+    };
+    if let Some(size) = size {
         let _ = win.set_size(size);
         let _ = win.center();
     }
-    let _ = win.maximize();
+    if layout.maximized {
+        let _ = win.maximize();
+    }
+}
+
+/// 调用方确认窗口可见且未最小化；全屏尺寸也不作为正常窗口尺寸保存。
+pub fn remember_layout(win: &Window, size: PhysicalSize<u32>) {
+    if win.is_fullscreen().unwrap_or(false) {
+        return;
+    }
+    let Ok(maximized) = win.is_maximized() else {
+        return;
+    };
+    let size = if maximized {
+        None
+    } else {
+        win.scale_factor().ok().map(|scale| size.to_logical(scale))
+    };
+    let lifecycle = win.app_handle().state::<Lifecycle>();
+    let mut state = lifecycle.inner.lock().unwrap();
+    if state.phase == Phase::Ready && !state.release_requested {
+        state
+            .layout
+            .get_or_insert_with(WindowLayout::default)
+            .remember(maximized, size);
+    }
+}
+
+/// 托盘重开只读内存；真正退出应用时再落盘，避免频繁拖动或开关窗口时写磁盘。
+pub fn save_layout(app: &AppHandle) {
+    let lifecycle = app.state::<Lifecycle>();
+    let layout = lifecycle.inner.lock().unwrap().layout;
+    if let Some(layout) = layout
+        && let Err(error) = layout.save(&lifecycle.layout_path)
+    {
+        log::warn!("保存设置窗口布局失败: {error:#}");
+    }
 }
 
 pub fn hide(app: &AppHandle) {
@@ -149,6 +278,13 @@ pub fn hide(app: &AppHandle) {
     let Some(win) = app.get_webview_window(LABEL) else {
         return;
     };
+    // 关闭前再读一次当前状态，随后即使销毁 WebView 也能恢复。
+    if win.is_visible().unwrap_or(false)
+        && !win.is_minimized().unwrap_or(true)
+        && let Ok(size) = win.inner_size()
+    {
+        remember_layout(&win.as_ref().window(), size);
+    }
     let token = {
         let state = app.state::<Lifecycle>();
         let mut state = state.inner.lock().unwrap();
@@ -238,5 +374,57 @@ pub fn recheck_visibility(app: &AppHandle) {
     let shown = crate::occlusion::is_shown(windows::Win32::Foundation::HWND(hwnd.0));
     if shown != super::main_shown() {
         super::notify_main_visibility(app, shown);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maximized_layout_keeps_the_last_normal_size() {
+        let normal = LogicalSize::new(1030.0, 690.0);
+        let mut layout = WindowLayout::default();
+        assert!(layout.maximized);
+        layout.remember(false, Some(normal));
+        assert!(!layout.maximized);
+        assert_eq!(layout.normal_size, Some(normal));
+        layout.remember(true, Some(LogicalSize::new(1920.0, 1040.0)));
+        assert!(layout.maximized);
+        assert_eq!(layout.normal_size, Some(normal));
+        layout.remember(false, Some(LogicalSize::new(0.0, 0.0)));
+        assert!(layout.maximized);
+        assert_eq!(layout.normal_size, Some(normal));
+        layout.remember(false, Some(normal));
+        assert!(!layout.maximized);
+    }
+
+    #[test]
+    fn restored_size_fits_a_smaller_work_area() {
+        let screen = LogicalSize::new(1440.0, 900.0);
+        let available = LogicalSize::new(1424.0, 824.0);
+        let mut layout = WindowLayout::default();
+        assert_eq!(
+            layout.fitted_size(screen, available),
+            LogicalSize::new(936.0, 675.0)
+        );
+        layout.remember(false, Some(LogicalSize::new(1800.0, 1000.0)));
+        assert_eq!(layout.fitted_size(screen, available), available);
+    }
+
+    #[test]
+    fn saved_layout_survives_restart_and_corrupt_file_falls_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings-window.json");
+        assert!(WindowLayout::load(&path).is_none());
+        let mut layout = WindowLayout::default();
+        layout.remember(false, Some(LogicalSize::new(1220.0, 810.0)));
+        layout.save(&path).unwrap();
+        assert_eq!(WindowLayout::load(&path), Some(layout));
+        layout.remember(true, None);
+        layout.save(&path).unwrap();
+        assert_eq!(WindowLayout::load(&path), Some(layout));
+        std::fs::write(&path, b"invalid json").unwrap();
+        assert!(WindowLayout::load(&path).is_none());
     }
 }
