@@ -84,7 +84,7 @@ export const Pipeline: React.FC<SceneProps> = ({ t }) => {
         <Headline text="从一次按下，到一个动作" at={a0} size={64} />
       </div>
       <MouseBadge pressed={[0, 1, 2, 3, 4, 5].map((i) => ({ from: a0 + 20 + i * 60, to: a0 + 50 + i * 60, button: 'right' as const }))} x={150} y={470} scale={1.7} />
-      <Box x={330} y={420} w={390} h={220} at={a0 + 10} title="低级鼠标钩子" sub="WH_MOUSE_LL · 独立线程" accent={C.orange} glow={hot}>
+      <Box x={330} y={420} w={390} h={220} at={a0 + 10} title="系统鼠标钩子" sub="WH_MOUSE_LL / CGEventTap" accent={C.orange} glow={hot}>
         {frame >= a3 && (
           <div style={{ marginTop: 22, opacity: appear(frame, a3 + 6) }}>
             <Chip text="回调要尽快返回" on={1} color={C.orange} size={24} />
@@ -389,8 +389,8 @@ export const BrushTech: React.FC<SceneProps> = ({ t, L }) => {
 export const Clipboard: React.FC<SceneProps> = ({ t, L }) => {
   const frame = useCurrentFrame()
   const [a0, a1, a2, a3] = [0, 1, 2, 3].map((i) => t.at(i))
-  const read = ['备份全部格式', '发送 Ctrl+C', '等剪贴板序号变化', '核对所有者', '原样还回去']
-  const write = ['确认原文仍被选中', '写入结果', 'Ctrl+V', '还原剪贴板']
+  const read = ['备份全部格式', '发送 Ctrl+C / ⌘C', '等剪贴板序号变化', '核对所有者（Windows）', '原样还回去']
+  const write = ['确认目标仍在原处', '写入结果', 'Ctrl+V / ⌘V', '还原剪贴板']
   const readOn = [a1 + 10, a1 + 70, a1 + 120, a2 + 10, a2 + 90]
   const writeOn = [a3 + 10, a3 + 40, a3 + 70, a3 + 100]
   const inWrite = frame >= a3 - 6

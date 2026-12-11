@@ -3,68 +3,104 @@
   "voice": "en-US-AndrewNeural",
   "rate": "+4%",
   "scenes": [
-    { "id": "hook", "lines": [
-      "How many times a day do you drag your mouse into a corner of the screen?",
-      "Close a tab. Hit Back. Dig through the Start menu. Try to remember that long keyboard shortcut.",
-      "Or: hold the right button, draw one stroke, and you're done."
-    ] },
-    { "id": "reveal", "lines": [
-      "This is NextGestures, a free and open-source mouse gesture tool for Windows.",
-      "It sits quietly in the tray. Whatever you draw, it does."
-    ] },
-    { "id": "basics", "lines": [
-      "Draw left to go back. Draw right to go forward.",
-      "Down, then right, closes the tab. Up, then right, brings it back.",
-      "The things you do all day become a single stroke, and your hand never has to leave where it is.",
-      "Didn't draw it quite right? It tells you on screen which gesture was closest."
-    ] },
-    { "id": "create", "lines": [
-      "Adding your own gesture takes about thirty seconds.",
-      "Click New Gesture, click Record, and draw an N anywhere on the screen.",
-      "For the action, pick Launch app, search for Notepad, and save.",
-      "Back on the desktop, draw an N, and Notepad opens."
-    ] },
-    { "id": "actions", "lines": [
-      "And a gesture can do a lot more than press a shortcut.",
-      "It can type a whole key sequence, open a website, or search for the text you selected.",
-      "It can send an HTTP request to your own service, saving the selection straight into your notes.",
-      "Screenshots, pinned images and screen recordings are one stroke away, too."
-    ] },
-    { "id": "triggers", "lines": [
-      "Strokes aren't the only way to trigger them.",
-      "Push the mouse into the top-right corner and pause: there's the desktop.",
-      "Scroll the wheel along the left edge to flip through browser tabs.",
-      "Middle button, side buttons, right button plus wheel, global hotkeys: mix them however you like."
-    ] },
-    { "id": "apps", "lines": [
-      "The same gesture can do different things in different apps.",
-      "Draw left in the browser to go back. In Photoshop, the same stroke is Undo.",
-      "When you're gaming, set the game to Use the app's own gestures, and the right button belongs to the game again.",
-      "And when you have lots of gestures, the Map view lays every direction out on one page, so you can see what's still free."
-    ] },
-    { "id": "ai", "lines": [
-      "Now for the most interesting part: AI actions.",
-      "Select a paragraph in another language, draw a stroke, and the translation pops up right next to it.",
-      "Select a rough draft, press a hotkey, and it becomes a polished work email, replacing the original in place.",
-      "Translate, polish, summarize, or write your own prompt. Any OpenAI-compatible service works."
-    ] },
-    { "id": "capture", "lines": [
-      "The screenshot tool is always close at hand.",
-      "Select an area, add boxes, arrows or pixelation, then pin it on top of everything while you code or fill in a form.",
-      "Need to show how something works? Record the screen straight to MP4 or GIF."
-    ] },
-    { "id": "looks", "lines": [
-      "It can look good, too.",
-      "Over thirty trail brushes, over thirty skins, from quiet porcelain, to retro amber.",
-      "And if none of them feel right, you can write your own skin in CSS."
-    ] },
-    { "id": "onboarding", "lines": [
-      "The first time you open it, a five-minute tutorial",
-      "walks you through the real interface, step by step, until you've drawn your first gesture."
-    ] },
-    { "id": "outro", "lines": [
-      "NextGestures. Hold the right button, draw one stroke.",
-      "The download link and the docs are in the post."
-    ] }
+    {
+      "id": "hook",
+      "lines": [
+        "How many times a day do you drag your mouse into a corner of the screen?",
+        "Close a tab. Hit Back. Dig through the Start menu. Try to remember that long keyboard shortcut.",
+        "Or: hold the right button, draw one stroke, and you're done."
+      ]
+    },
+    {
+      "id": "reveal",
+      "lines": [
+        "This is NextGestures, a free and open-source mouse gesture tool for Windows and macOS.",
+        "It waits quietly in the background. Whatever you draw, it does."
+      ]
+    },
+    {
+      "id": "basics",
+      "lines": [
+        "Draw left to go back. Draw right to go forward.",
+        "Down, then right, closes the tab. Up, then right, brings it back.",
+        "The things you do all day become a single stroke, and your hand never has to leave where it is.",
+        "Didn't draw it quite right? It tells you on screen which gesture was closest."
+      ]
+    },
+    {
+      "id": "create",
+      "lines": [
+        "Adding your own gesture takes about thirty seconds.",
+        "Click New Gesture, click Record, and draw an N anywhere on the screen.",
+        "For the action, pick Launch app, search for Notepad, and save.",
+        "Back on the desktop, draw an N, and Notepad opens."
+      ]
+    },
+    {
+      "id": "actions",
+      "lines": [
+        "And a gesture can do a lot more than press a shortcut.",
+        "It can type a whole key sequence, open a website, or search for the text you selected.",
+        "It can send an HTTP request to your own service, saving the selection straight into your notes.",
+        "Screenshots, pinned images and screen recordings are one stroke away, too."
+      ]
+    },
+    {
+      "id": "triggers",
+      "lines": [
+        "Strokes aren't the only way to trigger them.",
+        "Push the mouse into the top-right corner and pause: there's the desktop.",
+        "Scroll the wheel along the left edge to flip through browser tabs.",
+        "Middle button, side buttons, right button plus wheel, global hotkeys: mix them however you like."
+      ]
+    },
+    {
+      "id": "apps",
+      "lines": [
+        "The same gesture can do different things in different apps.",
+        "Draw left in the browser to go back. In Photoshop, the same stroke is Undo.",
+        "When you're gaming, set the game to Use the app's own gestures, and the right button belongs to the game again.",
+        "And when you have lots of gestures, the Map view lays every direction out on one page, so you can see what's still free."
+      ]
+    },
+    {
+      "id": "ai",
+      "lines": [
+        "Now for the most interesting part: AI actions.",
+        "Select a paragraph in another language, draw a stroke, and the translation pops up right next to it.",
+        "Select a rough draft, press a hotkey, and it becomes a polished work email, replacing the original in place.",
+        "Translate, polish, summarize, or write your own prompt. Any OpenAI-compatible service works."
+      ]
+    },
+    {
+      "id": "capture",
+      "lines": [
+        "The screenshot tool is always close at hand.",
+        "Select an area, add boxes, arrows or pixelation, then pin it on top of everything while you code or fill in a form.",
+        "Need to show how something works? Record the screen straight to MP4 or GIF."
+      ]
+    },
+    {
+      "id": "looks",
+      "lines": [
+        "It can look good, too.",
+        "Over thirty trail brushes, over thirty skins, from quiet porcelain, to retro amber.",
+        "And if none of them feel right, you can write your own skin in CSS."
+      ]
+    },
+    {
+      "id": "onboarding",
+      "lines": [
+        "The first time you open it, a five-minute tutorial",
+        "walks you through the real interface, step by step, until you've drawn your first gesture."
+      ]
+    },
+    {
+      "id": "outro",
+      "lines": [
+        "NextGestures. Hold the right button, draw one stroke.",
+        "The download link and the docs are in the post."
+      ]
+    }
   ]
 }

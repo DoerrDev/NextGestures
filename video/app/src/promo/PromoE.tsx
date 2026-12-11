@@ -39,6 +39,6 @@ export const PromoE: React.FC<{ portrait?: boolean }> = ({ portrait }) => (
     scenes={SCENES_E}
     chapterMap={CHAPTERS}
     music="audio/promo-e.m4a"
-    portrait={portrait ? { heads: HEADS, footer: '免费开源 · Windows 10 / 11 · github.com/DoerrDev/NextGestures' } : undefined}
+    portrait={portrait ? { heads: HEADS, footer: '免费开源 · Windows / macOS · github.com/DoerrDev/NextGestures' } : undefined}
   />
 )

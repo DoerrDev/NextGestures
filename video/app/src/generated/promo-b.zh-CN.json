@@ -59,40 +59,40 @@
    "lines": [
     {
      "src": "vo/promo-b/zh-CN/reveal-1.mp3",
-     "text": "它叫 NextGestures，免费、开源，Windows 10 和 11 都能用。",
-     "dur": 5.376,
+     "text": "它叫 NextGestures，免费、开源，Windows 和 Mac 都能用。",
+     "dur": 5.256,
      "subs": [
       {
        "text": "它叫 NextGestures，",
        "start": 0.096,
-       "end": 1.67
+       "end": 1.647
       },
       {
        "text": "免费、开源，",
-       "start": 1.67,
-       "end": 3.071
+       "start": 1.647,
+       "end": 3.036
       },
       {
-       "text": "Windows 10 和 11 都能用。",
-       "start": 3.071,
-       "end": 5.376
+       "text": "Windows 和 Mac 都能用。",
+       "start": 3.036,
+       "end": 5.256
       }
      ]
     },
     {
      "src": "vo/promo-b/zh-CN/reveal-2.mp3",
-     "text": "装好以后就安静地待在托盘里，你画什么，它就做什么。",
-     "dur": 5.088,
+     "text": "装好以后就安静地待在后台，你画什么，它就做什么。",
+     "dur": 4.968,
      "subs": [
       {
-       "text": "装好以后就安静地待在托盘里，",
+       "text": "装好以后就安静地待在后台，你画什么，",
        "start": 0.096,
-       "end": 2.839
+       "end": 3.638
       },
       {
-       "text": "你画什么，它就做什么。",
-       "start": 2.839,
-       "end": 5.088
+       "text": "它就做什么。",
+       "start": 3.638,
+       "end": 4.968
       }
      ]
     }

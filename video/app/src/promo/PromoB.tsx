@@ -9,7 +9,7 @@ import gen from '../generated/promo-b.zh-CN.json'
 
 const HEADS: Record<string, string> = {
   hook: '按住右键\n*画一笔*就够了',
-  reveal: '免费 · 开源\n*Windows* 鼠标手势',
+  reveal: '免费 · 开源\n*Windows · Mac* 都能用',
   basics: '最常用的操作\n都变成*一笔*',
   create: '半分钟\n做一个*自己的手势*',
   actions: '一个手势\n能做的*不止快捷键*',
@@ -30,6 +30,6 @@ export const PromoB: React.FC = () => (
     L={COPY['zh-CN']}
     scenes={SCENES_A}
     music="audio/promo-b.m4a"
-    portrait={{ heads: HEADS, footer: '免费开源 · Windows 10 / 11 · github.com/DoerrDev/NextGestures' }}
+    portrait={{ heads: HEADS, footer: '免费开源 · Windows / macOS · github.com/DoerrDev/NextGestures' }}
   />
 )

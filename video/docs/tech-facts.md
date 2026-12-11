@@ -1,5 +1,7 @@
 # NextGestures 技术事实表（知乎深度版 Promo D 的依据）
 
+上半部分是 Windows 实现，macOS 的对应实现见文末。
+
 2026-12-11 从代码核对（路径相对仓库根目录）。脚本里每句技术描述都要能在这里找到出处。
 
 - 输入：`SetWindowsHookExW(WH_MOUSE_LL)`，独立 "mouse-hook" 线程 + GetMessageW 循环（crates/platform/src/windows/hook.rs:128-149）；Raw Input 刻意关闭（src-tauri/src/main.rs:103-105）。
@@ -19,3 +21,15 @@
 - 截图/录屏：GDI BitBlt（截图不带 CAPTUREBLT 以免光标闪烁）；画面经 WebView2 PostSharedBufferToScript 交给选区页（capture/shared.rs）。录屏 Media Foundation IMFSinkWriter H.264（手写 BGRA→NV12），30 fps；GIF 由 MP4 解码后用 gif crate 编码，最大 854×480。
 - 皮肤：skins/ 目录，CSS ≤ 512 KB，资源须在皮肤目录内、白名单类型、≤ 2 MB，内联为 data URI（src-tauri/src/skins.rs）。前端把 CSS 解析成 CSSStyleSheet 逐条检查，非 data:/# 的 url()/image-set() 等删除，@import 等未知 at 规则删除，只注入重新序列化的结果（src/skins/sanitize.ts）。设置里「用 AI 设计」复制一段提示词；皮肤目录每 1.5 s 检查一次自动重载。
 - 其他：occlusion.rs 仿 Chromium 遮挡检测，设置窗口被挡住时暂停；覆盖层与截图窗口启动即预热；配置 TOML（%APPDATA%\com.nextgestures.app\config.toml），原子写入，外部修改 1 s 内读到；release 开 LTO + 单 codegen unit（Release.md：体积减小约 15%）。
+
+## macOS（v1.9.2 起）
+
+- 输入：CGEventTap 全局鼠标钩子，挂在带 CFRunLoop 的独立线程上；没权限时每 2 s 重试，授权后自动生效（crates/platform/src/macos/hook.rs:134-212）。被系统以超时或用户输入停用（TapDisabledByTimeout / ByUserInput）时复位状态并重新启用（hook.rs:232）。自发输入在 kCGEventSourceUserData（CGEventField 42）上打同一个 MAGIC 0x4E475354，钩子放行（hook.rs:6-9, 31-32）。
+- 全局快捷键：Carbon RegisterEventHotKey（macos/hotkey.rs:1, 86）。
+- 取选中文字：先读辅助功能的 AXSelectedText；取不到再「备份剪贴板 → Cmd+C → 等 changeCount 变化 → 读 → 还原」（macos/clipboard.rs:1, 246-283）。没有 Windows 那样的「剪贴板所有者」核对。替换：备份 → 写入 → 确认目标仍在前台且剪贴板没被别人改 → Cmd+V → 还原（clipboard.rs:286-320）。
+- 截图：macOS 14+ 用 ScreenCaptureKit 的 SCScreenshotManager，更早版本回退 CGDisplayCreateImage（crates/platform/src/capture/mac.m:7-45）。
+- 录屏：ScreenCaptureKit SCStream 采集 + AVAssetWriter 编码 H.264 MP4（src-tauri/src/recorder/native_recorder.m:28-304）；GIF 同样由 MP4 解码后导出（recorder/mac.rs:236-248）。需要 macOS 12.3+。
+- 两个平台都在启动时预热覆盖层和截图窗口（src-tauri/src/main.rs:233-234）。设置窗口的遮挡检测只在 Windows 上做（src-tauri/src/occlusion.rs:1）。
+- 不在 Dock 显示图标（ActivationPolicy::Accessory，main.rs:224-225）。最低系统 12.0（src-tauri/tauri.macos.conf.json）。
+- 发布：通用二进制（Apple Silicon + Intel），Apple 签名与公证，dmg；需授予辅助功能、输入监控、屏幕录制；应用内更新（origin/master Release.md v1.9.2）。
+

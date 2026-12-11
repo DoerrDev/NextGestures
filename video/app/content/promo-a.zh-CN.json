@@ -14,8 +14,8 @@
     {
       "id": "reveal",
       "lines": [
-        "这是 NextGestures，一款免费开源的 Windows 鼠标手势工具。",
-        "它安静地待在托盘里。你画什么，它就替你做什么。"
+        "这是 NextGestures，一款免费开源的鼠标手势工具，Windows 和 macOS 都能用。",
+        "它安静地待在后台。你画什么，它就替你做什么。"
       ]
     },
     {

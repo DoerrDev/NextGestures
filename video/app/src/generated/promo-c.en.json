@@ -74,35 +74,35 @@
    "lines": [
     {
      "src": "vo/promo-c/en/reveal-1.mp3",
-     "text": "This is NextGestures, a free and open-source mouse gesture tool for Windows.",
-     "dur": 4.752,
+     "text": "This is NextGestures, a free and open-source mouse gesture tool for Windows and macOS.",
+     "dur": 5.28,
      "subs": [
       {
        "text": "This is NextGestures,",
        "start": 0.1,
-       "end": 1.446
+       "end": 1.41
       },
       {
-       "text": "a free and open-source mouse gesture tool for Windows.",
-       "start": 1.446,
-       "end": 4.752
+       "text": "a free and open-source mouse gesture tool for Windows and macOS.",
+       "start": 1.41,
+       "end": 5.28
       }
      ]
     },
     {
      "src": "vo/promo-c/en/reveal-2.mp3",
-     "text": "It sits quietly in the tray. Whatever you draw, it does.",
-     "dur": 3.72,
+     "text": "It waits quietly in the background. Whatever you draw, it does.",
+     "dur": 3.96,
      "subs": [
       {
-       "text": "It sits quietly in the tray.",
+       "text": "It waits quietly in the background.",
        "start": 0.1,
-       "end": 1.865
+       "end": 2.093
       },
       {
        "text": "Whatever you draw, it does.",
-       "start": 1.865,
-       "end": 3.72
+       "start": 2.093,
+       "end": 3.96
       }
      ]
     }

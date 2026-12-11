@@ -28,10 +28,10 @@ node scripts/sync-app.mjs                 # 从应用复制笔刷代码、笔刷
 node capture/capture.mjs                  # 真实界面截图 → public/ui/<lang>/
 node capture/check-tutorials.mjs          # 校验教学脚本里的截图和目标框
 python scripts/tts.py promo-a.zh-CN       # 配音 + 逐词字幕；其余：promo-b.zh-CN promo-c.en promo-d.zh-CN promo-e.zh-CN
-python scripts/ambient.py 247 public/audio/promo-a.m4a
+python scripts/ambient.py 250 public/audio/promo-a.m4a
 python scripts/ambient.py 236 public/audio/promo-b.m4a --seed 11 --key F --bpm 80
 python scripts/ambient.py 230 public/audio/promo-c.m4a --seed 5 --key E --bpm 88
-python scripts/ambient.py 396 public/audio/promo-d.m4a --seed 21 --key C --bpm 76
+python scripts/ambient.py 422 public/audio/promo-d.m4a --seed 21 --key C --bpm 76
 python scripts/ambient.py 186 public/audio/promo-e.m4a --seed 7 --key F --bpm 92
 ```
 

@@ -59,35 +59,40 @@
    "lines": [
     {
      "src": "vo/promo-a/zh-CN/reveal-1.mp3",
-     "text": "这是 NextGestures，一款免费开源的 Windows 鼠标手势工具。",
-     "dur": 5.712,
+     "text": "这是 NextGestures，一款免费开源的鼠标手势工具，Windows 和 macOS 都能用。",
+     "dur": 7.344,
      "subs": [
       {
        "text": "这是 NextGestures，",
        "start": 0.097,
-       "end": 1.925
+       "end": 1.807
       },
       {
-       "text": "一款免费开源的 Windows 鼠标手势工具。",
-       "start": 1.925,
-       "end": 5.712
+       "text": "一款免费开源的鼠标手势工具，",
+       "start": 1.807,
+       "end": 4.248
+      },
+      {
+       "text": "Windows 和 macOS 都能用。",
+       "start": 4.248,
+       "end": 7.344
       }
      ]
     },
     {
      "src": "vo/promo-a/zh-CN/reveal-2.mp3",
-     "text": "它安静地待在托盘里。你画什么，它就替你做什么。",
-     "dur": 4.992,
+     "text": "它安静地待在后台。你画什么，它就替你做什么。",
+     "dur": 4.896,
      "subs": [
       {
-       "text": "它安静地待在托盘里。你画什么，",
+       "text": "它安静地待在后台。你画什么，",
        "start": 0.097,
-       "end": 3.231
+       "end": 3.125
       },
       {
        "text": "它就替你做什么。",
-       "start": 3.231,
-       "end": 4.992
+       "start": 3.125,
+       "end": 4.896
       }
      ]
     }
