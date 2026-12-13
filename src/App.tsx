@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { getVersion } from '@tauri-apps/api/app'
-import { check, type Update } from '@tauri-apps/plugin-updater'
+import { checkRelease, type Update } from './updates'
 import { Ban, Download, FolderOpen, List, Map as MapIcon, MoreHorizontal, Pause, Plus, Search, Spline, Trash2, TriangleAlert, Upload } from 'lucide-react'
 import {
   api,
@@ -233,7 +233,7 @@ export function App() {
     checkingUpdate.current = true
     setUpdateStatus('checking')
     try {
-      setUpdate(await check({ timeout: 10_000 }))
+      setUpdate(await checkRelease())
       setUpdateStatus('checked')
     } catch (e) {
       setUpdate(null)
@@ -250,12 +250,6 @@ export function App() {
       .catch((e) => console.error('获取版本号失败', e))
     void checkForUpdates()
   }, [checkForUpdates])
-
-  useEffect(() => {
-    if (update) return () => {
-      void update.close().catch((e) => console.error('释放更新资源失败', e))
-    }
-  }, [update])
 
   const active: Profile | null = config ? config.profiles.find((p) => p.id === activeId) ?? config.profiles[0] : null
   const threshold = config?.settings.match_threshold ?? 0.8

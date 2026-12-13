@@ -24,6 +24,7 @@ mod skins;
 mod state;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod tray_menu;
+mod update_sources;
 
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, MenuItem};
@@ -128,6 +129,8 @@ fn main() {
         .manage(overlay::Overlay::default())
         .manage(tray_menu::TrayMenu::default())
         .invoke_handler(tauri::generate_handler![
+            update_sources::check_release,
+            update_sources::install_release,
             capture::capture_init,
             capture::capture_attach,
             capture::capture_frame_shared,
