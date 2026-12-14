@@ -305,8 +305,9 @@ fn dispatch_shortcut(app: &AppHandle, chord: hotkey::Chord) {
         hotkey::Chord::parse(keys).ok() == Some(chord)
     }) else { return };
     let action = hit.gesture.action.clone();
+    let gesture_id = hit.gesture.id.clone();
     drop(config);
-    action::spawn_from_shortcut(app.clone(), action, chord);
+    action::spawn_from_shortcut(app.clone(), action, chord, gesture_id);
 }
 
 /// 隐藏到托盘时 WebView2 不会把页面标成 hidden，前端动画会继续空转吃 GPU，

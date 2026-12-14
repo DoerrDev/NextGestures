@@ -747,13 +747,13 @@ fn fire(app: &AppHandle, exe: &str, hit: Hit, hint_at: Option<(i32, i32)>) {
         "gesture:fired",
         Fired {
             profile_id: hit.profile_id,
-            gesture_id: hit.gesture_id,
+            gesture_id: hit.gesture_id.clone(),
             name: hit.name,
             score: hit.score,
             exe: exe.to_string(),
         },
     );
-    crate::action::spawn(app.clone(), hit.action);
+    crate::action::spawn(app.clone(), hit.action, hit.gesture_id);
 }
 
 /// 在桌面 overlay 上弹一条短提示，样式沿用手势提示的字体/颜色/偏移

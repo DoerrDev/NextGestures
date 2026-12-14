@@ -1,5 +1,21 @@
 //! 引擎提示文案（分片 a）：[zh-CN, zh-TW, en]
 pub const ENTRIES: &[(&str, [&str; 3])] = &[
+    (
+        "a.action.wakeFailed",
+        [
+            "{name} 已运行，请在高级设置中检查托盘唤醒快捷键",
+            "{name} 已執行，請在進階設定中檢查系統匣喚醒快捷鍵",
+            "{name} is running. Check its tray shortcut in advanced settings.",
+        ],
+    ),
+    (
+        "a.action.noWindowTarget",
+        [
+            "找不到 {name} 的可执行文件，请选择「再次启动程序」",
+            "找不到 {name} 的執行檔，請選擇「再次啟動程式」",
+            "No executable found for {name}. Select “launch it again”.",
+        ],
+    ),
     ("a.action.unsupported", ["当前版本不支持此动作", "目前版本不支援此動作", "This action is not supported in this version"]),
     ("a.action.launchFailed", ["启动失败: {name}", "啟動失敗：{name}", "Failed to launch: {name}"]),
     ("a.http.emptyBody", ["（响应内容为空）", "（回應內容為空）", "(empty response)"]),

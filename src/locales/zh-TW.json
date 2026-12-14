@@ -1,4 +1,11 @@
 {
+  "launchWhenOpen": "如果{name}已開啟，就",
+  "launchActivate": "切換到該視窗",
+  "launchMinimize": "最小化該視窗",
+  "launchClose": "關閉該視窗",
+  "launchAlways": "再次啟動程式",
+  "launchAdvanced": "進階設定",
+  "launchWake": "系統匣喚醒快捷鍵（還原失敗時使用）",
   "actionScreenshot": "區域截圖",
   "screenshotActionHint": "觸發後拖曳出截圖區域，選取範圍可拖動邊角調整。工具列：結束 Esc、貼圖 Ctrl+T（或貼圖快速鍵）、儲存 Ctrl+S、複製 Ctrl+C，其餘為標註工具。",
   "actionPin": "貼圖",

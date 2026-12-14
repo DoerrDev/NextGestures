@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { type Action, type AiAction } from '../api'
 import { t, type Key } from '../i18n'
-import { keyLabel } from '../keyLabels'
+import { isMac, keyLabel } from '../keyLabels'
 import { parseCurl } from '../curl'
 import { actionCat, CAT_COLOR } from '../gestureMeta'
 import { aiIcon } from './aiIcons'
@@ -176,8 +176,48 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
           selected={action.kind === 'launch_app' && action.app_id
             ? { id: action.app_id, name: action.name }
             : undefined}
-          onSelect={(app) => onChange(app.id ? { kind: 'launch_app', app_id: app.id, name: app.name } : { kind: 'command', program: app.path, args: [], shell: false })}
+          onSelect={(app) => {
+            if (!app.id) return onChange({ kind: 'command', program: app.path, args: [], shell: false })
+            if (action.kind === 'launch_app' && action.app_id === app.id) return
+            onChange({
+              kind: 'launch_app', app_id: app.id, name: app.name,
+              ...(!isMac && /\.exe$/i.test(app.path) ? { window: { behavior: 'activate' as const } } : {}),
+            })
+          }}
         />
+      )}
+      {!isMac && action.kind === 'launch_app' && action.app_id && (
+        <div className="launch-options">
+          <label className="launch-sentence">
+            <span>{t('launchWhenOpen', { name: action.name })}</span>
+            <select value={action.window?.behavior ?? 'always'} onChange={event => {
+              const behavior = event.target.value
+              const { window: previous, ...base } = action
+              if (behavior === 'always') onChange(base)
+              else if (behavior === 'activate' || behavior === 'minimize' || behavior === 'close') {
+                onChange({ ...base, window: { ...previous, behavior } })
+              }
+            }}>
+              <option value="activate">{t('launchActivate')}</option>
+              <option value="minimize">{t('launchMinimize')}</option>
+              <option value="close">{t('launchClose')}</option>
+              <option value="always">{t('launchAlways')}</option>
+            </select>
+          </label>
+          {action.window && (
+            <details key={action.app_id}>
+              <summary>{t('launchAdvanced')}</summary>
+              <div className="field">
+                <label>{t('launchWake')}</label>
+                <HotkeyRecorder keys={action.window.wake_keys ?? []}
+                  onChange={wake_keys => {
+                    if (action.window) onChange({ ...action, window: { behavior: action.window.behavior, ...(wake_keys.length ? { wake_keys } : {}) } })
+                  }}
+                  onRecordingChange={onRecordingChange} disabled={recordDisabled} />
+              </div>
+            </details>
+          )}
+        </div>
       )}
 
       {action.kind === 'hotkey' && (

@@ -85,6 +85,36 @@ pub struct KeySequenceEvent {
     pub label: String,
 }
 
+#[test]
+fn launch_window_options_roundtrip() {
+    let old = "kind = 'launch_app'\napp_id = 'test'\nname = 'Test'\n";
+    let legacy: Action = toml::from_str(old).unwrap();
+    assert!(matches!(legacy, Action::LaunchApp { window: None, .. }));
+    assert!(!toml::to_string(&legacy).unwrap().contains("window"));
+    for behavior in ["activate", "minimize", "close"] {
+        let data = format!("{old}[window]\nbehavior = '{behavior}'\nwake_keys = ['ctrl', 'alt', 'w']");
+        let action: Action = toml::from_str(&data).unwrap();
+        let saved = toml::to_string(&action).unwrap();
+        assert_eq!(action, toml::from_str::<Action>(&saved).unwrap());
+        assert!(saved.contains(behavior));
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowBehavior {
+    Activate,
+    Minimize,
+    Close,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WindowOptions {
+    pub behavior: WindowBehavior,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wake_keys: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Action {
@@ -101,7 +131,13 @@ pub enum Action {
     /// 「我的动作」里的 AI 动作；旧版内置的翻译 / 润色 / 粤拼在读取配置时迁移为对应预设
     AiCustom { id: String },
     /// 通过 Windows AppsFolder 打开已登记的应用
-    LaunchApp { app_id: String, name: String },
+    LaunchApp {
+        app_id: String,
+        name: String,
+        // No options means the original, unconditional Shell launch.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        window: Option<WindowOptions>,
+    },
     /// 执行程序 / CMD 命令
     Command {
         program: String,

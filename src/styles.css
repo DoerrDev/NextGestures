@@ -3588,6 +3588,39 @@ body.resizing {
 /* =========================================================
    弹窗 / 设置 / AI 页 / 导入导出（沿用原结构，颜色映射到新令牌）
    ========================================================= */
+.launch-sentence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.launch-sentence select {
+  width: auto;
+  max-width: 100%;
+  padding: 3px 2px;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--accent-line);
+  border-radius: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.launch-sentence option {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.launch-options summary {
+  margin: 10px 0 6px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
 .program-selection {
   display: flex;
   align-items: center;

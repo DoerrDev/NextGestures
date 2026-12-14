@@ -121,7 +121,7 @@ pub(crate) fn process_exe_name(pid: u32) -> Option<String> {
     process_path(pid).map(|path| exe_name(&path))
 }
 
-fn process_path(pid: u32) -> Option<String> {
+pub fn process_path(pid: u32) -> Option<String> {
     if pid == 0 {
         return None;
     }

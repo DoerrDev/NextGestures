@@ -1,4 +1,11 @@
 {
+  "launchWhenOpen": "如果{name}已打开，就",
+  "launchActivate": "切换到该窗口",
+  "launchMinimize": "最小化该窗口",
+  "launchClose": "关闭该窗口",
+  "launchAlways": "再次启动程序",
+  "launchAdvanced": "高级设置",
+  "launchWake": "托盘唤醒快捷键（恢复失败时使用）",
   "actionScreenshot": "区域截图",
   "screenshotActionHint": "触发后拖出截图区域，选区可拖动边角调整。工具栏：退出 Esc、贴图 Ctrl+T（或贴图快捷键）、保存 Ctrl+S、复制 Ctrl+C，其余为标注工具。",
   "actionPin": "贴图",

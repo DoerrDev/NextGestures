@@ -123,6 +123,21 @@ pub fn installed_apps() -> Result<Vec<InstalledApp>> {
     Ok(apps)
 }
 
+/// Resolve the current shortcut target without enumerating the app catalog or loading icons.
+pub fn installed_executable(id: &str) -> Result<String> {
+    let _apartment = ShellApartment::init()?;
+    let item: IShellItem = unsafe {
+        windows::Win32::UI::Shell::SHCreateItemFromParsingName(
+            &HSTRING::from(apps_folder_path(id)), None,
+        )?
+    };
+    let (path, _) = app_paths(&item, id);
+    if executable_name(&path).is_none() || !Path::new(&path).is_absolute() {
+        bail!("No desktop executable");
+    }
+    Ok(path)
+}
+
 /// Resolve the saved AppsFolder entry and run its Shell open verb.
 pub fn open_installed_app(id: &str) -> Result<()> {
     if id.trim().is_empty() || id.contains('\0') {

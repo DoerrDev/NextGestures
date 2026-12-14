@@ -10,14 +10,17 @@ use tauri::{AppHandle, Manager};
 use crate::state::AppState;
 
 #[cfg(windows)]
+mod app_window;
+
+#[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// 动作可能阻塞（起进程 / 取选中文字），单独开线程执行
-pub fn spawn(app: AppHandle, action: Action) {
-    spawn_internal(app, action, None);
+pub fn spawn(app: AppHandle, action: Action, gesture_id: String) {
+    spawn_internal(app, action, None, gesture_id);
 }
 
-pub fn spawn_from_shortcut(app: AppHandle, action: Action, chord: hotkey::Chord) {
+pub fn spawn_from_shortcut(app: AppHandle, action: Action, chord: hotkey::Chord, gesture_id: String) {
     if matches!(action, Action::Pin) {
         match crate::capture::request_pin(&app) {
             Ok(true) => return,
@@ -29,10 +32,10 @@ pub fn spawn_from_shortcut(app: AppHandle, action: Action, chord: hotkey::Chord)
             }
         }
     }
-    spawn_internal(app, action, Some(chord));
+    spawn_internal(app, action, Some(chord), gesture_id);
 }
 
-fn spawn_internal(app: AppHandle, action: Action, chord: Option<hotkey::Chord>) {
+fn spawn_internal(app: AppHandle, action: Action, chord: Option<hotkey::Chord>, gesture_id: String) {
     let foreground = chord.map(|_| window::foreground_hwnd());
     std::thread::spawn(move || {
         // Capture the screen while the key is still down; only showing the selection waits.
@@ -53,7 +56,7 @@ fn spawn_internal(app: AppHandle, action: Action, chord: Option<hotkey::Chord>) 
         {
             return;
         }
-        if let Err(e) = run(&app, &action) {
+        if let Err(e) = run_for(&app, &action, &gesture_id) {
             log::error!("执行动作失败: {e:#}");
             // The AI worker handles errors after it starts. This covers launch and URL errors.
             if action.is_ai() || matches!(action, Action::LaunchApp { .. } | Action::OpenUrl { .. } | Action::HttpRequest { .. }) {
@@ -64,6 +67,10 @@ fn spawn_internal(app: AppHandle, action: Action, chord: Option<hotkey::Chord>) 
 }
 
 pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
+    run_for(app, action, "")
+}
+
+fn run_for(app: &AppHandle, action: &Action, _gesture_id: &str) -> Result<()> {
     match action {
         Action::None => Ok(()),
         Action::Unsupported => anyhow::bail!(i18n::t("a.action.unsupported")),
@@ -84,8 +91,14 @@ pub fn run(app: &AppHandle, action: &Action) -> Result<()> {
             crate::quickformater::spawn(app, action, &ai)
         }
         Action::Command { program, args, shell } => run_command(program, args, *shell),
-        Action::LaunchApp { app_id, name } => {
-            shell::open_installed_app(app_id).with_context(|| i18n::t_with("a.action.launchFailed", &[("name", name)]))
+        Action::LaunchApp { app_id, name, window: options } => {
+            let launch = || shell::open_installed_app(app_id)
+                .with_context(|| i18n::t_with("a.action.launchFailed", &[("name", name)]));
+            #[cfg(windows)]
+            if let Some(options) = options {
+                return app_window::execute(_gesture_id, app_id, name, options, launch);
+            }
+            launch()
         }
         Action::Hotkey { keys } => input::send_hotkey(keys),
         Action::KeySequence { steps, events } => {

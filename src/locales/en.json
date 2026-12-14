@@ -1,4 +1,11 @@
 {
+  "launchWhenOpen": "If {name} is already open,",
+  "launchActivate": "switch to its window",
+  "launchMinimize": "minimize its window",
+  "launchClose": "close its window",
+  "launchAlways": "launch it again",
+  "launchAdvanced": "Advanced settings",
+  "launchWake": "Tray shortcut if restoring the window fails",
   "actionScreenshot": "Region Screenshot",
   "screenshotActionHint": "After triggering, drag out a capture area; drag the edges or corners of the selection to adjust. Toolbar: exit Esc, pin Ctrl+T (or the pin hotkey), save Ctrl+S, copy Ctrl+C; the rest are annotation tools.",
   "actionPin": "Pin",

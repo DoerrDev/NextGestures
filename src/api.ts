@@ -32,7 +32,9 @@ export type Action =
   | { kind: 'record_region' }
   | { kind: 'ai_custom'; id: string }
   | { kind: 'command'; program: string; args: string[]; shell: boolean }
-  | { kind: 'launch_app'; app_id: string; name: string }
+  | { kind: 'launch_app'; app_id: string; name: string; window?: {
+      behavior: 'activate' | 'minimize' | 'close'; wake_keys?: string[]
+    } }
   | { kind: 'hotkey'; keys: string[] }
   | { kind: 'key_sequence'; steps?: string[][]; events?: KeySequenceEvent[] }
   | { kind: 'open_url'; url: string }
