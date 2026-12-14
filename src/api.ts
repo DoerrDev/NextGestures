@@ -24,7 +24,9 @@ export interface KeySequenceEvent {
   label: string
 }
 
+export type LuaScript = { id: string; name: string; code: string }
 export type Action =
+  | { kind: 'lua_script'; id: string; output: 'copy' | 'replace' | 'popup' }
   | { kind: 'none' }
   | { kind: 'unsupported' }
   | { kind: 'screenshot' }
@@ -89,6 +91,8 @@ export interface Settings {
   language: string
   api_base: string
   feedback_nickname: string
+  lua_enabled?: boolean
+  lua_scripts?: LuaScript[]
   ai: AiSettings
 }
 
@@ -160,6 +164,7 @@ export interface FiredPayload {
 }
 
 export const api = {
+  testLua: (code: string, input: string) => invoke<string>('test_lua', { code, input }),
   getConfig: () => invoke<Config>('get_config'),
   configPath: () => invoke<string>('config_path'),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod action;
+mod lua;
 mod ai_check;
 mod autostart;
 mod capture;
@@ -208,6 +209,7 @@ fn main() {
             config_io::export_config,
             config_io::pick_import_file,
             config_io::preview_import,
+            lua::test_lua,
             config_io::import_config,
             config_io::open_config_folder,
             skins::skins_dir,

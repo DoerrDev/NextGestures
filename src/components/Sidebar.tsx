@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Update } from '@tauri-apps/plugin-updater'
 import {
   Ban,
+  CodeXml,
   Check,
   ChevronDown,
   CircleHelp,
@@ -26,7 +27,7 @@ import { AUTO, LANGS, t } from '../i18n'
 import type { ThemeMode } from '../skins/skins'
 import type { SkinsState } from '../skins/useSkins'
 
-export type Page = 'gestures' | 'ai' | 'help' | 'settings'
+export type Page = 'gestures' | 'ai' | 'help' | 'settings' | 'lua'
 
 interface Props {
   skins: Pick<SkinsState, 'mode' | 'setMode' | 'active' | 'tone'>
@@ -42,6 +43,7 @@ interface Props {
   onRemoveProfile: (profile: Profile) => void
   aiRemind?: boolean
   aiCount: number
+  luaCount?: number
   enabled: boolean
   onToggleEnabled: () => void
   compact: boolean
@@ -260,6 +262,14 @@ export function Sidebar(props: Props) {
           <span className="lbl">{t('navAi')}</span>
           <span className="badge">{props.aiCount}</span>
         </button>
+        {props.luaCount !== undefined && (
+          <button type="button" className={page === 'lua' ? 'nv on' : 'nv'} title={tip(t('luaTitle'))}
+            aria-current={page === 'lua' ? 'page' : undefined} onClick={() => props.onPage('lua')}>
+            <CodeXml size={17} strokeWidth={1.8} />
+            <span className="lbl">{t('luaTitle')}</span>
+            <span className="badge">{props.luaCount}</span>
+          </button>
+        )}
 
         <div className="nav-sep" />
 

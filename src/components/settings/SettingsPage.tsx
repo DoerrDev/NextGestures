@@ -22,6 +22,7 @@ import {
   Save,
   Search,
   Settings2,
+  CodeXml,
   Shirt,
   Sparkles,
   Spline,
@@ -63,7 +64,7 @@ const TABS: TabDef[] = [
   { id: 'look', label: 'setTabLook', desc: 'setDescLook', icon: Shirt, group: 'setGroupPersonal',
     keys: ['setModeTitle', 'darkMode', 'setSkinsPreset', 'setSkinsMine', 'setSkinDir', 'setAiTitle'] },
   { id: 'ai', label: 'setTabAi', desc: 'setDescAi', icon: Sparkles, group: 'setGroupAi', keys: ['aiBaseUrl', 'aiApiKey', 'aiModel'] },
-  { id: 'general', label: 'setTabGeneral', desc: 'setDescGeneral', icon: Settings2, group: 'setGroupApp', keys: ['autostart', 'toggleHotkey', 'configPath'] },
+  { id: 'general', label: 'setTabGeneral', desc: 'setDescGeneral', icon: Settings2, group: 'setGroupApp', keys: ['autostart', 'toggleHotkey', 'configPath', 'luaTitle'] },
   { id: 'about', label: 'tabAbout', desc: 'setDescAbout', icon: Info, group: 'setGroupApp', keys: ['setAboutCheck', 'setAboutNotes', 'setAboutDocs'] },
 ]
 const GROUPS: Key[] = ['setGroupGesture', 'setGroupPersonal', 'setGroupAi', 'setGroupApp']
@@ -151,7 +152,7 @@ export function SettingsPage(props: Props) {
       v.gesture_hint_font_size >= 12 && v.gesture_hint_font_size <= 48
     if (!ok) return
     dirty.current = false
-    const { language: _language, api_base: _apiBase, ai: _ai, ...own } = v
+    const { language: _language, api_base: _apiBase, ai: _ai, lua_scripts: _scripts, ...own } = v
     onSaveRef.current({ ...initialRef.current, ...own })
   }
 
@@ -436,6 +437,11 @@ export function SettingsPage(props: Props) {
           </Group>
           <p className="sp-note">{t('aiServiceNote')}</p>
           <AiCheckResult check={check} checking={checking} model={service.model} hasKey={!!service.api_key.trim()} unsaved={serviceDirty} />
+          <Group title={t('miscGrpAdvanced')}>
+            <Row icon={CodeXml} label={t('luaTitle')} desc={t('luaHint')}>
+              <Switch on={!!s.lua_enabled} onChange={v => set('lua_enabled', v)} label={t('luaTitle')} />
+            </Row>
+          </Group>
           {serviceError && <p className="error" role="alert">{serviceError}</p>}
           <div className="sp-actions">
             {/* 测试的是输入框里的当前值，可以先测再保存 */}

@@ -130,6 +130,7 @@ pub enum Action {
     RecordRegion,
     /// 「我的动作」里的 AI 动作；旧版内置的翻译 / 润色 / 粤拼在读取配置时迁移为对应预设
     AiCustom { id: String },
+    LuaScript { id: String, #[serde(default)] output: LuaOutput },
     /// 通过 Windows AppsFolder 打开已登记的应用
     LaunchApp {
         app_id: String,
@@ -308,9 +309,27 @@ impl Profile {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LuaOutput {
+    #[default]
+    Popup,
+    Copy,
+    Replace,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LuaScript {
+    pub id: String,
+    pub name: String,
+    pub code: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub lua_enabled: bool,
+    pub lua_scripts: Vec<LuaScript>,
     pub trigger_buttons: Vec<TriggerButton>,
     /// 进入手势态的最小移动距离（像素）
     pub move_threshold: i32,
@@ -370,6 +389,8 @@ impl Default for Settings {
             api_base: "https://software.sayhey.top".into(),
             feedback_nickname: String::new(),
             ai: AiSettings::default(),
+            lua_enabled: false,
+            lua_scripts: vec![],
         }
     }
 }
@@ -923,6 +944,7 @@ fn describe_action(action: &Action) -> String {
         Action::Screenshot => "截图".into(),
         Action::Pin => "贴图".into(),
         Action::RecordRegion => "区域录屏".into(),
+        Action::LuaScript { .. } => "Lua".into(),
         Action::AiCustom { id } => match id.as_str() {
             crate::ai_presets::TRANSLATE_ID => "AI 翻译".into(),
             crate::ai_presets::POLISH_ID => "AI 润色".into(),
@@ -1002,6 +1024,24 @@ fn arc(center: Point, r: f32, from_deg: f32, to_deg: f32, n: usize) -> Vec<Point
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lua_opt_in_and_bindings_round_trip() {
+        let mut cfg = Config::parse("[settings]").unwrap();
+        assert!(!cfg.settings.lua_enabled);
+        cfg.settings.lua_scripts.push(LuaScript {
+            id: "lua1".into(), name: "Uppercase".into(), code: "return ng.selection()".into(),
+        });
+        let action = Action::LuaScript { id: "lua1".into(), output: LuaOutput::Popup };
+        let text = toml::to_string(&action).unwrap();
+        assert_eq!(toml::from_str::<Action>(&text).unwrap(), action);
+        for enabled in [true, false, true] {
+            cfg.settings.lua_enabled = enabled;
+            let saved = Config::parse(&toml::to_string_pretty(&cfg).unwrap()).unwrap();
+            assert_eq!(saved.settings.lua_enabled, enabled);
+            assert_eq!(saved.settings.lua_scripts, cfg.settings.lua_scripts);
+        }
+    }
 
     #[test]
     fn future_actions_and_fields_survive_migration_and_edits() {

@@ -1,6 +1,8 @@
-import { Fragment, useState, type CSSProperties } from 'react'
+import { Fragment, useContext, useRef, useState, type CSSProperties } from 'react'
+import { LuaContext } from './luaModel'
 import {
   AppWindow,
+  CodeXml,
   Circle,
   CircleSlash,
   ExternalLink,
@@ -35,6 +37,7 @@ interface Props {
 type EditorKind = Exclude<Action['kind'], 'command' | 'ai_custom' | 'unsupported'>
 
 const KIND_LABEL: Record<EditorKind, Key> = {
+  lua_script: 'luaTitle',
   none: 'actionNone',
   launch_app: 'actionLaunchApp',
   hotkey: 'actionHotkey',
@@ -71,6 +74,7 @@ const TILE_GROUPS: { title: Key; tiles: Tile[] }[] = [
 const ADVANCED: Tile[] = [
   { kind: 'key_sequence', label: 'tileKeySequence', icon: ListOrdered },
   { kind: 'http_request', label: 'tileHttpRequest', icon: Globe },
+  { kind: 'lua_script', label: 'luaTitle', icon: CodeXml },
   { kind: 'none', label: 'tileNone', icon: CircleSlash },
 ]
 
@@ -85,7 +89,7 @@ function KindTiles({ action, aiActions, onPick, onPickCustom }: {
   const kind = action.kind === 'command' ? 'launch_app' : action.kind
   const tile = ({ kind: k, label, icon: Icon }: Tile) => (
     <button key={k} data-tour={k === 'launch_app' ? 'program' : undefined} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'atile on' : 'atile'}
-      style={tileStyle(blank(k))} title={t(KIND_LABEL[k])} onClick={() => kind !== k && onPick(k)}>
+      style={tileStyle(blank(k))} title={t(KIND_LABEL[k])} onClick={() => (kind !== k || k === 'lua_script') && onPick(k)}>
       <span className="ai"><Icon size={15} strokeWidth={2} /></span>
       <span>{t(label)}</span>
     </button>
@@ -127,6 +131,8 @@ function KindTiles({ action, aiActions, onPick, onPickCustom }: {
 
 function blank(kind: EditorKind): Action {
   switch (kind) {
+    case 'lua_script':
+      return { kind, id: '', output: 'popup' }
     case 'screenshot':
     case 'pin':
     case 'record_region':
@@ -147,15 +153,45 @@ function blank(kind: EditorKind): Action {
 }
 
 export function ActionEditor({ action, aiActions, onChange, onError, onRecordingChange, recordDisabled = false }: Props) {
+  const lua = useContext(LuaContext)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [busy, setBusy] = useState(false)
+  const choose = (scripts: typeof lua.scripts) => {
+    if (action.kind !== 'lua_script' && scripts.length) onChange({ kind: 'lua_script', id: scripts[0].id, output: 'popup' })
+  }
   const [curlText, setCurlText] = useState('')
   const [httpTab, setHttpTab] = useState<'headers' | 'body' | 'response'>('headers')
   const isAiAction = action.kind === 'ai_custom'
 
   return (
     <>
-      <KindTiles action={action} aiActions={aiActions} onPick={(kind) => onChange(blank(kind))}
+      <dialog ref={dialog} className="lua-confirm" onCancel={e => { if (busy) e.preventDefault() }}>
+        <h3>{t('luaAsk')}</h3><p>{t('luaHint')}</p>
+        <div className="dialog-foot">
+          <button type="button" className="btn-outline" disabled={busy} onClick={() => dialog.current?.close()}>{t('cancel')}</button>
+          <button type="button" className="btn-primary" disabled={busy} onClick={async () => {
+            setBusy(true)
+            try { choose(await lua.enable()) } catch (e) { onError(String(e)) }
+            finally { setBusy(false); dialog.current?.close() }
+          }}>{t('luaEnable')}</button>
+        </div>
+      </dialog>
+      <KindTiles action={action} aiActions={aiActions} onPick={kind => {
+        if (kind !== 'lua_script') onChange(blank(kind))
+        else if (lua.enabled) choose(lua.scripts)
+        else dialog.current?.showModal()
+      }}
         onPickCustom={(id) => onChange({ kind: 'ai_custom', id })} />
       <div className="cfg">
+      {action.kind === 'lua_script' && (lua.enabled ? <div className="lua-pick">
+        <select aria-label={t('luaTitle')} value={action.id} onChange={e => onChange({ ...action, id: e.target.value })}>
+          {!lua.scripts.some(s => s.id === action.id) && <option disabled value={action.id}>{t('luaMissing')}</option>}
+          {lua.scripts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <select value={action.output} onChange={e => onChange({ ...action, output: e.target.value as typeof action.output })}>
+          <option value="popup">{t('luaPopup')}</option><option value="copy">{t('luaCopy')}</option><option value="replace">{t('luaReplace')}</option>
+        </select>
+      </div> : <button type="button" className="btn-outline" onClick={() => dialog.current?.showModal()}>{t('luaEnable')}</button>)}
       {action.kind === 'unsupported' && <p className="field-note">{t('actionUnsupportedHint')}</p>}
       {action.kind === 'screenshot' && (
         <p className="field-note">{t('screenshotActionHint')}</p>

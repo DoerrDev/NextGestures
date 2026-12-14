@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  CodeXml,
   Circle,
   CircleSlash,
   ExternalLink,
@@ -16,6 +17,7 @@ import { actionCat, CAT_COLOR } from '../gestureMeta'
 import { aiIcon } from './aiIcons'
 
 const KIND_ICON: Partial<Record<Action['kind'], LucideIcon>> = {
+  lua_script: CodeXml,
   hotkey: Keyboard,
   key_sequence: ListOrdered,
   open_url: ExternalLink,

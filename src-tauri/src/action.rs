@@ -59,7 +59,13 @@ fn spawn_internal(app: AppHandle, action: Action, chord: Option<hotkey::Chord>, 
         if let Err(e) = run_for(&app, &action, &gesture_id) {
             log::error!("执行动作失败: {e:#}");
             // The AI worker handles errors after it starts. This covers launch and URL errors.
-            if action.is_ai() || matches!(action, Action::LaunchApp { .. } | Action::OpenUrl { .. } | Action::HttpRequest { .. }) {
+            if action.is_ai()
+                || matches!(action, Action::LuaScript { .. })
+                || matches!(
+                    action,
+                    Action::LaunchApp { .. } | Action::OpenUrl { .. } | Action::HttpRequest { .. }
+                )
+            {
                 crate::engine::toast(&app, &e.to_string());
             }
         }
@@ -86,6 +92,7 @@ fn run_for(app: &AppHandle, action: &Action, _gesture_id: &str) -> Result<()> {
             crate::capture::record(app.clone());
             Ok(())
         }
+        Action::LuaScript { id, output } => crate::lua::run(app, id, output),
         Action::AiCustom { .. } => {
             let ai = app.state::<AppState>().config.read().unwrap().settings.ai.clone();
             crate::quickformater::spawn(app, action, &ai)

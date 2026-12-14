@@ -26,6 +26,8 @@ import { setLang, t } from './i18n'
 import { keyLabel } from './keyLabels'
 import { describeAction } from './components/ActionEditor'
 import { AiPage } from './components/AiPage'
+import { LuaContext, withPresets } from './components/luaModel'
+import { LuaPage } from './components/LuaPage'
 import { ConfigIoDialog, summarizeImport, type IoTab } from './components/ConfigIoDialog'
 import { GestureList } from './components/GestureList'
 import { GestureMap } from './components/GestureMap'
@@ -194,6 +196,7 @@ export function App() {
     setLang(cfg.settings.language)
     setConfig(cfg)
     // 快捷键在保存后重新注册，顺带刷新被占用的列表
+    if (!cfg.settings.lua_enabled) setPage(p => p === 'lua' ? 'gestures' : p)
     api
       .hotkeyFailures()
       .then(setHotkeyFailures)
@@ -441,7 +444,7 @@ export function App() {
 
   const saveSettings = (settings: Settings) =>
     void guard(async () => {
-      await api.saveSettings(settings)
+      await api.saveSettings(withPresets(settings))
     })
 
   /** AI 页保存：只改 settings.ai 的指定字段，失败时抛回由页面内联显示 */
@@ -541,6 +544,7 @@ export function App() {
         }
         onRemoveProfile={setConfirmRemove}
         aiCount={aiActions.length} aiRemind={!!progress.aiRemind && !configured}
+        luaCount={config.settings.lua_enabled ? config.settings.lua_scripts?.length ?? 0 : undefined}
         enabled={enabled}
         onToggleEnabled={() => void toggleMaster(!enabled).catch((e) => flash(String(e)))}
         language={config.settings.language}
@@ -591,6 +595,19 @@ export function App() {
             onAiService={openAiSettings} onDocs={openDocs} onTutorial={openTutorial} />
         )}
         {page === 'ai' && (
+        {page === 'lua' && config.settings.lua_enabled && (
+          <LuaPage scripts={config.settings.lua_scripts ?? []} profiles={config.profiles}
+            onDirty={onDirtyChange}
+            onSave={scripts => trackMutation(async () => {
+              await api.saveSettings({ ...config.settings, lua_scripts: scripts })
+              await reload()
+              flash(t('saved'))
+            })}
+            onBind={script => {
+              if (activePassthrough) setActiveId('global')
+              openNew({ ...emptyGesture(), name: script.name, action: { kind: 'lua_script', id: script.id, output: 'popup' } })
+            }} />
+        )}
           <AiPage
             saved={config.settings.ai}
             profiles={config.profiles}
@@ -744,6 +761,13 @@ export function App() {
           {editing && editLive ? (
             <GesturePane
               key={`${active.id}:${editing.gesture.id}`}
+            <LuaContext.Provider value={{ enabled: !!config.settings.lua_enabled, scripts: config.settings.lua_scripts ?? [],
+              enable: async () => {
+                const settings = withPresets({ ...config.settings, lua_enabled: true })
+                await trackMutation(async () => { await api.saveSettings(settings); await reload() })
+                return settings.lua_scripts ?? []
+              },
+            }}>
               initial={editLive}
               isNew={editing.isNew}
               aiActions={aiActions}
@@ -764,6 +788,7 @@ export function App() {
             />
           ) : (
             <aside className="pane">
+            </LuaContext.Provider>
               <div className="d-empty">
                 <Spline size={42} strokeWidth={1.2} />
                 {t('paneEmpty')}

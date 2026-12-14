@@ -1,0 +1,20 @@
+.lua-confirm { margin:auto; width:min(390px,90%); padding:22px; border:1px solid var(--line); border-radius:8px; color:var(--text); background:var(--surface); }
+.lua-confirm::backdrop { background:#10182566; }
+.lua-confirm p { margin:14px 0; color:var(--text-2); line-height:1.65; overflow-wrap:anywhere; }
+.lua-pick,.lua-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.lua-pick select,.lua-row input,.lua-log textarea { min-width:0; flex:1; padding:7px; border-radius:5px; border:1px solid var(--line-strong); background:var(--surface); color:var(--text); }
+.lua-page,.lua-editor { display:flex; flex-direction:column; min-width:0; min-height:0; flex:1; background:var(--surface); }
+.lua-row { padding:10px 16px; border-bottom:1px solid var(--line); }
+.lua-row strong { margin-right:auto; font-size:16px; }
+.lua-row .btn-ghost { margin-right:auto; }
+.lua-work { display:grid; grid-template-columns:clamp(152px,18%,224px) minmax(0,1fr); flex:1; min-height:0; overflow:auto; }
+.lua-files { padding:12px 8px; background:var(--surface-2); border-right:1px solid var(--line); overflow:auto; }
+.lua-files button { display:block; border:0; background:transparent; color:var(--text); cursor:pointer; width:100%; padding:10px; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:6px; }
+.lua-log textarea { min-height:0; }
+.lua-editor .lua-code { border-radius:0; }
+.lua-files button:hover { background:var(--hover); }
+.lua-files .on { background:var(--accent-soft); color:var(--accent); }
+.lua-editor { min-height:400px; }
+.lua-editor .lua-code { padding:18px; color:#e2edff; background:#20252e; flex:1; min-height:125px; font:14px/1.7 'JetBrains Mono',monospace; border:0; resize:none; tab-size:2; outline-offset:-2px; }
+.lua-log { padding:12px 16px; display:grid; grid-template-rows:58px minmax(0,1fr); height:clamp(145px,27vh,255px); gap:8px; }
+.lua-log textarea,.lua-log pre { font:13px/1.55 'JetBrains Mono',monospace; overflow:auto; resize:none; white-space:pre-wrap; overflow-wrap:anywhere; margin:0; }

@@ -53,6 +53,8 @@ pub fn export(cfg: &Config, opts: &ExportOptions) -> Result<String> {
     let settings = if opts.include_settings {
         let mut settings = cfg.settings.clone();
         // 密钥和反馈昵称属于本机，不随配置分享
+        settings.lua_enabled = false;
+        settings.lua_scripts.clear();
         settings.ai.api_key.clear();
         settings.feedback_nickname.clear();
         settings.ai.actions = actions;
@@ -150,7 +152,8 @@ pub fn apply(cfg: &mut Config, bundle: Bundle, mode: Mode) -> Report {
             .gestures
             .iter()
             .filter(|g| {
-                let ok = g.action != Action::Unsupported;
+                // Script code and activation are local to this installation.
+                let ok = !matches!(g.action, Action::Unsupported | Action::LuaScript { .. });
                 if !ok {
                     report.unsupported += 1;
                 }
@@ -226,6 +229,8 @@ pub fn apply(cfg: &mut Config, bundle: Bundle, mode: Mode) -> Report {
 
     if has_settings {
         let mut settings = incoming.settings;
+        settings.lua_enabled = cfg.settings.lua_enabled;
+        settings.lua_scripts = std::mem::take(&mut cfg.settings.lua_scripts);
         settings.ai.actions = std::mem::take(&mut cfg.settings.ai.actions);
         settings.ai.presets_seeded = true;
         if settings.ai.api_key.is_empty() {
