@@ -1,9 +1,21 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'preset-skin-script',
+    enforce: 'pre',
+    async load(id) {
+      const [file, query] = id.split('?')
+      if (!file.endsWith('/skin.js') || !new URLSearchParams(query).has('skin-script')) return
+      const source = await readFile(file, 'utf8')
+      const digest = createHash('sha256').update(source).digest('hex')
+      return 'export default ' + JSON.stringify({ source, digest })
+    },
+  }],
   clearScreen: false,
   // 预设皮肤的 skin.css 以 ?raw 读成文本；vitest 默认把 .css 当空文件，这里放行这一个目录
   test: { css: { include: /skins[\/]presets[\/]/ } },

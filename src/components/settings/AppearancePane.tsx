@@ -30,7 +30,10 @@ export function skinErrorText(e: SkinError): string {
 const toneLabel = (skin: Skin) => (skin.tones.length > 1 ? t('setSkinBoth') : t(skin.tones[0] === 'dark' ? 'setModeDark' : 'setModeLight'))
 
 const PAGE_SIZE = 6
-const pinned = ['preset:latent-resonance', 'preset:cyanotype', 'preset:spring-breeze']
+const pinned = [
+  'preset:latent-resonance', 'preset:cyanotype', 'preset:spring-breeze',
+  'preset:orbital-morning', 'preset:stone-archive',
+]
 
 export function SkinStatus({ skin }: { skin: Skin }) {
   const hasFx = !!(skin.effects.click || skin.effects.background || skin.effects.transition)

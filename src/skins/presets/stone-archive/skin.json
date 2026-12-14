@@ -1,0 +1,25 @@
+{
+  "name": "山曾是海",
+  "description": "一笔划开山脊，层层石纹里仍藏着海水的颜色。",
+  "base": "light",
+  "author": "Codex",
+  "effects": {
+    "transition": "rise",
+    "click": "ripple"
+  },
+  "appearance": {
+    "trailBrush": "drybrush",
+    "trailColor": "#a54923",
+    "trailAccent": "#19796e",
+    "trailWidth": 4,
+    "trailLifetime": 680,
+    "hintColor": "#181f20",
+    "hintBackground": "#fffdf6fa",
+    "hintBorder": "#b98161",
+    "hintRadius": 3,
+    "hintMotion": "fade",
+    "glyphColor": "#075354",
+    "strokeColor": "#80351c",
+    "gridSize": 24
+  }
+}

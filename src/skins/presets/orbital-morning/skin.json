@@ -1,0 +1,25 @@
+{
+  "name": "第十六次日出",
+  "description": "飞越城市的夜灯，太阳又一次从弧形的地平线升起。",
+  "base": "dark",
+  "author": "Codex",
+  "effects": {
+    "transition": "fade",
+    "click": "ripple"
+  },
+  "appearance": {
+    "trailBrush": "comet",
+    "trailColor": "#268eda",
+    "trailAccent": "#fff1ad",
+    "trailWidth": 4,
+    "trailLifetime": 760,
+    "hintColor": "#f5faff",
+    "hintBackground": "#101b30fa",
+    "hintBorder": "#418397",
+    "hintRadius": 8,
+    "hintMotion": "fade",
+    "glyphColor": "#95dcff",
+    "strokeColor": "#98edff",
+    "gridSize": 32
+  }
+}

@@ -13,6 +13,7 @@ export type Tone = 'light' | 'dark'
 export type ThemeMode = 'system' | Tone
 
 export interface Skin {
+  script?: { source: string; digest: string }
   /** preset:<id> 或 user:<目录名/文件名> */
   id: string
   name: string
@@ -38,6 +39,7 @@ export type SkinError =
 
 /** 后端 list_skins 的返回 */
 export interface RawSkin {
+  script?: Skin['script'] | null
   id: string
   kind: 'dir' | 'file'
   css: string | null
@@ -100,6 +102,7 @@ export function parseUserSkin(raw: RawSkin): Skin {
   const fallbackName = raw.kind === 'file' ? raw.id.replace(/\.css$/i, '') : raw.id
   const skin: Skin = {
     id: `user:${raw.id}`,
+    script: raw.kind === 'dir' ? raw.script ?? undefined : undefined,
     name: fallbackName,
     author: '',
     description: '',

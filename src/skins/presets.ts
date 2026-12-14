@@ -4,16 +4,20 @@ import { NO_EFFECTS, parseEffects } from './effects'
 import { parseUserSkin, type Skin, type Tone } from './skins'
 
 /**
- * 带素材的预设放在 presets/<id>/ 下，和用户皮肤文件夹同一种结构（skin.css + assets/*.svg）。
- * 打包时读成文本，把 url("assets/x.svg") 换成 data URI —— 和后端 inline_assets 对用户皮肤做的事一样。
+ * 带素材的预设放在 presets/<id>/ 下，和用户皮肤文件夹同一种结构（skin.css + SVG/WebP）。
+ * 打包时把本地素材换成 data URI —— 和后端 inline_assets 对用户皮肤做的事一样。
  */
 const BUNDLED_CSS = import.meta.glob<string>('./presets/*/skin.css', { query: '?raw', import: 'default', eager: true })
 const BUNDLED_SVG = import.meta.glob<string>('./presets/*/assets/*.svg', { query: '?raw', import: 'default', eager: true })
+const BUNDLED_WEBP = import.meta.glob<string>('./presets/*/assets/*.webp', { query: '?inline', import: 'default', eager: true })
 const BUNDLED_MANIFESTS = import.meta.glob<string>('./presets/*/skin.json', { query: '?raw', import: 'default', eager: true })
+const BUNDLED_SCRIPTS = import.meta.glob<Skin['script']>('./presets/*/skin.js', { query: '?skin-script', import: 'default', eager: true })
 
 function bundled(id: string): string {
   const dir = `./presets/${id}/`
-  return (BUNDLED_CSS[dir + 'skin.css'] ?? '').replace(/url\(\s*["']?(assets\/[\w.-]+\.svg)["']?\s*\)/g, (all, path: string) => {
+  return (BUNDLED_CSS[dir + 'skin.css'] ?? '').replace(/url\(\s*["']?(assets\/[\w.-]+\.(?:svg|webp))["']?\s*\)/g, (all, path: string) => {
+    const webp = BUNDLED_WEBP[dir + path]
+    if (webp) return `url("${webp}")`
     const svg = BUNDLED_SVG[dir + path]
     if (!svg) return all
     const bytes = new TextEncoder().encode(svg)
@@ -95,6 +99,7 @@ for (const path of Object.keys(BUNDLED_MANIFESTS).sort()) {
     id,
     kind: 'dir',
     manifest: BUNDLED_MANIFESTS[path],
+    script: BUNDLED_SCRIPTS[`./presets/${id}/skin.js`],
     css: bundled(id),
     error: BUNDLED_CSS[`./presets/${id}/skin.css`] === undefined ? 'missing_css' : null,
     detail: null,
@@ -107,7 +112,7 @@ export function bundledPresetId(userId: string, local?: Skin): string | undefine
   const preset = importedPresets.get(userId.slice(5))
   if (!preset || preset.error) return
   if (!local) return preset.id
-  if (local.error) return
+  if (local.error || local.script?.source !== preset.script?.source) return
 
   const content = (skin: Skin) => JSON.stringify([
     skin.name, skin.author, skin.description, skin.tones, skin.effects, skin.appearance,

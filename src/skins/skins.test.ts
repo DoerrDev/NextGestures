@@ -100,17 +100,27 @@ describe('bundled presets', () => {
     }
   })
 
-  it('loads all 29 manifest presets with both tones, their effects and resolved assets', () => {
+  it('loads all 31 manifest presets with their tones, effects and resolved assets', () => {
     const imported = presets.filter((skin) => bundledPresetId(`user:${skin.id.slice(7)}`) === skin.id)
-    expect(imported).toHaveLength(29)
+    expect(imported).toHaveLength(31)
     expect(new Set(presets.map((skin) => skin.id)).size).toBe(presets.length)
     for (const skin of imported) {
       expect(skin.error, skin.id).toBeNull()
       expect(skin.removed, skin.id).toBe(0)
-      expect(skin.tones, skin.id).toEqual(['light', 'dark'])
+      const tones = skin.id === 'preset:orbital-morning' ? ['dark']
+        : skin.id === 'preset:stone-archive' ? ['light'] : ['light', 'dark']
+      expect(skin.tones, skin.id).toEqual(tones)
       expect(skin.effects.transition, skin.id).not.toBeNull()
       expect(skin.css, skin.id).not.toMatch(/url\(\s*["']?assets\//)
     }
+  })
+
+  it.each(['orbital-morning', 'stone-archive'])('bundles the artwork and trail for %s', (id) => {
+    const skin = presets.find(p => p.id === `preset:${id}`)!
+    expect(skin.css).toContain('data:image/webp;base64,')
+    expect(skin.script?.source).toContain('function draw(')
+    expect(skin.script?.digest).toMatch(/^[a-f0-9]{64}$/)
+    expect(bundledPresetId(`user:${id}`, { ...skin, script: undefined })).toBeUndefined()
   })
 
   it('recognizes a copied skin but preserves locally edited versions', () => {
