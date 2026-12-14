@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NextGestures · 外观 · 预设皮肤分页</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--page,#f5f5fe);color:var(--ink,#22213f);font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;--muted:#616181;--card:#fff;--border:#ddddf4;--accent:#5935d9;--soft:color-mix(in srgb,var(--accent) 8%,var(--card))}
+body.dark{--ink:#f2f1ff;--muted:#bebbd4;--card:#201e30;--border:#3c3952}
+header,main{max-width:866px;margin:auto;padding:0 26px}
+header,.row,button,.title,.name,nav,.mode,.badge{display:flex;align-items:center;gap:6px}
+header{height:74px;justify-content:space-between;border-bottom:2px solid var(--accent)}
+h1,h2,p{margin:0}h1{font-size:19px}h1 svg{width:19px;height:19px}
+h2{font-size:13px;font-weight:600}
+small,p,.sub{font-size:12px;color:var(--muted)}small{font-weight:400}
+button{font:inherit;cursor:pointer;color:inherit;border:1px solid transparent;justify-content:center;background:none;padding:4px 9px;border-radius:7px;font-size:12px}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.32;cursor:default}
+button:not(:disabled):hover{background:var(--soft);color:var(--accent)}
+.reset,.box{background:var(--card);border:1px solid var(--border)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;padding-bottom:44px}
+.row{height:48px;justify-content:space-between}
+.box{padding:14px;border-radius:16px;box-shadow:0 3px 10px #2923660c}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.skin{display:block;border:1px solid var(--border);border-radius:10px;padding:6px;text-align:left;position:relative;min-width:0;height:119px;background:var(--card)}
+.skin:hover{border-color:var(--accent)}
+.skin[aria-pressed=true]{box-shadow:0 0 0 1px var(--accent);border-color:var(--accent);background:var(--soft)}
+.tick{display:none;position:absolute;top:4px;right:4px;color:var(--card);background:var(--accent);border-radius:50%;padding:2px}
+.skin[aria-pressed=true] .tick{display:flex}
+.thumb{display:block;position:relative;border-radius:6px;border:1px solid var(--l);background:var(--b);height:65px;overflow:hidden}
+.thumb:before{content:"";position:absolute;left:7%;top:0;height:100%;width:19%;background:var(--s);border-right:1px solid var(--l)}
+.thumb:after{content:"";position:absolute;top:7px;left:10%;width:13%;height:4px;border-radius:4px;background:var(--a);box-shadow:0 7px var(--l),0 14px var(--l)}
+.thumb i{position:absolute;inset:16px 6px 6px 31%;background:var(--s);border:1px solid var(--l);border-radius:4px}
+.thumb i:before,.thumb i:after{content:"";position:absolute;border-radius:2px}
+.thumb i:before{left:0;top:-10px;width:52%;height:4px;background:var(--t)}
+.thumb i:after{left:5px;bottom:5px;width:32px;height:7px;background:linear-gradient(90deg,var(--a) 62%,transparent 62% 73%,var(--ai) 73%)}
+.name{margin:4px 2px 0;font-size:13px;font-weight:600;line-height:19px}
+.name b,.sub{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.badge{gap:2px;color:var(--accent);font-size:10px;font-weight:400;white-space:nowrap}
+.badge svg{width:11px}
+.sub{display:block;margin-left:2px;font-size:11px}
+#grid{min-height:377px;align-content:start}
+nav{justify-content:center;border-top:1px dashed var(--border);margin-top:13px;padding-top:11px;gap:5px}
+nav button{width:29px;height:28px;padding:0;font-variant-numeric:tabular-nums}
+nav [aria-current=page]{background:var(--accent);color:var(--card);font-weight:600}
+#locate{color:var(--accent);padding-right:2px}
+aside{position:sticky;top:8px;align-self:start}
+.mode{gap:0;background:var(--card);border:1px solid var(--border);padding:2px;border-radius:10px}
+.mode button{padding:2px 8px;gap:4px}
+.mode button[aria-pressed=true]{background:var(--soft);color:var(--accent)}
+.pad{height:240px;position:relative;overflow:hidden;border-radius:15px;background:radial-gradient(ellipse at 25% 10%,#fff,#dce2ed 86%)}
+.dark .pad{background:linear-gradient(140deg,#434866,#242238)}
+canvas{width:100%;height:100%;cursor:crosshair;touch-action:none}
+#hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#28283ade;color:white;box-shadow:0 4px 15px #15152f30;border-radius:14px;padding:10px 18px;font-size:18px;font-weight:600;pointer-events:none;border:1px solid var(--accent)}
+#info{margin-top:14px;min-height:100px}
+#info span{font-size:11px;color:var(--accent);background:var(--soft);padding:1px 5px;border-radius:4px}
+#info p{margin-top:6px}
+@media(max-width:739px){main,header{padding-inline:12px}main{grid-template-columns:1fr;gap:0}aside{grid-row:1;position:static}.pad{height:170px}#info{min-height:0;margin:8px 0}#info p{display:none}#hint{font-size:14px;padding:5px 10px;bottom:8px}.box{padding:10px}.grid{gap:8px}nav{gap:3px}.name{font-size:12px;gap:3px}}
+</style>
+<header><div><h1 class="title" id="heading"></h1><p>明暗模式和皮肤</p></div><button class="reset" id="reset"></button></header>
+<main><section>
+<div class="row"><h2 id="total"></h2><button id="locate"></button></div>
+<div class="box"><div id="grid" class="grid"></div><nav aria-label="预设皮肤分页"></nav></div>
+<div class="row"><h2>我的皮肤 <small>· 来自皮肤目录 · 8 套</small></h2></div>
+<div class="box grid" id="mine"></div></section>
+<aside><div class="row"><h2>效果预览</h2><div class="mode"><button id="light"></button><button id="dark"></button></div></div>
+<div class="pad"><canvas width="600" height="480"></canvas><div id="hint">AI 翻译选中文字</div></div>
+<div id="info" aria-live="polite"></div></aside></main>
+<script>
+const {skins,icons:I}={"skins":[["latent-resonance","潜空间 · 共振","共振",1,["#f7f7fe","#fffefe","#dfdff0","#5934bd","#9e2e7a"],["#111120","#1b192d","#34324a","#bdaaff","#ff9ad5"],"#8056F2","#53F4F2","你写下一段波形，松手时，光循原路回信。"],["cyanotype","蓝晒","藤蔓",1,["#edf2f7","#fbfdff","#d5e0ec","#1b4f93","#a04a80"],["#0b2545","#0f2e55","#1f4877","#a8d4ff","#ffb3d9"],"#3f8fe0","#f4fbff","蓝晒照片的普鲁士蓝，轨迹长出藤蔓和小花"],["spring-breeze","春风","花吹雪",1,["#f1f5f6","#fbfdfd","#dce5e9","#b54d70","#b54d70"],["#1c2128","#232932","#323a45","#f0a5bd","#f0a5bd"],"#f19bb6","#fff3d4","淡青的春日天色，一阵风吹过，樱花瓣顺着手势散开。"],["default","云母","实线",0,["#f5f6f8","#ffffff","#e6e8ec","#2f6fec","#db2777"],["#0f1115","#16191f","#262b34","#5b8ff9","#f472b6"],null,null,"跟随系统的云母质感，轨迹是普通实线"],["kintsugi","金缮","流光",1,["#eef0ea","#fbfbf7","#dde2d8","#7b5d0f","#ab4a67"],["#151614","#1c1d1a","#2f302b","#d8b255","#e08ea8"],"#b8891a","#fff0bd","金缮修补的瓷器，金色光纤缠绕流动"],["darkroom","暗房","光绘",1,["#e9eaea","#fbfbfa","#d9dbda","#c42f1c","#b0306a"],["#120a0a","#1a0f0e","#33201d","#ff4b33","#ffc680"],"#ff4b33","#ffd9a0","冲印暗房的安全红光，长曝光一样的光绘轨迹"],["bauhaus-point","包豪斯·点线面","星座",1,["#efe8da","#f8f3e9","#ddd2bf","#a94a28","#9c4a6e"],["#22211e","#2a2925","#3a3832","#e3a547","#d98fb0"],"#e08a2e","#5cc0b8","赭黄、锈红、青绿和炭黑，圆和胶囊形，背景里是几块安静的几何色面。"],["bauhaus-primary","包豪斯·原色","积木",1,["#f2efe8","#faf8f3","#d6d0c4","#c8281e","#8a2fa0"],["#151514","#1c1c1b","#34332f","#ff5a47","#d58ae8"],"#d62a1f","#1f4fa8","红、黄、蓝加黑白，方块、直线和粗黑框，形式服从功能。"],["broadsheet","纸刊","残影",1,["#f6f4ef","#fbfaf7","#d8d4ca","#c63c1d","#c63c1d"],["#141412","#1a1a18","#34332f","#ff6a45","#ff6a45"],"#e8452c","#f5b400","像一份排得很好的报纸：米白新闻纸、墨黑的线、一点朱红，直角，干脆。"],["clay-sand","陶与砂","流沙",1,["#f4ede3","#fbf7f1","#e0d2c1","#a4522f","#ad5b6a"],["#2a221d","#332a24","#463a32","#e39a72","#e49aa8"],"#cf8a5e","#f6dcb4","手作的质感：烧过的深陶侧栏，砂纸般的底，卡片像压在纸上的陶片。"],["crt-amber","琥珀","霓虹",1,["#f7f0e3","#fcf8f0","#e4d4b8","#8a5300","#8f4a5a"],["#140d05","#1a1108","#3a260f","#ffb000","#ffd0b0"],"#ffb000","#fff0c8","琥珀色单色显示器：暖光、圆角的显像管、四角微暗，像深夜里还亮着的一台旧电脑。"],["early-sakura","早樱","樱枝",1,["#f6f1ee","#fcf9f7","#e6dbd7","#b0566c","#c06a8c"],["#211b1d","#2a2326","#3a3134","#eba3b5","#e8a0c4"],"#ef9db4","#f7cf7a","旧纸色的底，深褐的枝，几朵刚开的粉白樱花，安静地开在窗边。"],["gallery-salon","美术馆·沙龙厅","光绘",1,["#e6e8e2","#f5f3ec","#d2d4cb","#7a5a1c","#a8322a"],["#1d2b27","#23332e","#34473f","#d8b46a","#e8909a"],"#e8c070","#c8464e","古典博物馆的展厅：深墨绿的墙，鎏金画框，射灯从画框上方斜斜地打下来。"],["gallery-white","美术馆·白盒子","光绘",1,["#f4f3f0","#ffffff","#e4e2dc","#1a1a1a","#b8322a"],["#1c1c1b","#232322","#333331","#ecebe7","#ee7a70"],"#f0c27a","#7fb4ff","当代美术馆的白墙：卡片是挂在墙上的画，细黑框、墙上投影、顶上的射灯，选中的作品贴一枚红点。"],["glass-rose","彩窗·玫瑰窗","光绘",1,["#f4f1ec","#fbf9f5","#ddd6cc","#b5243a","#9a6a0a"],["#121014","#19161b","#2e2830","#f0c060","#f0c060"],"#e8485c","#5f8cff","教堂的彩色玻璃窗：黑色铅条框着宝石色的玻璃，光从后面透过来。"],["glass-tiffany","彩窗·蒂凡尼","余烬",1,["#f4ead6","#fbf5e8","#e0d0b0","#2f6f6a","#a2501f"],["#1c1610","#251d15","#3a2f22","#f0b54a","#f09a6a"],"#e8a23a","#fff0c8","台灯的灯罩玻璃：乳白和蜂蜜色的乳光玻璃，古铜色的焊线，暖暖地亮着。"],["graphite","石墨","流光",1,["#f3f4f5","#fbfbfc","#dadde1","#4b6b00","#b0336f"],["#121314","#18191b","#2a2c30","#c5f05a","#f08ac0"],"#9bd83a","#eaffc4","工程图纸一样精确：石墨灰、点阵网格、卡片四角的定位标记，只有一抹新芽绿。"],["hygge-hearth","北欧·壁炉之夜","余烬",1,["#f3ede3","#faf6ef","#e0d5c4","#9a5a24","#9e4f60"],["#211a15","#2a211b","#3d3128","#f2a54a","#e8a0a8"],"#ff7a2e","#ffe1a0","壁炉边的夜晚：深暖的木色，火光从角落透出来，几粒余烬慢慢往上飘。"],["hygge-wool","北欧·燕麦羊毛","余烬",1,["#efe7da","#f8f3ea","#ddd1bd","#a65a2e","#a2526a"],["#26201b","#2e2721","#40362e","#eb9a5c","#e29cb0"],"#f0903a","#fff0c8","北欧冬天的白天：燕麦色、一条织纹毛毯、灰绿的抱枕、桌上一支点着的蜡烛。"],["morning-mist","晨雾","晨雾",1,["#fbfcfc","#f0f4f5","#e7ecee","#4a7591","#a95f7c"],["#1b2024","#242b30","#262d32","#93bcd6","#e0a0bb"],"#6f9fc0","#d8b98c","没有边框也没有阴影，白纸上几块雾蓝的色面，留白就是全部的装饰。"],["moss-linen","苔与麻","藤蔓",1,["#f4f1ea","#fbf9f4","#e2dccf","#4d7a47","#b0607a"],["#1e221c","#262b23","#353b32","#9cc48a","#e29ab0"],"#79a861","#f2b38c","亚麻纸底配苔绿与暖石灰，安静、温和，像午后窗边的一盆绿植。"],["neu-basalt","炭岩","彗星",1,["#ebe5db","#ebe5db","#dbd2c5","#a8632a","#a3506f"],["#2b2926","#2b2926","#36332e","#e9a85a","#e49cb4"],"#f0a050","#fff1d6","新拟物：温暖的炭灰岩面，圆润得像河里的卵石，选中的地方从里面透出琥珀色的光。"],["neu-porcelain","白瓷","气泡",1,["#e7eaef","#e7eaef","#d6dbe3","#4a6fa5","#a6527a"],["#262a30","#262a30","#31363e","#8fb3e6","#e3a0c0"],"#6f9bd8","#ffffff","新拟物：同一块瓷面上压出和鼓起的形状，选中的东西是被按下去的。"],["night-lake","夜湖","萤火",1,["#eef2f0","#f9fbfa","#d9e1de","#8a6a1f","#a65c78"],["#141b20","#1b242a","#26323a","#e8c47a","#e1a0b6"],"#f2cf72","#fff8de","有景深的夜色：水面一样的渐变，卡片顶边带一线月光，选中处亮起萤火般的暖光。"],["noir-blinds","黑色电影·百叶窗","轻烟",1,["#ecebe7","#f6f5f2","#d2d1cc","#0d0d0d","#9e1c26"],["#0d0d0d","#141414","#262626","#f2f2f2","#d0606a"],"#b8b8b8",null,"四十年代的黑白片：百叶窗把光切成一条条斜进来，胶片颗粒，只有一点暗红。"],["noir-rain","黑色电影·雨夜","轻烟",1,["#e2e5e9","#eef0f3","#c8cdd5","#b0202c","#b0202c"],["#0b0c0f","#111318","#22262f","#ff5a64","#ff6b74"],"#c84a52",null,"新黑色电影：下着雨的蓝黑夜，湿透的街面，一块暗红的霓虹招牌嗡嗡地亮着。"],["notebook-grid","笔记本·方格","硬笔",1,["#fbfbf7","#fefefb","#dde3ec","#2a4fa8","#c8352e"],["#1a1f2b","#1e2431","#2f3749","#7ea6ff","#ff8a80"],"#3a64c8",null,"一本方格笔记本：蓝色圆珠笔、黄色荧光笔划过的重点、手画出来的歪歪的框。"],["notebook-journal","笔记本·手账","素描",1,["#f7f1e3","#fbf7ec","#e3d8c2","#b2553f","#a84f78"],["#23211e","#2a2824","#3b3731","#e8957e","#e09cbc"],"#7b7f88","#e8857a","一本米色横线手账：铅笔写的字，几条和纸胶带，一张牛皮纸标签。"],["riso-pink","孔版·荧光粉","晨雾",1,["#f6f2e9","#fbf8f1","#e2d9cb","#2457c5","#d1297f"],["#161a2e","#1b2038","#2b3253","#8fb0ff","#ff7cc6"],"#ff48b0","#2457c5","孔版印刷的小册子：蓝色油墨印的字，荧光粉的第二色，套色总是差那么一点点。"],["summer-orchard","夏日果园","丝带",1,["#fff8ec","#ffffff","#f1e1c6","#d23f27","#d1397a"],["#1f1b2e","#2a2540","#3b3456","#ff8063","#ff8fc0"],"#ff6b4a","#ffc83d","番茄红、柠檬黄、叶子绿，粗粗的轮廓，按钮按下去会弹一下，像夏天的果园。"],["washi-indigo","藍染","飞白",1,["#f1f3f6","#fafbfc","#dbe1ea","#2b4a86","#a64d72"],["#1a2540","#202d4c","#2e3d60","#f1ece0","#f2a7c2"],"#6f95d8",null,"靛蓝染过的纸，侧栏是青海波纹，留白的地方像防染出来的本色。"],["washi-kozo","楮纸·朱印","毛笔",1,["#f3eee3","#f8f4ec","#e0d7c6","#b8371f","#b8371f"],["#1d1b18","#24211d","#363029","#e8694d","#e8694d"],"#c4432b",null,"带纤维的楮皮纸，墨色的字，选中处落一方小小的朱印。"],["y2k-aqua","Y2K·铝与凝胶","刀光",1,["#e9ecf0","#f6f8fa","#cdd3dc","#1f6fd6","#c0407f"],["#1b1f26","#232830","#333a45","#6fb4ff","#f08fc0"],"#9fb8d8","#ffffff","千禧年的电子产品：拉丝铝、镀铬的高光、水蓝色的果冻按钮和一块背光小屏。"],["y2k-iris","Y2K·镭射","极光",1,["#f3f1f6","#fbfafd","#dedae6","#6a3fd0","#c2387a"],["#0f1115","#171a20","#2a2f38","#9ff0ff","#ff9ad5"],"#ff9ad5","#8ff0ff","枪灰色的铬，配镭射幻彩：粉、青、柠檬绿在高光里流转；浅色是珍珠白。"]],"icons":{"Shirt":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-shirt\" aria-hidden=\"true\"><path d=\"M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z\"></path></svg>","ChevronLeft":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-left\" aria-hidden=\"true\"><path d=\"m15 18-6-6 6-6\"></path></svg>","ChevronRight":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-right\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"></path></svg>","Check":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-check\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"></path></svg>","WandSparkles":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-wand-sparkles\" aria-hidden=\"true\"><path d=\"m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72\"></path><path d=\"m14 7 3 3\"></path><path d=\"M5 6v4\"></path><path d=\"M19 14v4\"></path><path d=\"M10 2v2\"></path><path d=\"M7 8H3\"></path><path d=\"M21 16h-4\"></path><path d=\"M11 3H9\"></path></svg>","RotateCcw":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-rotate-ccw\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path></svg>","LocateFixed":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-locate-fixed\" aria-hidden=\"true\"><line x1=\"2\" x2=\"5\" y1=\"12\" y2=\"12\"></line><line x1=\"19\" x2=\"22\" y1=\"12\" y2=\"12\"></line><line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"5\"></line><line x1=\"12\" x2=\"12\" y1=\"19\" y2=\"22\"></line><circle cx=\"12\" cy=\"12\" r=\"7\"></circle><circle cx=\"12\" cy=\"12\" r=\"3\"></circle></svg>","Sun":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-sun\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2\"></path><path d=\"M12 20v2\"></path><path d=\"m4.93 4.93 1.41 1.41\"></path><path d=\"m17.66 17.66 1.41 1.41\"></path><path d=\"M2 12h2\"></path><path d=\"M20 12h2\"></path><path d=\"m6.34 17.66-1.41 1.41\"></path><path d=\"m19.07 4.93-1.41 1.41\"></path></svg>","Moon":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-moon\" aria-hidden=\"true\"><path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"></path></svg>"}}
+const $=s=>document.querySelector(s), n=skins.length, size=6, pages=Math.ceil(n/size)
+const labels=['包豪斯·原色','岬角电台','琥珀','石墨','樱花','砂岩','靛蓝','晨雾']
+;['bauhaus-point','cape-radio','crt-amber','graphite','early-sakura','clay-sand','washi-indigo','morning-mist'].forEach((id,i)=>{
+ const copy=[...(skins.find(s=>s[0]===id)||skins[i+1])]
+ copy[0]=id;copy[1]=labels[i];skins.push(copy)
+})
+let chosen=Math.max(0,skins.findIndex(s=>s[0]==='latent-resonance')),page=Math.floor(chosen/size),tone=0
+$('#heading').innerHTML=I.Shirt+'外观'
+$('#reset').innerHTML=I.RotateCcw+'恢复本页默认'
+$('#light').innerHTML=I.Sun+'浅色'
+$('#dark').innerHTML=I.Moon+'深色'
+$('#total').innerHTML='预设皮肤 <small>· '+n+' 套</small>'
+$('#locate').innerHTML=I.LocateFixed+'定位当前'
+const canvas=$('canvas'),ctx=canvas.getContext('2d')
+let points=[],drawing=false,colors=[]
+function paint(){
+ ctx.clearRect(0,0,600,480)
+ const demo=points.length===0
+ for(let i=0;i<3;i++){
+ ctx.beginPath()
+ if(demo)for(let j=0;j<=150;j++){
+ const u=j/150,a=-2.85+4.55*u,r=139+Math.sin(6*Math.PI*u+i*2)*14
+ ctx.lineTo(298+Math.cos(a)*r,192+Math.sin(a)*r*.94)
+ }else points.forEach(([x,y],j)=>ctx.lineTo(x,y+Math.sin(j*.38+i*2)*8))
+ ctx.lineWidth=i===0?4:2;ctx.strokeStyle=colors[i%2];ctx.globalAlpha=i===0?.94:.74;ctx.stroke()
+ }
+}
+function preview(k){
+ const [id,name,brush,fx,l,d,c,a,desc]=skins[k],palette=tone?d:l
+ const root=document.body.style
+ root.setProperty('--accent',palette[3])
+ root.setProperty('--page','color-mix(in srgb,'+palette[0]+' 60%, '+(tone?'#11121c':'#f6f6ff')+')')
+ colors=[c||palette[3],a||palette[4]]
+ $('#info').innerHTML='<div class="title"><span>'+(k===chosen?'当前':'预览')+'</span><b>'+name+'</b></div><p>笔刷 · '+brush+'　浅色 / 深色</p><p>'+(desc||'')+'</p>'
+ paint()
+}
+function card(s,k){
+ const [id,name,brush,fx]=s,[b,surface,line,accent,ai]=s[4+tone]
+ return '<button class="skin" data-k="'+k+'" aria-pressed="'+(chosen===k)+'" title="'+name+'"><span class="thumb" style="--b:'+b+';--s:'+surface+';--l:'+line+';--a:'+accent+';--ai:'+ai+';--t:'+(tone?'#eee':'#202029')+'"><i></i></span><span class="name"><b>'+name+'</b>'+(fx?'<span class="badge">'+I.WandSparkles+'特效</span>':'')+'</span><span class="sub">'+(k<n?'笔刷 · '+brush:id)+' · 浅色 / 深色</span><span class="tick">'+I.Check+'</span></button>'
+}
+function render(){
+ document.body.classList.toggle('dark',!!tone)
+ $('#light').setAttribute('aria-pressed',!tone);$('#dark').setAttribute('aria-pressed',!!tone)
+ $('#grid').innerHTML=skins.slice(page*size,Math.min(n,page*size+size)).map((s,i)=>card(s,i+page*size)).join('')
+ $('#mine').innerHTML=skins.slice(n).map((s,i)=>card(s,n+i)).join('')
+ const item=(p,label,title)=>'<button data-p="'+p+'" aria-label="'+title+'" '+(p<0||p>=pages?'disabled':'')+(p===page&&typeof label==='number'?' aria-current="page"':'')+'>'+label+'</button>'
+ $('nav').innerHTML=item(page-1,I.ChevronLeft,'上一页')+Array.from({length:pages},(_,i)=>item(i,i+1,'第 '+(i+1)+' 页')).join('')+item(page+1,I.ChevronRight,'下一页')
+ document.querySelectorAll('.skin').forEach(el=>{
+ const k=+el.dataset.k
+ el.onmouseenter=el.onfocus=()=>preview(k)
+ el.onmouseleave=el.onblur=()=>preview(chosen)
+ el.onclick=()=>{chosen=k;points=[];document.querySelectorAll('.skin').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.k===chosen));preview(k)}
+ })
+ preview(chosen)
+}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){page=+b.dataset.p;render()}}
+$('#locate').onclick=()=>{if(chosen<n)page=Math.floor(chosen/size);render();$('.skin[aria-pressed=true]').scrollIntoView({block:'nearest'})}
+$('#reset').onclick=()=>{chosen=skins.findIndex(s=>s[0]==='default');page=tone=0;points=[];render()}
+$('#light').onclick=()=>{tone=0;render()}
+$('#dark').onclick=()=>{tone=1;render()}
+canvas.onpointerdown=e=>{drawing=true;points=[];canvas.setPointerCapture(e.pointerId)}
+canvas.onpointermove=e=>{if(drawing){points.push([e.offsetX*600/canvas.clientWidth,e.offsetY*480/canvas.clientHeight]);paint()}}
+canvas.onlostpointercapture=()=>{drawing=false;points=[];paint()}
+render()
+</script></html>
