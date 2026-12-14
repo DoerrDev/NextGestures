@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::BOOL;
@@ -21,8 +22,26 @@ impl Target {
         HWND(self.handle as _)
     }
 
+    fn cloaked(self) -> bool {
+        let mut flags = 0u32;
+        unsafe {
+            DwmGetWindowAttribute(
+                self.hwnd(),
+                DWMWA_CLOAKED,
+                std::ptr::from_mut(&mut flags).cast(),
+                size_of::<u32>() as u32,
+            )
+            .is_ok()
+                && flags != 0
+        }
+    }
+
     fn shown(self) -> bool {
-        unsafe { IsWindowVisible(self.hwnd()).as_bool() && !IsIconic(self.hwnd()).as_bool() }
+        unsafe {
+            IsWindowVisible(self.hwnd()).as_bool()
+                && !IsIconic(self.hwnd()).as_bool()
+                && !self.cloaked()
+        }
     }
 
     fn valid(self) -> bool {
@@ -84,7 +103,25 @@ fn processes(path: &str) -> Result<HashSet<u32>> {
 struct Search<'a> {
     ids: &'a HashSet<u32>,
     last: Option<Target>,
+    prefer_wechat: bool,
     best: Option<(u8, Target)>,
+}
+
+fn wechat_main(hwnd: HWND) -> bool {
+    let mut buf = [0u16; 80];
+    let n = unsafe { GetClassNameW(hwnd, &mut buf) };
+    let class = String::from_utf16_lossy(&buf[..n as usize]);
+    if class == "WeChatMainWndForPC" {
+        return true;
+    }
+    if !class.starts_with("Qt") || !class.ends_with("QWindowIcon") {
+        return false;
+    }
+    let n = unsafe { GetWindowTextW(hwnd, &mut buf) };
+    matches!(
+        String::from_utf16_lossy(&buf[..n as usize]).as_str(),
+        "Weixin" | "WeChat" | "微信"
+    )
 }
 
 unsafe extern "system" fn collect(hwnd: HWND, param: LPARAM) -> BOOL {
@@ -98,7 +135,19 @@ unsafe extern "system" fn collect(hwnd: HWND, param: LPARAM) -> BOOL {
         handle: hwnd.0 as usize,
         pid,
     };
-    let rank = if Some(target) == search.last {
+    let rank = if search.prefer_wechat {
+        // Weixin's hidden Qt main window has no WS_SYSMENU. Ignore tray helpers and chats.
+        if !wechat_main(hwnd) || unsafe { GetWindow(hwnd, GW_OWNER).is_ok() } {
+            return true.into();
+        }
+        if Some(target) == search.last {
+            6
+        } else if target.shown() {
+            5
+        } else {
+            4
+        }
+    } else if Some(target) == search.last {
         4
     } else {
         unsafe {
@@ -125,14 +174,66 @@ unsafe extern "system" fn collect(hwnd: HWND, param: LPARAM) -> BOOL {
     true.into()
 }
 
-fn find(ids: &HashSet<u32>, last: Option<Target>) -> Result<Option<Target>> {
+fn find(ids: &HashSet<u32>, last: Option<Target>, prefer_wechat: bool) -> Result<Option<Target>> {
     let mut search = Search {
         ids,
         last,
+        prefer_wechat,
         best: None,
     };
     unsafe { EnumWindows(Some(collect), LPARAM(&mut search as *mut _ as isize))? };
     Ok(search.best.map(|(_, t)| t))
+}
+
+// Let Qt restore its own tray state; SW_SHOW alone can expose a stale frame.
+fn invoke_wechat_tray() -> bool {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+    use windows::Win32::System::Variant::VARIANT;
+    use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
+    use windows::core::{Interface, w};
+
+    fn press(toolbar: HWND) -> windows::core::Result<bool> {
+        unsafe {
+            let mut raw = std::ptr::null_mut();
+            AccessibleObjectFromWindow(
+                toolbar,
+                OBJID_CLIENT.0 as u32,
+                &IAccessible::IID,
+                &mut raw,
+            )?;
+            if raw.is_null() {
+                return Ok(false);
+            }
+            let icons = IAccessible::from_raw(raw);
+            for index in 1..=icons.accChildCount()? {
+                let child = VARIANT::from(index);
+                if let Ok(name) = icons.get_accName(&child)
+                    && matches!(name.to_string().as_str(), "Weixin" | "WeChat" | "微信")
+                {
+                    icons.accDoDefaultAction(&child)?;
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    unsafe {
+        if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_err() {
+            return false;
+        }
+        let pager = FindWindowW(w!("Shell_TrayWnd"), None)
+            .and_then(|h| FindWindowExW(Some(h), None, w!("TrayNotifyWnd"), None))
+            .and_then(|h| FindWindowExW(Some(h), None, w!("SysPager"), None));
+        let overflow = FindWindowW(w!("NotifyIconOverflowWindow"), None);
+        let invoked = [pager, overflow].into_iter().flatten().any(|h| {
+            FindWindowExW(Some(h), None, w!("ToolbarWindow32"), None)
+                .and_then(press)
+                .unwrap_or(false)
+        });
+        CoUninitialize();
+        invoked
+    }
 }
 
 fn operate(target: Target, behavior: WindowBehavior) -> Result<bool> {
@@ -153,6 +254,9 @@ fn operate(target: Target, behavior: WindowBehavior) -> Result<bool> {
                 }
                 WindowBehavior::Activate => {}
             }
+        } else if target.cloaked() {
+            // Showing a tray window behind the app's back can leave it focused but invisible.
+            return Ok(false);
         } else {
             let cmd = if IsIconic(hwnd).as_bool() {
                 SW_RESTORE
@@ -170,8 +274,25 @@ fn operate(target: Target, behavior: WindowBehavior) -> Result<bool> {
         if !target.valid() || !target.shown() {
             return Ok(false);
         }
-        let _ = SetForegroundWindow(hwnd);
-        Ok(GetForegroundWindow() == hwnd)
+        if GetForegroundWindow() != hwnd && !SetForegroundWindow(hwnd).as_bool() {
+            use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+            let current = GetCurrentThreadId();
+            let foreground = GetWindowThreadProcessId(GetForegroundWindow(), None);
+            if foreground != 0
+                && foreground != current
+                && AttachThreadInput(current, foreground, true).as_bool()
+            {
+                let _ = SetForegroundWindow(hwnd);
+                let _ = AttachThreadInput(current, foreground, false);
+            }
+        }
+        for _ in 0..10 {
+            if GetForegroundWindow() == hwnd && target.shown() {
+                return Ok(true);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Ok(false)
     }
 }
 
@@ -212,7 +333,8 @@ mod tests {
                 handle: a.0 as usize,
                 pid,
             };
-            let target = find(&ids, Some(remembered))?.unwrap();
+            let target = find(&ids, Some(remembered), false)?.unwrap();
+            assert!(find(&ids, None, true)?.is_none());
             assert_eq!(target, remembered);
             let before = GetForegroundWindow();
             operate(target, WindowBehavior::Minimize)?;
@@ -242,7 +364,7 @@ mod tests {
         let id = std::env::var("NG_TEST_APP_ID")?;
         let path = shell::installed_executable(&id)?;
         let ids = processes(&path)?;
-        let target = find(&ids, None)?;
+        let target = find(&ids, None, is_wechat(&path))?;
         println!(
             "exe={path}, processes={}, window_visible={:?}",
             ids.len(),
@@ -250,6 +372,66 @@ mod tests {
         );
         Ok(())
     }
+}
+
+fn is_wechat(path: &str) -> bool {
+    let exe = path.rsplit('\\').next().unwrap_or(path);
+    exe.eq_ignore_ascii_case("Weixin.exe") || exe.eq_ignore_ascii_case("WeChat.exe")
+}
+
+#[test]
+#[ignore = "requires WeChat configured to close to tray"]
+fn wechat_tray_cycles() -> Result<()> {
+    let id = std::env::var("NG_TEST_APP_ID")?;
+    let path = shell::installed_executable(&id)?;
+    assert!(is_wechat(&path));
+    let ids = processes(&path)?;
+    let options = WindowOptions {
+        behavior: WindowBehavior::Close,
+        wake_keys: vec![],
+    };
+    let fire = || {
+        execute("cycle", &id, "WeChat", &options, || {
+            bail!("unexpected launch")
+        })
+    };
+    for cycle in 1..=3 {
+        let t = find(&ids, None, true)?.unwrap();
+        if t.shown() {
+            fire()?;
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(!t.shown());
+        }
+        fire()?;
+        std::thread::sleep(Duration::from_millis(350));
+        let t = find(&ids, None, true)?.unwrap();
+        assert!(t.shown());
+        assert!(!unsafe { IsHungAppWindow(t.hwnd()) }.as_bool());
+        assert_eq!(unsafe { GetForegroundWindow() }, t.hwnd());
+        println!("cycle {cycle}: visible and foreground, pid={}", t.pid);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "brings an existing WeChat main window to the foreground"]
+fn activate_existing_wechat() -> Result<()> {
+    let id = std::env::var("NG_TEST_APP_ID")?;
+    assert!(is_wechat(&shell::installed_executable(&id)?));
+    execute(
+        "test-wechat",
+        &id,
+        "WeChat",
+        &WindowOptions {
+            behavior: WindowBehavior::Activate,
+            wake_keys: vec![],
+        },
+        || bail!("no running WeChat instance"),
+    )?;
+    let target = SESSION.lock().unwrap().last["test-wechat"];
+    assert!(target.shown() && wechat_main(target.hwnd()));
+    assert_eq!(unsafe { GetForegroundWindow() }, target.hwnd());
+    Ok(())
 }
 
 pub(super) fn execute(
@@ -271,10 +453,29 @@ pub(super) fn execute(
     };
     let _guard = Busy(key);
     let ids = processes(&path)?;
-    if ids.is_empty() {
-        launch()?;
+    let target = if ids.is_empty() {
+        None
     } else {
-        if let Some(target) = find(&ids, last)? {
+        find(&ids, last, is_wechat(&path))?
+    };
+    // Telegram's tray window is managed by Qt. SW_SHOW can make it visible to
+    // Win32 but leave it cloaked by DWM. Let the existing instance restore it.
+    let telegram_tray = id.eq_ignore_ascii_case("Telegram.TelegramDesktop")
+        && options.wake_keys.is_empty()
+        && target.is_none_or(|t| t.cloaked() || !unsafe { IsWindowVisible(t.hwnd()).as_bool() });
+    let wechat_tray = is_wechat(&path)
+        && target.is_none_or(|t| t.cloaked() || !unsafe { IsWindowVisible(t.hwnd()).as_bool() });
+    if ids.is_empty() || telegram_tray {
+        launch()?;
+    } else if wechat_tray {
+        if !invoke_wechat_tray() {
+            if hotkey::Chord::parse(&options.wake_keys).is_err() {
+                bail!(i18n::t_with("a.action.wakeFailed", &[("name", name)]));
+            }
+            input::send_hotkey(&options.wake_keys)?;
+        }
+    } else {
+        if let Some(target) = target {
             if operate(target, options.behavior)? {
                 SESSION
                     .lock()
@@ -296,7 +497,14 @@ pub(super) fn execute(
     // Track the window created by the launch before another instance takes focus.
     for _ in 0..30 {
         std::thread::sleep(Duration::from_millis(100));
-        if let Some(t) = find(&processes(&path)?, None)?.filter(|t| t.shown()) {
+        if let Some(t) = find(&processes(&path)?, None, is_wechat(&path))?.filter(|t| t.shown()) {
+            if wechat_tray && !ids.is_empty() {
+                // Wait for Explorer to finish restoring focus after the tray action.
+                std::thread::sleep(Duration::from_millis(350));
+                if !t.valid() || !t.shown() || !operate(t, WindowBehavior::Activate)? {
+                    bail!(i18n::t_with("a.action.wakeFailed", &[("name", name)]));
+                }
+            }
             SESSION.lock().unwrap().last.insert(gesture.to_owned(), t);
             return Ok(());
         }
