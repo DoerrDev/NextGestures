@@ -32,7 +32,9 @@ enum Phase {
     #[default]
     Absent,
     /// 窗口在建或页面在加载；pending 表示加载完要立即打开
-    Loading { pending: bool },
+    Loading {
+        pending: bool,
+    },
     Ready,
 }
 
@@ -169,13 +171,27 @@ pub fn tray_menu_ready(app: AppHandle) {
 
 /// 前端量好尺寸（CSS 像素，含四周给阴影留的 margin）后调用：把菜单本体贴到光标处并显示
 #[tauri::command]
-pub async fn tray_menu_show(app: AppHandle, width: f64, height: f64, margin: f64) -> Result<(), String> {
+pub async fn tray_menu_show(
+    app: AppHandle,
+    width: f64,
+    height: f64,
+    margin: f64,
+) -> Result<(), String> {
     let anchor = app.state::<TrayMenu>().0.lock().unwrap().anchor;
     let owner = app.clone();
     native_window::on_main(&app, move || {
-        let window = owner.get_webview_window(LABEL).context("托盘菜单窗口不存在")?;
+        let window = owner
+            .get_webview_window(LABEL)
+            .context("托盘菜单窗口不存在")?;
         let monitor = monitor_at(anchor).context("找不到显示器")?;
-        let rect = place(anchor, monitor.work, monitor.css_scale, width, height, margin);
+        let rect = place(
+            anchor,
+            monitor.work,
+            monitor.css_scale,
+            width,
+            height,
+            margin,
+        );
         native_window::set_frame(&window, rect)?;
         window.show()?;
         // 跨 DPI 移动时系统会按新 DPI 缩放窗口，显示后再校正一次
@@ -203,7 +219,12 @@ fn place(anchor: (i32, i32), work: Rect, scale: f64, width: f64, height: f64, ma
     }
     x = x.min(work.right() - pw).max(work.x);
     y = y.min(work.bottom() - ph).max(work.y);
-    Rect { x: x - m, y: y - m, w: w.max(1) as u32, h: h.max(1) as u32 }
+    Rect {
+        x: x - m,
+        y: y - m,
+        w: w.max(1) as u32,
+        h: h.max(1) as u32,
+    }
 }
 
 #[tauri::command]
@@ -250,7 +271,12 @@ pub fn tray_menu_pick(app: AppHandle, id: String) {
 mod tests {
     use super::*;
 
-    const WORK: Rect = Rect { x: 0, y: 0, w: 1920, h: 1040 };
+    const WORK: Rect = Rect {
+        x: 0,
+        y: 0,
+        w: 1920,
+        h: 1040,
+    };
 
     #[test]
     fn opens_up_and_right_from_a_bottom_tray() {

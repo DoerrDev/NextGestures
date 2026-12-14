@@ -5,12 +5,17 @@ use std::path::PathBuf;
 const LABEL: &str = "com.nextgestures.app";
 
 fn plist_path() -> Result<PathBuf, String> {
-    let home = std::env::var("HOME").map_err(|_| crate::i18n::t("a.autostart.noHome").to_string())?;
-    Ok(PathBuf::from(home).join("Library/LaunchAgents").join(format!("{LABEL}.plist")))
+    let home =
+        std::env::var("HOME").map_err(|_| crate::i18n::t("a.autostart.noHome").to_string())?;
+    Ok(PathBuf::from(home)
+        .join("Library/LaunchAgents")
+        .join(format!("{LABEL}.plist")))
 }
 
 fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 pub fn is_enabled() -> bool {
@@ -21,7 +26,10 @@ pub fn set_enabled(enabled: bool) -> Result<(), String> {
     let path = plist_path()?;
     if !enabled {
         return match std::fs::remove_file(&path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(crate::i18n::t_with("a.autostart.removeFailed", &[("error", &e.to_string())])),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(crate::i18n::t_with(
+                "a.autostart.removeFailed",
+                &[("error", &e.to_string())],
+            )),
             _ => Ok(()),
         };
     }
@@ -47,5 +55,6 @@ pub fn set_enabled(enabled: bool) -> Result<(), String> {
         crate::settings_window::TRAY_ARG,
     );
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-    std::fs::write(&path, plist).map_err(|e| crate::i18n::t_with("a.autostart.writeFailed", &[("error", &e.to_string())]))
+    std::fs::write(&path, plist)
+        .map_err(|e| crate::i18n::t_with("a.autostart.writeFailed", &[("error", &e.to_string())]))
 }

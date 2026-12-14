@@ -1,5 +1,5 @@
-use std::process::Command;
 use crate::i18n;
+use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -94,10 +94,21 @@ fn run_for(app: &AppHandle, action: &Action, _gesture_id: &str) -> Result<()> {
         }
         Action::LuaScript { id, output } => crate::lua::run(app, id, output),
         Action::AiCustom { .. } => {
-            let ai = app.state::<AppState>().config.read().unwrap().settings.ai.clone();
+            let ai = app
+                .state::<AppState>()
+                .config
+                .read()
+                .unwrap()
+                .settings
+                .ai
+                .clone();
             crate::quickformater::spawn(app, action, &ai)
         }
-        Action::Command { program, args, shell } => run_command(program, args, *shell),
+        Action::Command {
+            program,
+            args,
+            shell,
+        } => run_command(program, args, *shell),
         Action::LaunchApp { app_id, name, window: options } => {
             let launch = || shell::open_installed_app(app_id)
                 .with_context(|| i18n::t_with("a.action.launchFailed", &[("name", name)]));
@@ -121,23 +132,49 @@ fn run_for(app: &AppHandle, action: &Action, _gesture_id: &str) -> Result<()> {
             Ok(())
         }
         Action::OpenUrl { url } => open_url(url),
-        Action::HttpRequest { method, url, headers, body, response } => {
+        Action::HttpRequest {
+            method,
+            url,
+            headers,
+            body,
+            response,
+        } => {
             let reply = send_http_request(method, url, headers, body)?;
             let status = reply.status;
-            let shown = if reply.body.trim().is_empty() { i18n::t("a.http.emptyBody").to_string() } else { reply.body.clone() };
+            let shown = if reply.body.trim().is_empty() {
+                i18n::t("a.http.emptyBody").to_string()
+            } else {
+                reply.body.clone()
+            };
             if !reply.ok {
-                crate::quickformater::show_card(app, i18n::t_with("a.http.failedTitle", &[("status", &status.to_string())]), shown, true);
+                crate::quickformater::show_card(
+                    app,
+                    i18n::t_with("a.http.failedTitle", &[("status", &status.to_string())]),
+                    shown,
+                    true,
+                );
                 return Ok(());
             }
             match response {
-                HttpResponse::Notice => crate::engine::toast(app, &i18n::t_with("a.http.sent", &[("status", &status.to_string())])),
-                HttpResponse::Popup => crate::quickformater::show_card(app, format!("HTTP {status}"), shown, false),
+                HttpResponse::Notice => crate::engine::toast(
+                    app,
+                    &i18n::t_with("a.http.sent", &[("status", &status.to_string())]),
+                ),
+                HttpResponse::Popup => {
+                    crate::quickformater::show_card(app, format!("HTTP {status}"), shown, false)
+                }
                 HttpResponse::Copy if reply.body.is_empty() => {
-                    crate::engine::toast(app, &i18n::t_with("a.http.sentEmpty", &[("status", &status.to_string())]));
+                    crate::engine::toast(
+                        app,
+                        &i18n::t_with("a.http.sentEmpty", &[("status", &status.to_string())]),
+                    );
                 }
                 HttpResponse::Copy => {
                     clipboard::set_text(&reply.body)?;
-                    crate::engine::toast(app, &i18n::t_with("a.http.copied", &[("status", &status.to_string())]));
+                    crate::engine::toast(
+                        app,
+                        &i18n::t_with("a.http.copied", &[("status", &status.to_string())]),
+                    );
                 }
             }
             Ok(())
@@ -155,24 +192,42 @@ struct HttpReply {
     body: String,
 }
 
-fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str) -> Result<HttpReply> {
+fn send_http_request(
+    method: &str,
+    url: &str,
+    headers: &[HttpHeader],
+    body: &str,
+) -> Result<HttpReply> {
     let uses_selection = |s: &str| s.contains(SELECTION) || s.contains(SELECTION_JSON);
     let needs_text = uses_selection(url)
         || uses_selection(body)
-        || headers.iter().any(|h| uses_selection(&h.name) || uses_selection(&h.value));
+        || headers
+            .iter()
+            .any(|h| uses_selection(&h.name) || uses_selection(&h.value));
     let text = if needs_text {
-        clipboard::read_selection().unwrap_or_default().trim().to_string()
+        clipboard::read_selection()
+            .unwrap_or_default()
+            .trim()
+            .to_string()
     } else {
         String::new()
     };
-    anyhow::ensure!(!needs_text || !text.is_empty(), i18n::t("a.http.noSelection"));
+    anyhow::ensure!(
+        !needs_text || !text.is_empty(),
+        i18n::t("a.http.noSelection")
+    );
     let json_text = {
         let quoted = serde_json::to_string(&text)?;
         quoted[1..quoted.len() - 1].to_string()
     };
-    let raw = |s: &str| s.replace(SELECTION_JSON, &json_text).replace(SELECTION, &text);
+    let raw = |s: &str| {
+        s.replace(SELECTION_JSON, &json_text)
+            .replace(SELECTION, &text)
+    };
 
-    let url = url.replace(SELECTION_JSON, &json_text).replace(SELECTION, &percent_encode(&text));
+    let url = url
+        .replace(SELECTION_JSON, &json_text)
+        .replace(SELECTION, &percent_encode(&text));
     let url = url.trim();
     anyhow::ensure!(
         url.starts_with("https://") || url.starts_with("http://"),
@@ -180,7 +235,9 @@ fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str
     );
     let method = reqwest::Method::from_bytes(method.trim().to_ascii_uppercase().as_bytes())
         .with_context(|| i18n::t_with("a.http.badMethod", &[("method", method)]))?;
-    let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(15)).build()?;
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .build()?;
     let mut request = client.request(method, url);
     for header in headers.iter().filter(|h| !h.name.trim().is_empty()) {
         request = request.header(header.name.trim(), raw(&header.value));
@@ -197,7 +254,11 @@ fn send_http_request(method: &str, url: &str, headers: &[HttpHeader], body: &str
         .ok()
         .and_then(|value| serde_json::to_string_pretty(&value).ok())
         .unwrap_or(text);
-    Ok(HttpReply { status: status.as_u16(), ok: status.is_success(), body })
+    Ok(HttpReply {
+        status: status.as_u16(),
+        ok: status.is_success(),
+        body,
+    })
 }
 
 fn open_url(template: &str) -> Result<()> {
@@ -245,6 +306,7 @@ fn run_command(program: &str, args: &[String], shell: bool) -> Result<()> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    cmd.spawn().with_context(|| i18n::t_with("a.action.launchFailed", &[("name", program)]))?;
+    cmd.spawn()
+        .with_context(|| i18n::t_with("a.action.launchFailed", &[("name", program)]))?;
     Ok(())
 }

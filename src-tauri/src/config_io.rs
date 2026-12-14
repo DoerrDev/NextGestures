@@ -4,9 +4,9 @@
 use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
 #[cfg(windows)]
 use anyhow::ensure;
+use anyhow::{Context, Result};
 use gesture_core::transfer::{self, ExportMeta, ExportOptions, Mode, Report};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State, WebviewWindow};
@@ -64,7 +64,12 @@ fn now(date_sep: &str, sep: &str, time_sep: &str) -> String {
     let t = chrono::Local::now();
     format!(
         "{:04}{date_sep}{:02}{date_sep}{:02}{sep}{:02}{time_sep}{:02}{time_sep}{:02}",
-        t.year(), t.month(), t.day(), t.hour(), t.minute(), t.second()
+        t.year(),
+        t.month(),
+        t.day(),
+        t.hour(),
+        t.minute(),
+        t.second()
     )
 }
 
@@ -74,13 +79,21 @@ fn file_dialog(owner: usize, save: bool, default_name: &str) -> Result<Option<Pa
     for (slot, unit) in file.iter_mut().zip(default_name.encode_utf16()) {
         *slot = unit;
     }
-    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let wide = |s: &str| {
+        s.encode_utf16()
+            .chain(std::iter::once(0))
+            .collect::<Vec<u16>>()
+    };
     let filter = wide(&format!(
         "{} (*.toml)\0*.toml\0{} (*.*)\0*.*\0",
         i18n::t("a.io.filterName"),
         i18n::t("a.io.allFiles")
     ));
-    let title = wide(i18n::t(if save { "a.io.exportTitle" } else { "a.io.importTitle" }));
+    let title = wide(i18n::t(if save {
+        "a.io.exportTitle"
+    } else {
+        "a.io.importTitle"
+    }));
     let mut dialog = OPENFILENAMEW {
         lStructSize: size_of::<OPENFILENAMEW>() as u32,
         hwndOwner: HWND(owner as *mut std::ffi::c_void),
@@ -93,19 +106,32 @@ fn file_dialog(owner: usize, save: bool, default_name: &str) -> Result<Option<Pa
         Flags: OFN_EXPLORER
             | OFN_NOCHANGEDIR
             | OFN_PATHMUSTEXIST
-            | if save { OFN_OVERWRITEPROMPT } else { OFN_FILEMUSTEXIST },
+            | if save {
+                OFN_OVERWRITEPROMPT
+            } else {
+                OFN_FILEMUSTEXIST
+            },
         ..Default::default()
     };
     let ok = unsafe {
-        if save { GetSaveFileNameW(&mut dialog) } else { GetOpenFileNameW(&mut dialog) }
+        if save {
+            GetSaveFileNameW(&mut dialog)
+        } else {
+            GetOpenFileNameW(&mut dialog)
+        }
     };
     if !ok.as_bool() {
         let code = unsafe { CommDlgExtendedError() }.0;
-        ensure!(code == 0, i18n::t_with("a.io.dialogFailed", &[("code", &format!("{code:04x}"))]));
+        ensure!(
+            code == 0,
+            i18n::t_with("a.io.dialogFailed", &[("code", &format!("{code:04x}"))])
+        );
         return Ok(None);
     }
     let end = file.iter().position(|&c| c == 0).unwrap_or(file.len());
-    Ok(Some(PathBuf::from(std::ffi::OsString::from_wide(&file[..end]))))
+    Ok(Some(PathBuf::from(std::ffi::OsString::from_wide(
+        &file[..end],
+    ))))
 }
 
 #[cfg(target_os = "macos")]
@@ -115,13 +141,19 @@ fn file_dialog(owner: AppHandle, save: bool, default_name: &str) -> Result<Optio
         .dialog()
         .file()
         .add_filter(i18n::t("a.io.filterName"), &["toml"])
-        .set_title(i18n::t(if save { "a.io.exportTitle" } else { "a.io.importTitle" }));
+        .set_title(i18n::t(if save {
+            "a.io.exportTitle"
+        } else {
+            "a.io.importTitle"
+        }));
     let picked = if save {
         builder.set_file_name(default_name).blocking_save_file()
     } else {
         builder.blocking_pick_file()
     };
-    picked.map(|p| p.into_path().context(i18n::t("a.io.badPath"))).transpose()
+    picked
+        .map(|p| p.into_path().context(i18n::t("a.io.badPath")))
+        .transpose()
 }
 
 async fn dialog(owner: Owner, save: bool, default_name: String) -> R<Option<PathBuf>> {
@@ -142,26 +174,36 @@ pub async fn export_config(
 ) -> R<Option<String>> {
     let text = {
         let cfg = state.config.read().unwrap();
-        transfer::export(&cfg, &ExportOptions {
-            profile_ids: &profile_ids,
-            include_ai,
-            include_settings,
-            app_version: &app.package_info().version.to_string(),
-            exported_at: &now("-", " ", ":"),
-        })
+        transfer::export(
+            &cfg,
+            &ExportOptions {
+                profile_ids: &profile_ids,
+                include_ai,
+                include_settings,
+                app_version: &app.package_info().version.to_string(),
+                exported_at: &now("-", " ", ":"),
+            },
+        )
         .map_err(err)?
     };
-    let name = format!("NextGestures-{}.toml", now("", "-", "").get(..13).unwrap_or_default());
+    let name = format!(
+        "NextGestures-{}.toml",
+        now("", "-", "").get(..13).unwrap_or_default()
+    );
     let Some(path) = dialog(owner(&window)?, true, name).await? else {
         return Ok(None);
     };
-    std::fs::write(&path, text).with_context(|| i18n::t_with("a.io.writeFailed", &[("path", &path.display().to_string())])).map_err(err)?;
+    std::fs::write(&path, text)
+        .with_context(|| i18n::t_with("a.io.writeFailed", &[("path", &path.display().to_string())]))
+        .map_err(err)?;
     Ok(Some(path.display().to_string()))
 }
 
 #[tauri::command]
 pub async fn pick_import_file(window: WebviewWindow) -> R<Option<String>> {
-    Ok(dialog(owner(&window)?, false, String::new()).await?.map(|p| p.display().to_string()))
+    Ok(dialog(owner(&window)?, false, String::new())
+        .await?
+        .map(|p| p.display().to_string()))
 }
 
 #[derive(Serialize)]
@@ -177,7 +219,8 @@ pub struct ImportPreview {
 }
 
 fn read_bundle(path: &str) -> Result<transfer::Bundle> {
-    let text = std::fs::read_to_string(path).with_context(|| i18n::t_with("a.io.readFailed", &[("path", path)]))?;
+    let text = std::fs::read_to_string(path)
+        .with_context(|| i18n::t_with("a.io.readFailed", &[("path", path)]))?;
     transfer::parse(&text)
 }
 
@@ -185,10 +228,18 @@ fn read_bundle(path: &str) -> Result<transfer::Bundle> {
 pub fn preview_import(state: State<AppState>, path: String, mode: Mode) -> R<ImportPreview> {
     let bundle = read_bundle(&path).map_err(err)?;
     let preview = ImportPreview {
-        file_name: Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(path.clone()),
+        file_name: Path::new(&path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or(path.clone()),
         meta: bundle.meta.clone(),
         profiles: bundle.config.profiles.len(),
-        gestures: bundle.config.profiles.iter().map(|p| p.gestures.len()).sum(),
+        gestures: bundle
+            .config
+            .profiles
+            .iter()
+            .map(|p| p.gestures.len())
+            .sum(),
         ai_actions: bundle.config.settings.ai.actions.len(),
         has_settings: bundle.has_settings,
         report: Report::default(),
@@ -199,7 +250,12 @@ pub fn preview_import(state: State<AppState>, path: String, mode: Mode) -> R<Imp
 }
 
 #[tauri::command]
-pub fn import_config(app: AppHandle, state: State<AppState>, path: String, mode: Mode) -> R<Report> {
+pub fn import_config(
+    app: AppHandle,
+    state: State<AppState>,
+    path: String,
+    mode: Mode,
+) -> R<Report> {
     let bundle = read_bundle(&path).map_err(err)?;
     backup(&state.path).map_err(err)?;
     let mut report = None;
@@ -228,10 +284,19 @@ fn backup(config: &Path) -> Result<()> {
     let dir = backup_dir(config);
     std::fs::create_dir_all(&dir)?;
     let target = dir.join(format!("config-{}.toml", now("", "-", "")));
-    std::fs::copy(config, &target).with_context(|| i18n::t_with("a.io.backupFailed", &[("path", &target.display().to_string())]))?;
+    std::fs::copy(config, &target).with_context(|| {
+        i18n::t_with(
+            "a.io.backupFailed",
+            &[("path", &target.display().to_string())],
+        )
+    })?;
     let mut old: Vec<PathBuf> = std::fs::read_dir(&dir)?
         .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("config-") && n.ends_with(".toml")))
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("config-") && n.ends_with(".toml"))
+        })
         .collect();
     old.sort();
     let excess = old.len().saturating_sub(KEEP_BACKUPS);
@@ -253,6 +318,10 @@ pub fn open_config_folder(state: State<AppState>) -> R<()> {
             .map_err(err)?;
     }
     #[cfg(target_os = "macos")]
-    std::process::Command::new("open").arg("-R").arg(&state.path).spawn().map_err(err)?;
+    std::process::Command::new("open")
+        .arg("-R")
+        .arg(&state.path)
+        .spawn()
+        .map_err(err)?;
     Ok(())
 }

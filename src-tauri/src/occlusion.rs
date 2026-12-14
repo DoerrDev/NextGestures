@@ -8,15 +8,17 @@
 use std::ffi::c_void;
 
 use windows::Win32::Foundation::{COLORREF, HWND, RECT};
-use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute,
+};
 use windows::Win32::Graphics::Gdi::{
-    CombineRgn, CreateRectRgn, DeleteObject, GetMonitorInfoW, GetWindowRgnBox, HRGN, MONITOR_DEFAULTTONEAREST, MONITORINFO,
-    MonitorFromWindow, NULLREGION, RGN_DIFF, RGN_ERROR,
+    CombineRgn, CreateRectRgn, DeleteObject, GetMonitorInfoW, GetWindowRgnBox, HRGN,
+    MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, NULLREGION, RGN_DIFF, RGN_ERROR,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GW_HWNDPREV, GWL_EXSTYLE, GetForegroundWindow, GetLayeredWindowAttributes, GetWindow, GetWindowLongPtrW,
-    IsIconic, IsWindowVisible, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, LWA_COLORKEY,
-    WS_EX_LAYERED, WS_EX_TRANSPARENT,
+    GW_HWNDPREV, GWL_EXSTYLE, GetForegroundWindow, GetLayeredWindowAttributes, GetWindow,
+    GetWindowLongPtrW, IsIconic, IsWindowVisible, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA,
+    LWA_COLORKEY, WS_EX_LAYERED, WS_EX_TRANSPARENT,
 };
 
 /// 上方窗口最多看这么多个，防止异常的 Z 序链表让检查失控
@@ -36,17 +38,27 @@ pub fn is_shown(hwnd: HWND) -> bool {
 }
 
 fn fully_covered(hwnd: HWND) -> bool {
-    let Some(mine) = visible_rect(hwnd) else { return false };
-    let Some(mine) = clip_to_monitor(hwnd, mine) else { return false };
-    let Some(remaining) = Region::new(&mine) else { return false };
+    let Some(mine) = visible_rect(hwnd) else {
+        return false;
+    };
+    let Some(mine) = clip_to_monitor(hwnd, mine) else {
+        return false;
+    };
+    let Some(remaining) = Region::new(&mine) else {
+        return false;
+    };
     let mut above = hwnd;
     for _ in 0..MAX_WINDOWS_ABOVE {
         above = match unsafe { GetWindow(above, GW_HWNDPREV) } {
             Ok(h) if !h.is_invalid() => h,
             _ => return false,
         };
-        let Some(rect) = occluding_rect(above) else { continue };
-        let Some(cover) = Region::new(&rect) else { return false };
+        let Some(rect) = occluding_rect(above) else {
+            continue;
+        };
+        let Some(cover) = Region::new(&rect) else {
+            return false;
+        };
         match remaining.subtract(&cover) {
             Some(true) => return true,
             Some(false) => {}
@@ -71,13 +83,20 @@ fn occluding_rect(hwnd: HWND) -> Option<RECT> {
             let mut key = COLORREF(0);
             let mut alpha = 0u8;
             let mut flags = LAYERED_WINDOW_ATTRIBUTES_FLAGS(0);
-            GetLayeredWindowAttributes(hwnd, Some(&mut key), Some(&mut alpha), Some(&mut flags)).ok()?;
+            GetLayeredWindowAttributes(hwnd, Some(&mut key), Some(&mut alpha), Some(&mut flags))
+                .ok()?;
             if flags.0 & LWA_COLORKEY.0 != 0 || flags.0 & LWA_ALPHA.0 == 0 || alpha != 255 {
                 return None;
             }
         }
         let mut cloaked = 0u32;
-        if DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, 4).is_ok()
+        if DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            &mut cloaked as *mut u32 as *mut c_void,
+            4,
+        )
+        .is_ok()
             && cloaked != 0
         {
             return None;
@@ -107,7 +126,10 @@ fn visible_rect(hwnd: HWND) -> Option<RECT> {
 }
 
 fn clip_to_monitor(hwnd: HWND, rect: RECT) -> Option<RECT> {
-    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
     unsafe {
         let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         if !GetMonitorInfoW(monitor, &mut info).as_bool() {
@@ -122,7 +144,11 @@ fn clip_to_monitor(hwnd: HWND, rect: RECT) -> Option<RECT> {
         bottom: rect.bottom.min(m.bottom),
     };
     // 窗口跨多屏或完全在屏外时不裁剪，只算自身矩形
-    if clipped.right > clipped.left && clipped.bottom > clipped.top { Some(clipped) } else { Some(rect) }
+    if clipped.right > clipped.left && clipped.bottom > clipped.top {
+        Some(clipped)
+    } else {
+        Some(rect)
+    }
 }
 
 struct Region(HRGN);

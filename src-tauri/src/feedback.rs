@@ -51,7 +51,11 @@ impl Backend {
             .timeout(Duration::from_secs(8))
             .build()
             .expect("构建 HTTP 客户端失败");
-        Self { client, machine_id: machine_id_hash(), version }
+        Self {
+            client,
+            machine_id: machine_id_hash(),
+            version,
+        }
     }
 
     fn base(app: &AppHandle) -> String {
@@ -69,7 +73,10 @@ impl Backend {
 
     fn get<T: for<'de> Deserialize<'de>>(&self, app: &AppHandle, path: &str) -> Result<T, String> {
         let url = format!("{}{}", Self::base(app), path);
-        let resp = self.headers(self.client.get(&url)).send().map_err(|e| e.to_string())?;
+        let resp = self
+            .headers(self.client.get(&url))
+            .send()
+            .map_err(|e| e.to_string())?;
         let resp = resp.error_for_status().map_err(|e| e.to_string())?;
         resp.json().map_err(|e| e.to_string())
     }
@@ -81,8 +88,11 @@ impl Backend {
         body: &serde_json::Value,
     ) -> Result<T, String> {
         let url = format!("{}{}", Self::base(app), path);
-        let resp =
-            self.headers(self.client.post(&url)).json(body).send().map_err(|e| e.to_string())?;
+        let resp = self
+            .headers(self.client.post(&url))
+            .json(body)
+            .send()
+            .map_err(|e| e.to_string())?;
         let resp = resp.error_for_status().map_err(|e| e.to_string())?;
         resp.json().map_err(|e| e.to_string())
     }
@@ -94,7 +104,8 @@ impl Backend {
             "version": self.version,
             "os": "windows",
         });
-        self.post::<serde_json::Value>(app, "/api/heartbeat", &body).map(|_| ())
+        self.post::<serde_json::Value>(app, "/api/heartbeat", &body)
+            .map(|_| ())
     }
 
     pub fn unread_count(&self, app: &AppHandle) -> Result<u32, String> {
@@ -102,7 +113,8 @@ impl Backend {
         struct Count {
             count: u32,
         }
-        self.get::<Count>(app, "/api/messages/unread-count").map(|c| c.count)
+        self.get::<Count>(app, "/api/messages/unread-count")
+            .map(|c| c.count)
     }
 
     pub fn chat(&self, app: &AppHandle) -> Result<Vec<ChatItem>, String> {
@@ -121,7 +133,8 @@ impl Backend {
             "machine_id_hash": self.machine_id,
             "app_id": APP_ID,
         });
-        self.post::<Ack>(app, "/api/feature-request", &body).map(|a| a.ack)
+        self.post::<Ack>(app, "/api/feature-request", &body)
+            .map(|a| a.ack)
     }
 
     /// 拉取全部未读回复并标记已读，然后把未读数 0 广播给前端
@@ -231,7 +244,9 @@ fn machine_guid() -> Option<String> {
             return None;
         }
         let n = (len as usize / 2).min(buf.len());
-        let s = String::from_utf16_lossy(&buf[..n]).trim_end_matches('\0').to_string();
+        let s = String::from_utf16_lossy(&buf[..n])
+            .trim_end_matches('\0')
+            .to_string();
         (!s.is_empty()).then_some(s)
     }
 }

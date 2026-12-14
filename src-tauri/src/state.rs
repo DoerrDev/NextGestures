@@ -1,7 +1,7 @@
-use std::path::PathBuf;
 use crate::i18n;
-use std::sync::{Mutex, RwLock};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, bail};
@@ -79,7 +79,10 @@ impl AppState {
     }
 
     pub fn verifying(&self) -> bool {
-        self.verify_until.lock().unwrap().is_some_and(|until| Instant::now() < until)
+        self.verify_until
+            .lock()
+            .unwrap()
+            .is_some_and(|until| Instant::now() < until)
     }
 
     pub fn set_verify(&self, on: bool) {
@@ -160,7 +163,11 @@ impl AppState {
     }
 
     /// 与 `update` 相同，但 `strict = false` 时被占用或无效的快捷键只记日志、不阻止保存（用于批量导入）
-    pub fn update_with(&self, strict: bool, update: impl FnOnce(&mut Config) -> Result<()>) -> Result<()> {
+    pub fn update_with(
+        &self,
+        strict: bool,
+        update: impl FnOnce(&mut Config) -> Result<()>,
+    ) -> Result<()> {
         let mut config = self.config.write().unwrap();
         let mut next = config.clone();
         update(&mut next)?;
@@ -209,7 +216,9 @@ fn shortcut_bindings(config: &Config, strict: bool, paused: bool) -> Result<Vec<
     let toggle = &config.settings.toggle_hotkey;
     if !toggle.is_empty() {
         let label = toggle.join(" + ");
-        match hotkey::Chord::parse(toggle).with_context(|| i18n::t_with("a.hotkey.toggleCtx", &[("label", &label)])) {
+        match hotkey::Chord::parse(toggle)
+            .with_context(|| i18n::t_with("a.hotkey.toggleCtx", &[("label", &label)]))
+        {
             Ok(chord) => {
                 toggle_chord = Some(chord);
                 bindings.push((chord, label));
@@ -220,7 +229,11 @@ fn shortcut_bindings(config: &Config, strict: bool, paused: bool) -> Result<Vec<
     }
     for profile in config.profiles.iter().filter(|p| !p.passthrough) {
         let mut seen = Vec::new();
-        for gesture in profile.gestures.iter().filter(|g| g.is_active() && g.has_hotkey()) {
+        for gesture in profile
+            .gestures
+            .iter()
+            .filter(|g| g.is_active() && g.has_hotkey())
+        {
             let label = gesture.hotkey.join(" + ");
             let parsed = (|| {
                 let chord = hotkey::Chord::parse(&gesture.hotkey)
@@ -265,7 +278,11 @@ mod tests {
 
     /// 在第一个非直通配置组里加一个只有快捷键的手势
     fn add_hotkey_gesture(cfg: &mut Config) -> &mut gesture_core::Gesture {
-        let profile = cfg.profiles.iter_mut().find(|p| !p.passthrough).expect("default config has a profile");
+        let profile = cfg
+            .profiles
+            .iter_mut()
+            .find(|p| !p.passthrough)
+            .expect("default config has a profile");
         profile.gestures.push(gesture_core::Gesture {
             id: "pause-test".into(),
             name: "pause-test".into(),
@@ -292,7 +309,11 @@ mod tests {
         cfg.settings.toggle_hotkey = keys("f21");
         add_hotkey_gesture(&mut cfg).hotkey = keys("f22");
         let labels = |paused| -> Vec<String> {
-            shortcut_bindings(&cfg, true, paused).unwrap().into_iter().map(|(_, label)| label).collect()
+            shortcut_bindings(&cfg, true, paused)
+                .unwrap()
+                .into_iter()
+                .map(|(_, label)| label)
+                .collect()
         };
         assert!(labels(false).contains(&keys("f22").join(" + ")));
         assert_eq!(labels(true), vec![keys("f21").join(" + ")]);

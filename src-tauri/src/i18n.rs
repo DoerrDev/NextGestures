@@ -54,14 +54,35 @@ pub fn current() -> Lang {
 /// 条目顺序：[zh-CN, zh-TW, en]
 const TABLE: &[(&str, [&str; 3])] = &[
     ("tray.settings", ["设置", "設定", "Settings"]),
-    ("tray.pause", ["暂停手势和快捷键", "暫停手勢和快速鍵", "Pause gestures and hotkeys"]),
+    (
+        "tray.pause",
+        [
+            "暂停手势和快捷键",
+            "暫停手勢和快速鍵",
+            "Pause gestures and hotkeys",
+        ],
+    ),
     ("tray.pausedTip", ["已暂停", "已暫停", "Paused"]),
     ("tray.quit", ["退出", "結束", "Quit"]),
     ("tray.screenshot", ["截图", "截圖", "Screenshot"]),
     ("tray.record", ["录屏", "錄影", "Record screen"]),
     ("tray.running", ["运行中", "執行中", "Running"]),
-    ("toast.paused", ["手势和快捷键已暂停", "手勢和快速鍵已暫停", "Gestures and hotkeys paused"]),
-    ("toast.resumed", ["手势和快捷键已恢复", "手勢和快速鍵已恢復", "Gestures and hotkeys resumed"]),
+    (
+        "toast.paused",
+        [
+            "手势和快捷键已暂停",
+            "手勢和快速鍵已暫停",
+            "Gestures and hotkeys paused",
+        ],
+    ),
+    (
+        "toast.resumed",
+        [
+            "手势和快捷键已恢复",
+            "手勢和快速鍵已恢復",
+            "Gestures and hotkeys resumed",
+        ],
+    ),
     (
         "toast.resumedBusy",
         [
@@ -70,7 +91,14 @@ const TABLE: &[(&str, [&str; 3])] = &[
             "Resumed, these hotkeys are in use: {}",
         ],
     ),
-    ("toast.toggleFailed", ["切换暂停状态时快捷键更新失败", "切換暫停狀態時快速鍵更新失敗", "Failed to update hotkeys while toggling pause"]),
+    (
+        "toast.toggleFailed",
+        [
+            "切换暂停状态时快捷键更新失败",
+            "切換暫停狀態時快速鍵更新失敗",
+            "Failed to update hotkeys while toggling pause",
+        ],
+    ),
     ("listSep", ["、", "、", ", "]),
 ];
 
@@ -124,11 +152,17 @@ mod tests {
                 assert!(values.iter().all(|v| !v.is_empty()), "{key} 有空文案");
                 assert!(seen.insert(*key), "{key} 重复");
                 let holes = |s: &str| {
-                    let mut v: Vec<&str> = s.match_indices('{').map(|(i, _)| &s[i..s[i..].find('}').map_or(s.len(), |e| i + e + 1)]).collect();
+                    let mut v: Vec<&str> = s
+                        .match_indices('{')
+                        .map(|(i, _)| &s[i..s[i..].find('}').map_or(s.len(), |e| i + e + 1)])
+                        .collect();
                     v.sort();
                     v.join("")
                 };
-                assert!(values.iter().all(|v| holes(v) == holes(values[0])), "{key} 占位符不一致");
+                assert!(
+                    values.iter().all(|v| holes(v) == holes(values[0])),
+                    "{key} 占位符不一致"
+                );
             }
         }
     }

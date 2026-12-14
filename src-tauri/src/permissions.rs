@@ -24,7 +24,12 @@ pub fn permission_status() -> PermissionStatus {
         }
     }
     #[cfg(not(target_os = "macos"))]
-    PermissionStatus { required: false, accessibility: true, screen_capture: true, input_monitoring: true }
+    PermissionStatus {
+        required: false,
+        accessibility: true,
+        screen_capture: true,
+        input_monitoring: true,
+    }
 }
 
 /// kind: accessibility / screen / input。先触发系统授权提示，再打开对应的系统设置页
@@ -33,7 +38,8 @@ pub fn open_privacy_settings(kind: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         use gesture_platform::permissions as p;
-        let kind = p::PrivacyKind::parse(&kind).ok_or_else(|| crate::i18n::t_with("a.perm.unknownKind", &[("kind", &kind)]))?;
+        let kind = p::PrivacyKind::parse(&kind)
+            .ok_or_else(|| crate::i18n::t_with("a.perm.unknownKind", &[("kind", &kind)]))?;
         match kind {
             p::PrivacyKind::Accessibility => {
                 p::request_accessibility();

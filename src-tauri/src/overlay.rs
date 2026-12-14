@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use gesture_platform::capture::Rect;
 use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 #[cfg(windows)]
 use tauri::{PhysicalPosition, PhysicalSize};
-use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::i18n;
 use crate::state::AppState;
@@ -384,7 +384,9 @@ pub fn apply_z_order(app: &AppHandle) -> Result<()> {
 }
 
 pub fn size(app: &AppHandle) -> (u32, u32) {
-    virtual_bounds(app).map(|b| (b.w, b.h)).unwrap_or((1920, 1080))
+    virtual_bounds(app)
+        .map(|b| (b.w, b.h))
+        .unwrap_or((1920, 1080))
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -394,22 +396,24 @@ pub struct HintPlacement {
 }
 
 /// 坐标以虚拟桌面左上角为原点，单位与鼠标事件一致。
-pub fn gesture_geometry(
-    app: &AppHandle,
-    point: (i32, i32),
-) -> ([i32; 2], Option<HintPlacement>) {
+pub fn gesture_geometry(app: &AppHandle, point: (i32, i32)) -> ([i32; 2], Option<HintPlacement>) {
     let Ok(monitors) = monitor_bounds(app) else {
         return ([0, 0], None);
     };
     let Ok(desktop) = union_bounds(monitors.iter().copied()) else {
         return ([0, 0], None);
     };
-    let placement = monitors.into_iter().find(|bounds| bounds.contains(point)).map(|bounds| {
-        HintPlacement {
-            bounds: Rect { x: bounds.x - desktop.x, y: bounds.y - desktop.y, ..bounds },
+    let placement = monitors
+        .into_iter()
+        .find(|bounds| bounds.contains(point))
+        .map(|bounds| HintPlacement {
+            bounds: Rect {
+                x: bounds.x - desktop.x,
+                y: bounds.y - desktop.y,
+                ..bounds
+            },
             coordinates_in_screen_points: cfg!(target_os = "macos"),
-        }
-    });
+        });
     ([desktop.x, desktop.y], placement)
 }
 

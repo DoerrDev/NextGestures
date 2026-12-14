@@ -2,12 +2,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail, ensure};
 use crate::i18n;
+use anyhow::{Context, Result, bail, ensure};
 use gesture_core::{Action, AiSettings};
+use gesture_platform::card_input::selection;
 use serde_json::{Value, json};
 use tauri::AppHandle;
-use gesture_platform::card_input::selection;
 
 pub(crate) mod card;
 
@@ -30,8 +30,15 @@ struct Mode {
 
 impl Mode {
     fn for_action(action: &Action, ai: &AiSettings) -> Result<Self> {
-        let Action::AiCustom { id } = action else { bail!(i18n::t("c.ai.wrongAction")) };
-        let (index, action) = ai.actions.iter().enumerate().find(|(_, a)| a.id == *id).context(i18n::t("c.ai.actionDeleted"))?;
+        let Action::AiCustom { id } = action else {
+            bail!(i18n::t("c.ai.wrongAction"))
+        };
+        let (index, action) = ai
+            .actions
+            .iter()
+            .enumerate()
+            .find(|(_, a)| a.id == *id)
+            .context(i18n::t("c.ai.actionDeleted"))?;
         Ok(Self {
             index,
             replace: action.mode == gesture_core::ResultMode::Replace,
@@ -85,7 +92,14 @@ async fn request(
     let client = client.build()?;
     let template = &config.actions[mode.index].prompt;
     let count = template.matches("{{selection}}").count();
-    ensure!(count > 0 && template.len().saturating_add(source.len().saturating_mul(count)) <= 2 * 1024 * 1024, i18n::t("c.ai.promptTooLarge"));
+    ensure!(
+        count > 0
+            && template
+                .len()
+                .saturating_add(source.len().saturating_mul(count))
+                <= 2 * 1024 * 1024,
+        i18n::t("c.ai.promptTooLarge")
+    );
     let prompt = template.replace("{{selection}}", source);
     let system = match (mode.replace, mode.notes) {
         (false, _) => Some(CHOICES_PROMPT),
@@ -93,7 +107,9 @@ async fn request(
         (true, false) => None,
     };
     let messages = match system {
-        Some(system) => json!([{"role":"system", "content":system}, {"role":"user", "content":prompt}]),
+        Some(system) => {
+            json!([{"role":"system", "content":system}, {"role":"user", "content":prompt}])
+        }
         None => json!([{"role":"user", "content":prompt}]),
     };
     let body = json!({
@@ -122,10 +138,16 @@ async fn request(
     if !response.status().is_success() {
         let status = response.status().as_u16();
         match status {
-            401 | 403 => bail!(i18n::t_with("c.ai.authFailed", &[("status", &status.to_string())])),
+            401 | 403 => bail!(i18n::t_with(
+                "c.ai.authFailed",
+                &[("status", &status.to_string())]
+            )),
             404 => bail!(i18n::t("c.ai.notFound")),
             429 => bail!(i18n::t("c.ai.rateLimited")),
-            _ => bail!(i18n::t_with("c.ai.requestFailed", &[("status", &status.to_string())])),
+            _ => bail!(i18n::t_with(
+                "c.ai.requestFailed",
+                &[("status", &status.to_string())]
+            )),
         }
     }
     let mut parser = ResponseParser::new(on_delta);
@@ -169,7 +191,10 @@ impl<F: FnMut(&str) -> Result<()>> ResponseParser<F> {
                 break;
             }
             self.received += part.len();
-            ensure!(self.received <= RESPONSE_LIMIT, i18n::t("c.ai.responseTooLarge"));
+            ensure!(
+                self.received <= RESPONSE_LIMIT,
+                i18n::t("c.ai.responseTooLarge")
+            );
             self.line.extend_from_slice(part);
             if part.ends_with(b"\n") {
                 self.read_line()?;
@@ -204,15 +229,24 @@ impl<F: FnMut(&str) -> Result<()>> ResponseParser<F> {
         if data.is_empty() {
             return Ok(());
         }
-        let chunk: Value =
-            serde_json::from_str(data).map_err(|_| anyhow::anyhow!(i18n::t("c.ai.streamBadFormat")))?;
+        let chunk: Value = serde_json::from_str(data)
+            .map_err(|_| anyhow::anyhow!(i18n::t("c.ai.streamBadFormat")))?;
         ensure!(chunk.get("error").is_none(), i18n::t("c.ai.serviceError"));
-        if let Some(reason) = chunk.pointer("/choices/0/finish_reason").and_then(Value::as_str) {
+        if let Some(reason) = chunk
+            .pointer("/choices/0/finish_reason")
+            .and_then(Value::as_str)
+        {
             ensure!(reason == "stop", i18n::t("c.ai.incomplete"));
             self.finished = true;
         }
-        if let Some(delta) = chunk.pointer("/choices/0/delta/content").and_then(Value::as_str)
-            .or_else(|| chunk.pointer("/choices/0/message/content").and_then(Value::as_str))
+        if let Some(delta) = chunk
+            .pointer("/choices/0/delta/content")
+            .and_then(Value::as_str)
+            .or_else(|| {
+                chunk
+                    .pointer("/choices/0/message/content")
+                    .and_then(Value::as_str)
+            })
         {
             self.text.push_str(delta);
             (self.delta)(delta)?;
@@ -224,20 +258,31 @@ impl<F: FnMut(&str) -> Result<()>> ResponseParser<F> {
         if !self.done && !self.line.is_empty() {
             self.read_line()?;
         }
-        ensure!(!self.sse || self.finished, i18n::t("c.ai.streamInterrupted"));
+        ensure!(
+            !self.sse || self.finished,
+            i18n::t("c.ai.streamInterrupted")
+        );
         let text = if self.sse {
             self.text
         } else {
-            let response: Value =
-                serde_json::from_str(&self.raw).map_err(|_| anyhow::anyhow!(i18n::t("c.ai.badFormat")))?;
-            ensure!(response.get("error").is_none(), i18n::t("c.ai.serviceError"));
+            let response: Value = serde_json::from_str(&self.raw)
+                .map_err(|_| anyhow::anyhow!(i18n::t("c.ai.badFormat")))?;
             ensure!(
-                response.pointer("/choices/0/finish_reason")
-                    .and_then(Value::as_str).is_none_or(|reason| reason == "stop"),
+                response.get("error").is_none(),
+                i18n::t("c.ai.serviceError")
+            );
+            ensure!(
+                response
+                    .pointer("/choices/0/finish_reason")
+                    .and_then(Value::as_str)
+                    .is_none_or(|reason| reason == "stop"),
                 i18n::t("c.ai.incomplete")
             );
-            response.pointer("/choices/0/message/content")
-                .and_then(Value::as_str).context(i18n::t("c.ai.noText"))?.to_owned()
+            response
+                .pointer("/choices/0/message/content")
+                .and_then(Value::as_str)
+                .context(i18n::t("c.ai.noText"))?
+                .to_owned()
         };
         ensure!(!text.trim().is_empty(), i18n::t("c.ai.empty"));
         Ok(text)
@@ -318,7 +363,8 @@ pub fn spawn(app: &AppHandle, action: &Action, ai: &AiSettings) -> Result<()> {
     std::thread::Builder::new()
         .name("quick-formater".into())
         .spawn(move || {
-            if let Err(error) = card::run(&app, mode, config, target, cursor, foreground, progress) {
+            if let Err(error) = card::run(&app, mode, config, target, cursor, foreground, progress)
+            {
                 log::warn!("AI 卡片失败: {error:#}");
             }
         })?;
@@ -398,11 +444,22 @@ mod tests {
             ("fixture", "前選中文字后", "OK"),
             (POLISH_ID, "English writing tutor", "Hello."),
             (TRANSLATE_ID, "professional translator", "你好。"),
-            (JYUTPING_ID, "standard Hong Kong Cantonese pronunciation", "學(hok6)"),
+            (
+                JYUTPING_ID,
+                "standard Hong Kong Cantonese pronunciation",
+                "學(hok6)",
+            ),
         ] {
             let action = Action::AiCustom { id: id.into() };
             let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-            let mut actions = vec![gesture_core::AiAction { id: "fixture".into(), name: "测试".into(), prompt: "前{{selection}}后".into(), mode: gesture_core::ResultMode::Bubble, icon: String::new(), notes: false }];
+            let mut actions = vec![gesture_core::AiAction {
+                id: "fixture".into(),
+                name: "测试".into(),
+                prompt: "前{{selection}}后".into(),
+                mode: gesture_core::ResultMode::Bubble,
+                icon: String::new(),
+                notes: false,
+            }];
             actions.extend(ai_presets::ai_presets(true));
             let action_config = actions.iter().find(|a| a.id == id).unwrap();
             let bubble = action_config.mode == gesture_core::ResultMode::Bubble;
@@ -460,7 +517,12 @@ mod tests {
                 if answer == "OK" {
                     assert_eq!(user["content"], "前選中文字后");
                 } else {
-                    assert!(user["content"].as_str().unwrap().ends_with("<text>\n選中文字\n</text>"));
+                    assert!(
+                        user["content"]
+                            .as_str()
+                            .unwrap()
+                            .ends_with("<text>\n選中文字\n</text>")
+                    );
                 }
                 let body = json!({"choices": [{"message": {"content": answer}}]}).to_string();
                 write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();

@@ -85,8 +85,14 @@ pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings)
     update(&state, |cfg| {
         let mut ids = std::collections::HashSet::new();
         for a in &settings.ai.actions {
-            anyhow::ensure!(!a.id.is_empty() && ids.insert(a.id.as_str()), i18n::t("a.cmd.aiIdInvalid"));
-            anyhow::ensure!(!a.name.trim().is_empty() && a.prompt.contains("{{selection}}"), i18n::t("a.cmd.aiNeedsFields"));
+            anyhow::ensure!(
+                !a.id.is_empty() && ids.insert(a.id.as_str()),
+                i18n::t("a.cmd.aiIdInvalid")
+            );
+            anyhow::ensure!(
+                !a.name.trim().is_empty() && a.prompt.contains("{{selection}}"),
+                i18n::t("a.cmd.aiNeedsFields")
+            );
         }
         clear_ai_bindings(cfg, |id| !ids.contains(id));
         cfg.settings = settings;
@@ -123,7 +129,10 @@ fn clear_ai_bindings(cfg: &mut Config, removed: impl Fn(&str) -> bool) {
 pub fn upsert_gesture(state: State<AppState>, profile_id: String, gesture: Gesture) -> R<()> {
     update(&state, |cfg| {
         if let Action::AiCustom { id } = &gesture.action {
-            anyhow::ensure!(cfg.settings.ai.actions.iter().any(|a| &a.id == id), i18n::t("a.cmd.aiDeleted"));
+            anyhow::ensure!(
+                cfg.settings.ai.actions.iter().any(|a| &a.id == id),
+                i18n::t("a.cmd.aiDeleted")
+            );
         }
         cfg.upsert_gesture(&profile_id, gesture)
     })
@@ -142,8 +151,14 @@ pub fn set_gesture_enabled(
     enabled: bool,
 ) -> R<()> {
     update(&state, |cfg| {
-        let profile = cfg.profile_mut(&profile_id).context(i18n::t("a.cmd.profileNotFound"))?;
-        let g = profile.gestures.iter_mut().find(|g| g.id == gesture_id).context(i18n::t("a.cmd.gestureNotFound"))?;
+        let profile = cfg
+            .profile_mut(&profile_id)
+            .context(i18n::t("a.cmd.profileNotFound"))?;
+        let g = profile
+            .gestures
+            .iter_mut()
+            .find(|g| g.id == gesture_id)
+            .context(i18n::t("a.cmd.gestureNotFound"))?;
         g.enabled = enabled;
         Ok(())
     })
@@ -152,7 +167,10 @@ pub fn set_gesture_enabled(
 #[tauri::command]
 pub fn upsert_profile(state: State<AppState>, profile: Profile) -> R<()> {
     update(&state, |cfg| {
-        anyhow::ensure!(!(profile.passthrough && profile.is_global()), i18n::t("a.cmd.globalNoPassthrough"));
+        anyhow::ensure!(
+            !(profile.passthrough && profile.is_global()),
+            i18n::t("a.cmd.globalNoPassthrough")
+        );
         match cfg.profiles.iter_mut().find(|p| p.id == profile.id) {
             Some(slot) => {
                 anyhow::ensure!(
@@ -173,7 +191,9 @@ pub fn upsert_profile(state: State<AppState>, profile: Profile) -> R<()> {
 pub fn remove_profile(state: State<AppState>, profile_id: String) -> R<()> {
     update(&state, |cfg| {
         anyhow::ensure!(
-            !cfg.profiles.iter().any(|p| p.id == profile_id && p.is_global()),
+            !cfg.profiles
+                .iter()
+                .any(|p| p.id == profile_id && p.is_global()),
             i18n::t("a.cmd.globalNoDelete")
         );
         cfg.profiles.retain(|p| p.id != profile_id);
@@ -190,8 +210,13 @@ pub fn set_profile_passthrough(
     passthrough: bool,
 ) -> R<()> {
     update(&state, |cfg| {
-        let profile = cfg.profile_mut(&profile_id).context(i18n::t("a.cmd.profileNotFound"))?;
-        anyhow::ensure!(!(passthrough && profile.is_global()), i18n::t("a.cmd.globalNoPassthrough"));
+        let profile = cfg
+            .profile_mut(&profile_id)
+            .context(i18n::t("a.cmd.profileNotFound"))?;
+        anyhow::ensure!(
+            !(passthrough && profile.is_global()),
+            i18n::t("a.cmd.globalNoPassthrough")
+        );
         profile.passthrough = passthrough;
         Ok(())
     })?;
@@ -248,7 +273,9 @@ pub fn onboarding_reveal(app: AppHandle) {
 /// 本程序的可执行文件路径，教程在程序列表里找不到自己时用它建「打开程序」动作
 #[tauri::command]
 pub fn self_exe() -> R<String> {
-    std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).map_err(err)
+    std::env::current_exe()
+        .map(|p| p.to_string_lossy().into_owned())
+        .map_err(err)
 }
 
 #[tauri::command]
@@ -298,7 +325,13 @@ pub fn begin_key_sequence(window: tauri::WebviewWindow, id: String) -> R<()> {
     let owner = 0;
     let preview_id = id.clone();
     keyrec::sequence::begin(id, owner, move |event| {
-        let _ = window.emit("key-sequence:event", KeySequencePreview { id: preview_id.clone(), event });
+        let _ = window.emit(
+            "key-sequence:event",
+            KeySequencePreview {
+                id: preview_id.clone(),
+                event,
+            },
+        );
     })
     .map_err(err)
 }

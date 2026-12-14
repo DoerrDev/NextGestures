@@ -46,10 +46,17 @@ impl Upload {
         let ipc::InvokeBody::Raw(bytes) = request.body() else {
             anyhow::bail!(i18n::t("b.img.needBinary"))
         };
-        let prefix = bytes.get(..4).context(i18n::t("b.img.noMeta"))?.try_into()?;
+        let prefix = bytes
+            .get(..4)
+            .context(i18n::t("b.img.noMeta"))?
+            .try_into()?;
         let length = u32::from_le_bytes(prefix) as usize;
         ensure!(length <= MAX_METADATA, i18n::t("b.img.metaTooBig"));
-        let meta = serde_json::from_slice(bytes.get(4..4 + length).context(i18n::t("b.img.metaIncomplete"))?)?;
+        let meta = serde_json::from_slice(
+            bytes
+                .get(4..4 + length)
+                .context(i18n::t("b.img.metaIncomplete"))?,
+        )?;
         Ok(Self {
             meta,
             bytes: bytes[4 + length..].to_vec(),

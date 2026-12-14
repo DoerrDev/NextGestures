@@ -60,7 +60,14 @@ pub struct AiCheck {
 
 impl AiCheck {
     fn new(kind: Kind) -> Self {
-        Self { kind, status: None, detail: String::new(), latency_ms: 0, model_listed: None, reply: String::new() }
+        Self {
+            kind,
+            status: None,
+            detail: String::new(),
+            latency_ms: 0,
+            model_listed: None,
+            reply: String::new(),
+        }
     }
 }
 
@@ -68,7 +75,12 @@ impl AiCheck {
 pub async fn ai_test_connection(base_url: String, api_key: String, model: String) -> AiCheck {
     let chat = match endpoint(&base_url) {
         Ok(url) => url,
-        Err(error) => return AiCheck { detail: error.to_string(), ..AiCheck::new(Kind::Url) },
+        Err(error) => {
+            return AiCheck {
+                detail: error.to_string(),
+                ..AiCheck::new(Kind::Url)
+            };
+        }
     };
     let model = model.trim();
     if model.is_empty() {
@@ -99,13 +111,31 @@ fn models_url(chat: &Url) -> Url {
 async fn check(chat: Url, key: &str, model: &str) -> AiCheck {
     let client = match client(&chat, Duration::from_secs(30)) {
         Ok(client) => client,
-        Err(error) => return AiCheck { detail: describe(&error), ..AiCheck::new(Kind::Network) },
+        Err(error) => {
+            return AiCheck {
+                detail: describe(&error),
+                ..AiCheck::new(Kind::Network)
+            };
+        }
     };
-    let auth = |request: reqwest::RequestBuilder| if key.is_empty() { request } else { request.bearer_auth(key) };
+    let auth = |request: reqwest::RequestBuilder| {
+        if key.is_empty() {
+            request
+        } else {
+            request.bearer_auth(key)
+        }
+    };
 
     // 1. 模型列表：不是所有服务都支持，失败（非连接错误）就跳过
     let mut model_listed = None;
-    match auth(client.get(models_url(&chat)).timeout(Duration::from_secs(10))).send().await {
+    match auth(
+        client
+            .get(models_url(&chat))
+            .timeout(Duration::from_secs(10)),
+    )
+    .send()
+    .await
+    {
         Err(error) => return send_failed(&error),
         Ok(response) if response.status().is_success() => {
             if let Ok(list) = serde_json::from_slice::<Value>(&read_body(response).await) {
@@ -124,13 +154,23 @@ async fn check(chat: Url, key: &str, model: &str) -> AiCheck {
     });
     let response = match auth(client.post(chat).json(&body)).send().await {
         Ok(response) => response,
-        Err(error) => return AiCheck { model_listed, ..send_failed(&error) },
+        Err(error) => {
+            return AiCheck {
+                model_listed,
+                ..send_failed(&error)
+            };
+        }
     };
     let latency_ms = started.elapsed().as_millis() as u64;
     let status = response.status();
     let raw = read_body(response).await;
     let text = String::from_utf8_lossy(&raw);
-    let mut result = AiCheck { status: Some(status.as_u16()), latency_ms, model_listed, ..AiCheck::new(Kind::Ok) };
+    let mut result = AiCheck {
+        status: Some(status.as_u16()),
+        latency_ms,
+        model_listed,
+        ..AiCheck::new(Kind::Ok)
+    };
 
     if status.is_success() {
         match serde_json::from_slice::<Value>(&raw) {
@@ -139,7 +179,10 @@ async fn check(chat: Url, key: &str, model: &str) -> AiCheck {
                 result.kind = classify(status, &json_error(&json), model_listed);
                 result.detail = clip(&json_error(&json));
             }
-            Ok(json) => match json.pointer("/choices/0/message/content").and_then(Value::as_str) {
+            Ok(json) => match json
+                .pointer("/choices/0/message/content")
+                .and_then(Value::as_str)
+            {
                 Some(reply) => result.reply = clip_to(reply.trim(), 80),
                 None => {
                     result.kind = Kind::Response;
@@ -154,15 +197,24 @@ async fn check(chat: Url, key: &str, model: &str) -> AiCheck {
         return result;
     }
 
-    let message = serde_json::from_str::<Value>(&text).map(|json| json_error(&json)).unwrap_or_else(|_| text.trim().to_owned());
+    let message = serde_json::from_str::<Value>(&text)
+        .map(|json| json_error(&json))
+        .unwrap_or_else(|_| text.trim().to_owned());
     result.kind = classify(status, &message, model_listed);
     result.detail = clip(&message);
     result
 }
 
 fn send_failed(error: &reqwest::Error) -> AiCheck {
-    let kind = if error.is_timeout() { Kind::Timeout } else { Kind::Network };
-    AiCheck { detail: clip(&describe(error)), ..AiCheck::new(kind) }
+    let kind = if error.is_timeout() {
+        Kind::Timeout
+    } else {
+        Kind::Network
+    };
+    AiCheck {
+        detail: clip(&describe(error)),
+        ..AiCheck::new(kind)
+    }
 }
 
 /// 连接错误的完整原因链，例如「error sending request: … : 由于目标计算机积极拒绝，无法连接」
@@ -199,7 +251,10 @@ fn listed(list: &Value, model: &str) -> Option<bool> {
         return None;
     }
     Some(items.iter().any(|item| {
-        item.get("id").or_else(|| item.get("name")).and_then(Value::as_str).is_some_and(|id| id == model || id.strip_prefix("models/") == Some(model))
+        item.get("id")
+            .or_else(|| item.get("name"))
+            .and_then(Value::as_str)
+            .is_some_and(|id| id == model || id.strip_prefix("models/") == Some(model))
     }))
 }
 
@@ -211,9 +266,18 @@ fn json_error(json: &Value) -> String {
     }
     let parts: Vec<&str> = ["message", "code", "type", "detail", "msg"]
         .iter()
-        .filter_map(|key| error.get(key).and_then(Value::as_str).or_else(|| json.get(key).and_then(Value::as_str)))
+        .filter_map(|key| {
+            error
+                .get(key)
+                .and_then(Value::as_str)
+                .or_else(|| json.get(key).and_then(Value::as_str))
+        })
         .collect();
-    if parts.is_empty() { json.to_string() } else { parts.join(" · ") }
+    if parts.is_empty() {
+        json.to_string()
+    } else {
+        parts.join(" · ")
+    }
 }
 
 fn any(text: &str, words: &[&str]) -> bool {
@@ -224,19 +288,71 @@ fn any(text: &str, words: &[&str]) -> bool {
 fn about_model(text: &str) -> bool {
     text.contains("model_not_found")
         || ((text.contains("model") || text.contains("模型"))
-            && any(text, &[
-                "not found", "not_found", "does not exist", "not exist", "no such", "unknown", "invalid", "not supported",
-                "unsupported", "not available", "unavailable", "access", "permission", "not allowed", "decommissioned", "deprecated",
-                "不存在", "不支持", "无效", "无权", "未开通", "找不到",
-            ]))
+            && any(
+                text,
+                &[
+                    "not found",
+                    "not_found",
+                    "does not exist",
+                    "not exist",
+                    "no such",
+                    "unknown",
+                    "invalid",
+                    "not supported",
+                    "unsupported",
+                    "not available",
+                    "unavailable",
+                    "access",
+                    "permission",
+                    "not allowed",
+                    "decommissioned",
+                    "deprecated",
+                    "不存在",
+                    "不支持",
+                    "无效",
+                    "无权",
+                    "未开通",
+                    "找不到",
+                ],
+            ))
 }
 
 fn about_quota(text: &str) -> bool {
-    any(text, &["insufficient_quota", "quota", "balance", "billing", "credit", "payment", "insufficient", "余额", "欠费", "额度", "充值"])
+    any(
+        text,
+        &[
+            "insufficient_quota",
+            "quota",
+            "balance",
+            "billing",
+            "credit",
+            "payment",
+            "insufficient",
+            "余额",
+            "欠费",
+            "额度",
+            "充值",
+        ],
+    )
 }
 
 fn about_key(text: &str) -> bool {
-    any(text, &["api key", "api_key", "apikey", "api-key", "unauthorized", "authentication", "authorization", "token", "密钥", "鉴权", "认证"])
+    any(
+        text,
+        &[
+            "api key",
+            "api_key",
+            "apikey",
+            "api-key",
+            "unauthorized",
+            "authentication",
+            "authorization",
+            "token",
+            "密钥",
+            "鉴权",
+            "认证",
+        ],
+    )
 }
 
 /// 按状态码和错误原文判断原因；model_listed 来自 /models，用来辅助区分含糊的 404/400
@@ -250,7 +366,13 @@ pub(crate) fn classify(status: StatusCode, message: &str, model_listed: Option<b
         // 只有返回里带 error 时才会以 2xx 进来，归不了类也不能算成功
         200..=299 => Kind::Rejected,
         300..=399 => Kind::Url,
-        401 => if about_model(&text) { Kind::Model } else { Kind::Key },
+        401 => {
+            if about_model(&text) {
+                Kind::Model
+            } else {
+                Kind::Key
+            }
+        }
         402 => Kind::Quota,
         403 if about_quota(&text) => Kind::Quota,
         403 if about_model(&text) => Kind::Model,
@@ -293,15 +415,48 @@ mod tests {
     #[test]
     fn classifies_common_provider_errors() {
         // OpenAI
-        assert_eq!(classify(status(401), "Incorrect API key provided: sk-abc. · invalid_api_key", None), Kind::Key);
-        assert_eq!(classify(status(404), "The model `gpt-9` does not exist or you do not have access to it. · model_not_found", None), Kind::Model);
-        assert_eq!(classify(status(429), "You exceeded your current quota · insufficient_quota", None), Kind::Quota);
-        assert_eq!(classify(status(429), "Rate limit reached for requests", None), Kind::RateLimit);
+        assert_eq!(
+            classify(
+                status(401),
+                "Incorrect API key provided: sk-abc. · invalid_api_key",
+                None
+            ),
+            Kind::Key
+        );
+        assert_eq!(
+            classify(
+                status(404),
+                "The model `gpt-9` does not exist or you do not have access to it. · model_not_found",
+                None
+            ),
+            Kind::Model
+        );
+        assert_eq!(
+            classify(
+                status(429),
+                "You exceeded your current quota · insufficient_quota",
+                None
+            ),
+            Kind::Quota
+        );
+        assert_eq!(
+            classify(status(429), "Rate limit reached for requests", None),
+            Kind::RateLimit
+        );
         // DeepSeek / 国内服务
-        assert_eq!(classify(status(402), "Insufficient Balance", None), Kind::Quota);
+        assert_eq!(
+            classify(status(402), "Insufficient Balance", None),
+            Kind::Quota
+        );
         assert_eq!(classify(status(400), "Model Not Exist", None), Kind::Model);
-        assert_eq!(classify(status(401), "Authentication Fails (no such user)", None), Kind::Key);
-        assert_eq!(classify(status(403), "该令牌无权使用模型 qwen-max", None), Kind::Model);
+        assert_eq!(
+            classify(status(401), "Authentication Fails (no such user)", None),
+            Kind::Key
+        );
+        assert_eq!(
+            classify(status(403), "该令牌无权使用模型 qwen-max", None),
+            Kind::Model
+        );
         // 路径写错：纯 404 页面，模型在列表里或列不出来
         assert_eq!(classify(status(404), "404 page not found", None), Kind::Url);
         assert_eq!(classify(status(404), "Not Found", Some(true)), Kind::Url);
@@ -309,7 +464,10 @@ mod tests {
         assert_eq!(classify(status(404), "Not Found", Some(false)), Kind::Model);
         assert_eq!(classify(status(301), "", None), Kind::Url);
         assert_eq!(classify(status(502), "Bad Gateway", None), Kind::Server);
-        assert_eq!(classify(status(400), "messages: field required", Some(true)), Kind::Rejected);
+        assert_eq!(
+            classify(status(400), "messages: field required", Some(true)),
+            Kind::Rejected
+        );
     }
 
     #[test]
@@ -337,7 +495,9 @@ mod tests {
         let worker = std::thread::spawn(move || {
             for (path, code, body) in replies {
                 let (mut stream, _) = listener.accept().unwrap();
-                stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
                 let mut reader = BufReader::new(&mut stream);
                 let mut first = String::new();
                 reader.read_line(&mut first).unwrap();
@@ -364,23 +524,42 @@ mod tests {
     }
 
     fn run(base: &str, model: &str) -> AiCheck {
-        tauri::async_runtime::block_on(ai_test_connection(base.into(), "sk-test".into(), model.into()))
+        tauri::async_runtime::block_on(ai_test_connection(
+            base.into(),
+            "sk-test".into(),
+            model.into(),
+        ))
     }
 
     #[test]
     fn end_to_end_results() {
         // 成功
         let (base, worker) = serve(vec![
-            ("/v1/models", 200, json!({"data": [{"id": "m1"}]}).to_string()),
-            ("/v1/chat/completions", 200, json!({"choices": [{"message": {"content": "OK"}}]}).to_string()),
+            (
+                "/v1/models",
+                200,
+                json!({"data": [{"id": "m1"}]}).to_string(),
+            ),
+            (
+                "/v1/chat/completions",
+                200,
+                json!({"choices": [{"message": {"content": "OK"}}]}).to_string(),
+            ),
         ]);
         let result = run(&base, "m1");
         worker.join().unwrap();
-        assert_eq!((result.kind, result.reply.as_str(), result.model_listed), (Kind::Ok, "OK", Some(true)));
+        assert_eq!(
+            (result.kind, result.reply.as_str(), result.model_listed),
+            (Kind::Ok, "OK", Some(true))
+        );
 
         // 模型名写错：服务只回一个含糊的 404，靠模型列表判断
         let (base, worker) = serve(vec![
-            ("/v1/models", 200, json!({"data": [{"id": "m1"}]}).to_string()),
+            (
+                "/v1/models",
+                200,
+                json!({"data": [{"id": "m1"}]}).to_string(),
+            ),
             ("/v1/chat/completions", 404, "\"Not Found\"".into()),
         ]);
         let result = run(&base, "m2");
@@ -410,8 +589,15 @@ mod tests {
     #[test]
     fn reports_network_and_url_problems() {
         // 端口上没有服务
-        let port = TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port();
-        assert_eq!(run(&format!("http://127.0.0.1:{port}/v1"), "m1").kind, Kind::Network);
+        let port = TcpListener::bind(("127.0.0.1", 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        assert_eq!(
+            run(&format!("http://127.0.0.1:{port}/v1"), "m1").kind,
+            Kind::Network
+        );
         assert_eq!(run("ftp://example.test/v1", "m1").kind, Kind::Url);
         assert_eq!(run("not a url", "m1").kind, Kind::Url);
         assert_eq!(run("http://127.0.0.1:1/v1", " ").kind, Kind::Model);

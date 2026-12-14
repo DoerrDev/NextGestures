@@ -142,7 +142,10 @@ pub fn hide(app: &AppHandle) {
     // 窗口关掉后没人接收录制结果（编辑面板、新手教程都会进入录制），别让引擎停在录制状态吞掉手势
     {
         let state = app.state::<crate::state::AppState>();
-        if state.recording.swap(false, std::sync::atomic::Ordering::Relaxed) {
+        if state
+            .recording
+            .swap(false, std::sync::atomic::Ordering::Relaxed)
+        {
             state.push_to_hook();
         }
     }
@@ -218,12 +221,15 @@ fn watch_occlusion(app: &AppHandle) {
     let app = app.clone();
     let spawned = std::thread::Builder::new()
         .name("settings-occlusion".into())
-        .spawn(move || loop {
-            std::thread::sleep(OCCLUSION_POLL);
-            if GENERATION.load(Relaxed) != generation || app.get_webview_window(LABEL).is_none() {
-                break;
+        .spawn(move || {
+            loop {
+                std::thread::sleep(OCCLUSION_POLL);
+                if GENERATION.load(Relaxed) != generation || app.get_webview_window(LABEL).is_none()
+                {
+                    break;
+                }
+                recheck_visibility(&app);
             }
-            recheck_visibility(&app);
         });
     if let Err(e) = spawned {
         log::warn!("启动设置窗口遮挡检查失败: {e}");
@@ -233,7 +239,9 @@ fn watch_occlusion(app: &AppHandle) {
 /// 重新计算设置窗口是否看得见（含被其它窗口完全遮挡），有变化时通知前端
 #[cfg(windows)]
 pub fn recheck_visibility(app: &AppHandle) {
-    let Some(win) = app.get_webview_window(LABEL) else { return };
+    let Some(win) = app.get_webview_window(LABEL) else {
+        return;
+    };
     let Ok(hwnd) = win.hwnd() else { return };
     let shown = crate::occlusion::is_shown(windows::Win32::Foundation::HWND(hwnd.0));
     if shown != super::main_shown() {

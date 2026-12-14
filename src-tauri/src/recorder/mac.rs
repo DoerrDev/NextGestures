@@ -208,7 +208,14 @@ pub(super) fn record(spec: CaptureSpec, command: Receiver<Command>, path: &Path)
                 std::fs::remove_file(path).context(i18n::t("b.rec.cleanupFailed"))?;
             }
             Writer::start(path, w, h, fps, bitrate, false).with_context(|| {
-                crate::i18n::t_with("b.rec.encoderFailed", &[("w", &w.to_string()), ("h", &h.to_string()), ("fps", &fps.to_string())])
+                crate::i18n::t_with(
+                    "b.rec.encoderFailed",
+                    &[
+                        ("w", &w.to_string()),
+                        ("h", &h.to_string()),
+                        ("fps", &fps.to_string()),
+                    ],
+                )
             })?
         }
     };

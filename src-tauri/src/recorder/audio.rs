@@ -116,13 +116,12 @@ pub(super) fn add_stream(writer: &IMFSinkWriter) -> Result<u32> {
         output.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 20_000)?;
         output.SetUINT32(&MF_MT_AAC_PAYLOAD_TYPE, 0)?;
         output.SetUINT32(&MF_MT_AAC_AUDIO_PROFILE_LEVEL_INDICATION, 0x29)?;
-        let stream = writer.AddStream(&output).context(i18n::t("b.rec.winAudio"))?;
+        let stream = writer
+            .AddStream(&output)
+            .context(i18n::t("b.rec.winAudio"))?;
         let input = audio_type(&MFAudioFormat_PCM)?;
         input.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, FRAME_BYTES as u32)?;
-        input.SetUINT32(
-            &MF_MT_AUDIO_AVG_BYTES_PER_SECOND,
-            RATE * FRAME_BYTES as u32,
-        )?;
+        input.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, RATE * FRAME_BYTES as u32)?;
         writer
             .SetInputMediaType(stream, &input, None::<&IMFAttributes>)
             .context(i18n::t("b.rec.winAudio"))?;

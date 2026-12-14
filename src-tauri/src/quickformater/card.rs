@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, ensure};
 use crate::i18n;
+use anyhow::{Context, Result, ensure};
 use gesture_core::AiSettings;
 use gesture_platform::capture::{Monitor, Rect, monitors};
 use gesture_platform::card_input::{
@@ -335,7 +335,10 @@ impl Card {
             if now >= poll_at {
                 let current = foreground_token();
                 if self.foreground != current {
-                    log::debug!("AI 卡片关闭: 前台变化 {:#x} -> {current:#x}", self.foreground);
+                    log::debug!(
+                        "AI 卡片关闭: 前台变化 {:#x} -> {current:#x}",
+                        self.foreground
+                    );
                     break;
                 }
                 poll_at = now + FOREGROUND_INTERVAL;
@@ -374,7 +377,12 @@ impl Card {
                 }
                 Event::Choices(list) if !pending => *self.choices.lock().unwrap() = list,
                 Event::Choose(n) => {
-                    let text = self.choices.lock().unwrap().get(usize::from(n) - 1).cloned();
+                    let text = self
+                        .choices
+                        .lock()
+                        .unwrap()
+                        .get(usize::from(n) - 1)
+                        .cloned();
                     if let Some(text) = text
                         && self.paste(&text)?
                     {
@@ -555,10 +563,7 @@ pub(super) fn run(
         .map_err(|_| anyhow::anyhow!(i18n::t("c.card.alreadyOpen")))?;
     let owner = selection::clipboard_owner()?;
     let url = endpoint(&config.base_url).and_then(|url| {
-        ensure!(
-            !config.model.trim().is_empty(),
-            i18n::t("c.card.noModel")
-        );
+        ensure!(!config.model.trim().is_empty(), i18n::t("c.card.noModel"));
         Ok(url)
     });
     let url = match url {

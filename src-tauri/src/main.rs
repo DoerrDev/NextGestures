@@ -76,14 +76,18 @@ fn data_dir() -> std::path::PathBuf {
 
 #[cfg(target_os = "macos")]
 fn data_dir() -> std::path::PathBuf {
-    std::path::PathBuf::from(std::env::var("HOME").expect("缺少 HOME")).join("Library/Application Support")
+    std::path::PathBuf::from(std::env::var("HOME").expect("缺少 HOME"))
+        .join("Library/Application Support")
 }
 
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let context = tauri::generate_context!();
     #[cfg(all(target_os = "macos", debug_assertions))]
-    if std::env::args_os().skip(1).any(|arg| arg == recorder::smoke::ARG) {
+    if std::env::args_os()
+        .skip(1)
+        .any(|arg| arg == recorder::smoke::ARG)
+    {
         tauri::Builder::default()
             .setup(|app| {
                 recorder::smoke::start(app.handle());
@@ -93,7 +97,9 @@ fn main() {
             .expect("无法启动录屏测试");
         return;
     }
-    let tray_only = std::env::args_os().skip(1).any(|arg| arg == settings_window::TRAY_ARG);
+    let tray_only = std::env::args_os()
+        .skip(1)
+        .any(|arg| arg == settings_window::TRAY_ARG);
 
     // 必须在 Builder 构建窗口之前注入，否则前端首帧 invoke 会拿不到 State
     let dir = data_dir().join("com.nextgestures.app");
@@ -106,7 +112,11 @@ fn main() {
         .device_event_filter(tauri::DeviceEventFilter::Always)
         // 只允许一个后台实例运行；重复启动时唤醒首实例的设置窗口。
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if !args.iter().skip(1).any(|arg| arg == settings_window::TRAY_ARG) {
+            if !args
+                .iter()
+                .skip(1)
+                .any(|arg| arg == settings_window::TRAY_ARG)
+            {
                 settings_window::show(app);
             }
         }))
@@ -118,9 +128,16 @@ fn main() {
             let app = ctx.app_handle();
             let label = ctx.webview_label();
             let path = request.uri().path();
-            responder.respond(capture::protocol_frame(app, label, path)
-                .or_else(|| pin::protocol_frame(app, label, path))
-                .unwrap_or_else(|| tauri::http::Response::builder().status(404).body(Vec::new()).unwrap()));
+            responder.respond(
+                capture::protocol_frame(app, label, path)
+                    .or_else(|| pin::protocol_frame(app, label, path))
+                    .unwrap_or_else(|| {
+                        tauri::http::Response::builder()
+                            .status(404)
+                            .body(Vec::new())
+                            .unwrap()
+                    }),
+            );
         })
         .manage(capture::Capture::default())
         .manage(pin::State::default())
@@ -192,6 +209,7 @@ fn main() {
             permissions::open_privacy_settings,
             commands::virtual_screen_size,
             commands::test_action,
+            lua::test_lua,
             commands::list_installed_apps,
             commands::show_gesture_hint_preview,
             commands::hide_gesture_hint_preview,
@@ -209,7 +227,6 @@ fn main() {
             config_io::export_config,
             config_io::pick_import_file,
             config_io::preview_import,
-            lua::test_lua,
             config_io::import_config,
             config_io::open_config_folder,
             skins::skins_dir,
@@ -230,7 +247,9 @@ fn main() {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             engine::start(app.handle());
             build_tray(app)?;
-            app.manage(feedback::Backend::new(app.package_info().version.to_string()));
+            app.manage(feedback::Backend::new(
+                app.package_info().version.to_string(),
+            ));
             feedback::start(app.handle());
             let handle = app.handle().clone();
             hotkey::start(move |chord| dispatch_shortcut(&handle, chord));
@@ -243,7 +262,9 @@ fn main() {
             Ok(())
         })
         .on_window_event(|win, event| {
-            if win.label().starts_with("pin-") { pin::on_event(win, event); }
+            if win.label().starts_with("pin-") {
+                pin::on_event(win, event);
+            }
             if win.label() != settings_window::LABEL {
                 return;
             }
@@ -257,7 +278,8 @@ fn main() {
                     settings_window::hide(win.app_handle());
                 }
                 WindowEvent::Resized(_) => {
-                    let shown = win.is_visible().unwrap_or(true) && !win.is_minimized().unwrap_or(false);
+                    let shown =
+                        win.is_visible().unwrap_or(true) && !win.is_minimized().unwrap_or(false);
                     notify_main_visibility(win.app_handle(), shown);
                 }
                 _ => {}
@@ -270,8 +292,14 @@ fn main() {
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => settings_window::show(app),
             // 最后一个 WebView 被释放后，托盘、手势和快捷键仍需运行。
-            RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
-            RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } => {
+            RunEvent::ExitRequested {
+                code: None, api, ..
+            } => api.prevent_exit(),
+            RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Destroyed,
+                ..
+            } => {
                 if label == settings_window::LABEL {
                     settings_window::on_destroyed(app);
                 } else if label == overlay::LABEL {
@@ -290,7 +318,9 @@ fn dispatch_shortcut(app: &AppHandle, chord: hotkey::Chord) {
     use gesture_platform::window;
     let state = app.state::<AppState>();
     // Registration updates wait for this thread, so never block on the configuration lock here.
-    let Ok(config) = state.config.try_read() else { return };
+    let Ok(config) = state.config.try_read() else {
+        return;
+    };
     // 暂停期间只有总开关快捷键保持注册，用来恢复
     if hotkey::Chord::parse(&config.settings.toggle_hotkey).ok() == Some(chord) {
         let handle = app.clone();
@@ -307,7 +337,9 @@ fn dispatch_shortcut(app: &AppHandle, chord: hotkey::Chord) {
     let exe = window::foreground_exe();
     let Some(hit) = gesture_core::matcher::hotkey_gesture(&config, &exe, |keys| {
         hotkey::Chord::parse(keys).ok() == Some(chord)
-    }) else { return };
+    }) else {
+        return;
+    };
     let action = hit.gesture.action.clone();
     let gesture_id = hit.gesture.id.clone();
     drop(config);
@@ -340,15 +372,33 @@ pub fn refresh_tray_texts(app: &AppHandle) {
 
 fn build_tray(app: &mut App) -> tauri::Result<()> {
     let paused = app.state::<AppState>().paused();
-    let builder = TrayIconBuilder::with_id(TRAY_ID).icon(tray_icon(paused)).tooltip(tray_tooltip(paused));
+    let builder = TrayIconBuilder::with_id(TRAY_ID)
+        .icon(tray_icon(paused))
+        .tooltip(tray_tooltip(paused));
 
     // macOS 菜单栏用系统菜单；Windows 用自绘菜单（tray_menu），好跟着皮肤换样式
     #[cfg(target_os = "macos")]
     let builder = {
-        let open = MenuItem::with_id(app, "settings", i18n::t("tray.settings"), true, None::<&str>)?;
-        let pause = CheckMenuItem::with_id(app, "pause", i18n::t("tray.pause"), true, paused, None::<&str>)?;
+        let open = MenuItem::with_id(
+            app,
+            "settings",
+            i18n::t("tray.settings"),
+            true,
+            None::<&str>,
+        )?;
+        let pause = CheckMenuItem::with_id(
+            app,
+            "pause",
+            i18n::t("tray.pause"),
+            true,
+            paused,
+            None::<&str>,
+        )?;
         let quit = MenuItem::with_id(app, "quit", i18n::t("tray.quit"), true, None::<&str>)?;
-        let menu = Menu::with_items(app, &[&open, &pause, &PredefinedMenuItem::separator(app)?, &quit])?;
+        let menu = Menu::with_items(
+            app,
+            &[&open, &pause, &PredefinedMenuItem::separator(app)?, &quit],
+        )?;
         app.manage(TrayToggles { open, quit, pause });
         builder
             .menu(&menu)
@@ -363,12 +413,24 @@ fn build_tray(app: &mut App) -> tauri::Result<()> {
 
     builder
         .on_tray_icon_event(|tray, event| match event {
-            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } => {
                 settings_window::show(tray.app_handle());
             }
             #[cfg(windows)]
-            TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, position, .. } => {
-                tray_menu::open(tray.app_handle(), (position.x.round() as i32, position.y.round() as i32));
+            TrayIconEvent::Click {
+                button: MouseButton::Right,
+                button_state: MouseButtonState::Up,
+                position,
+                ..
+            } => {
+                tray_menu::open(
+                    tray.app_handle(),
+                    (position.x.round() as i32, position.y.round() as i32),
+                );
             }
             _ => {}
         })
@@ -380,13 +442,15 @@ const TRAY_ID: &str = "tray";
 
 /// 托盘图标：与应用图标同源（icons/icon.svg 生成的 32x32）；暂停时去色并调淡
 fn tray_icon(paused: bool) -> Image<'static> {
-    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png")).expect("embedded tray icon is a valid PNG");
+    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))
+        .expect("embedded tray icon is a valid PNG");
     if !paused {
         return icon;
     }
     let mut rgba = icon.rgba().to_vec();
     for px in rgba.chunks_exact_mut(4) {
-        let luma = (u32::from(px[0]) * 299 + u32::from(px[1]) * 587 + u32::from(px[2]) * 114) / 1000;
+        let luma =
+            (u32::from(px[0]) * 299 + u32::from(px[1]) * 587 + u32::from(px[2]) * 114) / 1000;
         px[..3].fill(luma as u8);
         px[3] = (u32::from(px[3]) * 55 / 100) as u8;
     }
@@ -394,7 +458,11 @@ fn tray_icon(paused: bool) -> Image<'static> {
 }
 
 fn tray_tooltip(paused: bool) -> String {
-    if paused { format!("NextGestures · {}", i18n::t("tray.pausedTip")) } else { "NextGestures".into() }
+    if paused {
+        format!("NextGestures · {}", i18n::t("tray.pausedTip"))
+    } else {
+        "NextGestures".into()
+    }
 }
 
 fn refresh_tray_icon(app: &AppHandle, paused: bool) {

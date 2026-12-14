@@ -1,9 +1,11 @@
-use std::sync::atomic::Ordering::Relaxed;
 use crate::i18n;
+use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError};
-use gesture_core::{Action, Config, FireMode, Gesture, Point, Region, TriggerButton, WheelDir, matcher, recognizer};
+use gesture_core::{
+    Action, Config, FireMode, Gesture, Point, Region, TriggerButton, WheelDir, matcher, recognizer,
+};
 use gesture_platform::hook::{self, HookEvent};
 use gesture_platform::{input, window};
 use serde::Serialize;
@@ -70,7 +72,12 @@ struct PickInfo {
 
 impl From<window::WindowInfo> for PickInfo {
     fn from(w: window::WindowInfo) -> Self {
-        PickInfo { exe: w.exe, path: w.path, title: w.title, icon: w.icon }
+        PickInfo {
+            exe: w.exe,
+            path: w.path,
+            title: w.title,
+            icon: w.icon,
+        }
     }
 }
 
@@ -126,7 +133,9 @@ impl LiveMatch {
     fn check_move(&mut self, now: Instant, immediate: bool, show_hint: bool) -> bool {
         if immediate
             || (show_hint
-                && self.last_move_check.is_none_or(|last| now - last >= MATCH_HINT_INTERVAL))
+                && self
+                    .last_move_check
+                    .is_none_or(|last| now - last >= MATCH_HINT_INTERVAL))
         {
             self.last_move_check = Some(now);
             true
@@ -197,7 +206,10 @@ pub fn spawn(app: AppHandle, rx: Receiver<HookEvent>) {
 
 fn run(app: AppHandle, rx: Receiver<HookEvent>) {
     let mut session: Option<Session> = None;
-    let mut trail = TrailBuf { pts: Vec::new(), last: Instant::now() };
+    let mut trail = TrailBuf {
+        pts: Vec::new(),
+        last: Instant::now(),
+    };
     let mut hover: Option<Hover> = None;
     let mut last_miss: Option<(Instant, String)> = None;
     loop {
@@ -235,7 +247,11 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
             HookEvent::EdgeHover { region } => {
                 hover = region.and_then(|r| enter_edge(&app, r));
             }
-            HookEvent::EdgeClick { button, region, point } => {
+            HookEvent::EdgeClick {
+                button,
+                region,
+                point,
+            } => {
                 if recording(&app) {
                     finish_recording(&app, Some(button), Some(region), &[], &[], vec![], false);
                     continue;
@@ -253,7 +269,11 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
             HookEvent::PickHover(info) => {
                 let _ = app.emit("pick:hover", info.map(PickInfo::from));
             }
-            HookEvent::Start { button, region, point } => {
+            HookEvent::Start {
+                button,
+                region,
+                point,
+            } => {
                 log::debug!("手势开始 {button:?} {region:?} @ {point:?}");
                 let wheel = session.take().map(|s| s.wheel).unwrap_or_default();
                 session = Some(Session {
@@ -319,7 +339,14 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                     on_partial(&app, s, false);
                 }
             }
-            HookEvent::End { button, region, points, times, wheel, left_click } => {
+            HookEvent::End {
+                button,
+                region,
+                points,
+                times,
+                wheel,
+                left_click,
+            } => {
                 let s = session.take();
                 if recording(&app) {
                     overlay::emit(&app, "trail:end", ());
@@ -330,18 +357,39 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                     overlay::emit(&app, "trail:end", ());
                     continue;
                 }
-                let exe = s.as_ref().map(|s| s.exe.clone()).unwrap_or_else(window::foreground_exe);
+                let exe = s
+                    .as_ref()
+                    .map(|s| s.exe.clone())
+                    .unwrap_or_else(window::foreground_exe);
                 match lookup(&app, &exe, button, region, &wheel, left_click, &points) {
                     Some(hit) => {
-                        let show_hint = s.as_ref().is_none_or(|s| {
-                            s.shown_name.as_deref() != Some(hit.name.as_str())
-                        });
-                        let point = s.as_ref().map(|s| s.start).or_else(|| points.first().copied());
-                        fire(&app, &exe, hit, show_hint.then(|| point.unwrap_or_else(input::cursor_pos)))
+                        let show_hint = s
+                            .as_ref()
+                            .is_none_or(|s| s.shown_name.as_deref() != Some(hit.name.as_str()));
+                        let point = s
+                            .as_ref()
+                            .map(|s| s.start)
+                            .or_else(|| points.first().copied());
+                        fire(
+                            &app,
+                            &exe,
+                            hit,
+                            show_hint.then(|| point.unwrap_or_else(input::cursor_pos)),
+                        )
                     }
                     None => {
-                        let start = s.as_ref().map(|s| s.start).or_else(|| points.first().copied());
-                        let miss = Miss { button, region, wheel: &wheel, left_click, raw: &points, start };
+                        let start = s
+                            .as_ref()
+                            .map(|s| s.start)
+                            .or_else(|| points.first().copied());
+                        let miss = Miss {
+                            button,
+                            region,
+                            wheel: &wheel,
+                            left_click,
+                            raw: &points,
+                            start,
+                        };
                         on_miss(&app, &exe, miss, &mut last_miss);
                     }
                 }
@@ -400,7 +448,12 @@ fn begin_trail(app: &AppHandle, point: (i32, i32)) -> bool {
 }
 
 fn show_match_hint(app: &AppHandle) -> bool {
-    !app.state::<AppState>().config.read().unwrap().settings.quiet_mode
+    !app.state::<AppState>()
+        .config
+        .read()
+        .unwrap()
+        .settings
+        .quiet_mode
 }
 
 fn emit_live(app: &AppHandle, s: &Session) {
@@ -442,7 +495,11 @@ fn finish_recording(
     stop_recording(app);
     // 按键手势只在边角单击时带区域，录制的轨迹 / 滚轮不限边角
     let edge_click = button.is_some() && region.is_some() && points.is_empty() && wheel.is_empty();
-    let region = if button.is_some() && !edge_click { None } else { region };
+    let region = if button.is_some() && !edge_click {
+        None
+    } else {
+        region
+    };
     let raw: Vec<[i32; 2]> = points.iter().map(|p| [p.0, p.1]).collect();
     let pts = to_points(points);
     let stroke = if pts.is_empty() {
@@ -457,7 +514,15 @@ fn finish_recording(
         Some((norm, times)) if !norm.is_empty() || !wheel.is_empty() || edge_click => {
             let _ = app.emit(
                 "gesture:recorded",
-                Recorded { trigger: button, region, wheel, left_click, points: norm, times, raw },
+                Recorded {
+                    trigger: button,
+                    region,
+                    wheel,
+                    left_click,
+                    points: norm,
+                    times,
+                    raw,
+                },
             );
         }
         _ => {
@@ -487,7 +552,14 @@ fn on_partial(app: &AppHandle, s: &mut Session, movement: bool) {
         }
     }
     let hit = s.live.normalize(&s.raw).and_then(|norm| {
-        lookup_input(&cfg, &s.exe, matcher::Input { stroke: norm.as_deref(), ..input })
+        lookup_input(
+            &cfg,
+            &s.exe,
+            matcher::Input {
+                stroke: norm.as_deref(),
+                ..input
+            },
+        )
     });
     drop(cfg);
     let name = hit.as_ref().map(|h| h.name.clone());
@@ -508,10 +580,16 @@ fn on_partial(app: &AppHandle, s: &mut Session, movement: bool) {
 
 /// 滚轮手势的 Immediate 模式：攒到一格就立刻执行，不等滚轮停
 fn on_wheel_partial(app: &AppHandle, s: &mut Session) {
-    let Some(norm) = s.live.normalize(&s.raw) else { return };
+    let Some(norm) = s.live.normalize(&s.raw) else {
+        return;
+    };
     let state = app.state::<AppState>();
     let cfg = state.config.read().unwrap();
-    let hit = lookup_input(&cfg, &s.exe, to_input(s.button, s.region, &s.wheel, s.left_click, norm.as_deref()));
+    let hit = lookup_input(
+        &cfg,
+        &s.exe,
+        to_input(s.button, s.region, &s.wheel, s.left_click, norm.as_deref()),
+    );
     drop(cfg);
     let Some(hit) = hit else {
         return;
@@ -532,7 +610,14 @@ fn to_input<'a>(
     left_click: bool,
     norm: Option<&'a [Point]>,
 ) -> matcher::Input<'a> {
-    matcher::Input { button, region, wheel, left_click, dwell: false, stroke: norm }
+    matcher::Input {
+        button,
+        region,
+        wheel,
+        left_click,
+        dwell: false,
+        stroke: norm,
+    }
 }
 
 /// 鼠标进入边角：有停留手势才开始计时；全屏、暂停、直通程序、录制时不触发
@@ -547,10 +632,18 @@ fn enter_edge(app: &AppHandle, region: Region) -> Option<Hover> {
         return None;
     }
     let ms = dwell_gesture(&cfg, &exe, region)?.gesture.dwell_ms;
-    Some(Hover { region, exe, dwell_at: Instant::now() + Duration::from_millis(ms as u64) })
+    Some(Hover {
+        region,
+        exe,
+        dwell_at: Instant::now() + Duration::from_millis(ms as u64),
+    })
 }
 
-fn dwell_gesture<'a>(cfg: &'a gesture_core::Config, exe: &str, region: Region) -> Option<matcher::Matched<'a>> {
+fn dwell_gesture<'a>(
+    cfg: &'a gesture_core::Config,
+    exe: &str,
+    region: Region,
+) -> Option<matcher::Matched<'a>> {
     let input = matcher::Input {
         button: None,
         region: Some(region),
@@ -600,7 +693,11 @@ fn lookup(
     let norm = norm_of(raw)?;
     let state = app.state::<AppState>();
     let cfg = state.config.read().unwrap();
-    lookup_input(&cfg, exe, to_input(button, region, wheel, left_click, norm.as_deref()))
+    lookup_input(
+        &cfg,
+        exe,
+        to_input(button, region, wheel, left_click, norm.as_deref()),
+    )
 }
 
 fn must_release(cfg: &Config, exe: &str, input: matcher::Input<'_>) -> bool {
@@ -611,11 +708,15 @@ fn must_release(cfg: &Config, exe: &str, input: matcher::Input<'_>) -> bool {
 fn allows_immediate(gesture: &Gesture) -> bool {
     gesture.fire_mode == FireMode::Immediate
         && !gesture.action.is_ai()
-        && !matches!(gesture.action, Action::Screenshot | Action::Pin | Action::RecordRegion)
+        && !matches!(
+            gesture.action,
+            Action::Screenshot | Action::Pin | Action::RecordRegion
+        )
 }
 
 fn has_immediate_stroke(cfg: &Config, exe: &str, input: matcher::Input<'_>) -> bool {
-    !must_release(cfg, exe, input) && matcher::has_stroke_candidate(cfg, exe, input, allows_immediate)
+    !must_release(cfg, exe, input)
+        && matcher::has_stroke_candidate(cfg, exe, input, allows_immediate)
 }
 
 fn lookup_input(cfg: &Config, exe: &str, input: matcher::Input<'_>) -> Option<Hit> {
@@ -657,23 +758,47 @@ struct Missed {
 /// 画了轨迹但没命中。上手期、验证期或连续失败时说明原因，其余时候只在提示条位置简短地说"未识别"
 fn on_miss(app: &AppHandle, exe: &str, miss: Miss<'_>, last_miss: &mut Option<(Instant, String)>) {
     // 纯滚轮、太短的轨迹不提示
-    let Some(Some(norm)) = norm_of(miss.raw) else { return };
+    let Some(Some(norm)) = norm_of(miss.raw) else {
+        return;
+    };
     let placement = miss.start.and_then(|p| overlay::gesture_geometry(app, p).1);
     let state = app.state::<AppState>();
     let cfg = state.config.read().unwrap();
-    let input = to_input(miss.button, miss.region, miss.wheel, miss.left_click, Some(&norm));
+    let input = to_input(
+        miss.button,
+        miss.region,
+        miss.wheel,
+        miss.left_click,
+        Some(&norm),
+    );
     let nearest = matcher::best_above(&cfg, exe, input, 0.0);
-    let candidate = nearest.as_ref().map_or("-".into(), |m| format!("{} ({:.3})", m.gesture.name, m.score));
-    crate::help_agent::record(exe, format!(
-        "unmatched: {:?} {:?} {:?}, samples={}, nearest={candidate}", miss.button, miss.region, miss.wheel, miss.raw.len()
-    ));
+    let candidate = nearest.as_ref().map_or("-".into(), |m| {
+        format!("{} ({:.3})", m.gesture.name, m.score)
+    });
+    crate::help_agent::record(
+        exe,
+        format!(
+            "unmatched: {:?} {:?} {:?}, samples={}, nearest={candidate}",
+            miss.button,
+            miss.region,
+            miss.wheel,
+            miss.raw.len()
+        ),
+    );
     log::debug!("手势结束未命中 @ {exe} 最接近: {candidate}");
 
     let elsewhere = matcher::best_elsewhere(&cfg, exe, input);
     let close = nearest.filter(|m| m.score >= cfg.settings.match_threshold - NEAR_MARGIN);
     let text = if let Some(m) = &elsewhere {
-        let app_name = cfg.profiles.iter().find(|p| p.id == m.profile_id).map_or(m.profile_id, |p| p.name.as_str());
-        i18n::t_with("a.engine.missElsewhere", &[("name", &m.gesture.name), ("app", app_name)])
+        let app_name = cfg
+            .profiles
+            .iter()
+            .find(|p| p.id == m.profile_id)
+            .map_or(m.profile_id, |p| p.name.as_str());
+        i18n::t_with(
+            "a.engine.missElsewhere",
+            &[("name", &m.gesture.name), ("app", app_name)],
+        )
     } else if let Some(m) = &close {
         i18n::t_with("a.engine.missNearest", &[("name", &m.gesture.name)])
     } else {
@@ -683,18 +808,34 @@ fn on_miss(app: &AppHandle, exe: &str, miss: Miss<'_>, last_miss: &mut Option<(I
     let now = Instant::now();
     let key = elsewhere.or(close).map(|m| m.gesture.id.clone());
     let streak = key.is_some()
-        && last_miss.as_ref().is_some_and(|(at, k)| now - *at <= STREAK_WINDOW && Some(k) == key.as_ref());
+        && last_miss
+            .as_ref()
+            .is_some_and(|(at, k)| now - *at <= STREAK_WINDOW && Some(k) == key.as_ref());
     *last_miss = key.map(|k| (now, k));
 
     let verifying = state.verifying();
     let verbose = streak || state.learning();
     let silent = cfg.settings.quiet_mode && !verifying;
     // 熟练用户只在提示条位置看到一个淡淡的"未识别"，不说原因
-    let shown = if verbose { text.clone() } else { i18n::t("a.engine.miss").to_string() };
-    let hint = MissHint { hint: hint_of(&cfg, shown, placement), brief: !verbose };
+    let shown = if verbose {
+        text.clone()
+    } else {
+        i18n::t("a.engine.miss").to_string()
+    };
+    let hint = MissHint {
+        hint: hint_of(&cfg, shown, placement),
+        brief: !verbose,
+    };
     drop(cfg);
 
-    let _ = app.emit_to("main", "gesture:missed", Missed { text, exe: exe.to_string() });
+    let _ = app.emit_to(
+        "main",
+        "gesture:missed",
+        Missed {
+            text,
+            exe: exe.to_string(),
+        },
+    );
     if !silent {
         overlay::emit(app, "trail:miss", hint);
     }
@@ -721,7 +862,10 @@ fn hint_of(cfg: &Config, name: String, placement: Option<overlay::HintPlacement>
 
 fn fire(app: &AppHandle, exe: &str, hit: Hit, hint_at: Option<(i32, i32)>) {
     log::info!("命中手势 {} (score {:.3}) @ {}", hit.name, hit.score, exe);
-    crate::help_agent::record(exe, format!("matched: {} (score {:.3})", hit.name, hit.score));
+    crate::help_agent::record(
+        exe,
+        format!("matched: {} (score {:.3})", hit.name, hit.score),
+    );
     let state = app.state::<AppState>();
     state.count_fire();
     let verifying = state.verifying();
@@ -731,7 +875,11 @@ fn fire(app: &AppHandle, exe: &str, hit: Hit, hint_at: Option<(i32, i32)>) {
     {
         let (_, placement) = overlay::gesture_geometry(app, point);
         let cfg = state.config.read().unwrap();
-        overlay::emit(app, "gesture:hint-show", hint_of(&cfg, hit.name.clone(), placement));
+        overlay::emit(
+            app,
+            "gesture:hint-show",
+            hint_of(&cfg, hit.name.clone(), placement),
+        );
     }
     overlay::emit(app, "gesture:execute", &hit.name);
     // 验证期：不管有没有显示过名称，都在执行后明确告诉用户"这一笔成功了"
@@ -739,7 +887,11 @@ fn fire(app: &AppHandle, exe: &str, hit: Hit, hint_at: Option<(i32, i32)>) {
         let point = hint_at.unwrap_or_else(input::cursor_pos);
         let (_, placement) = overlay::gesture_geometry(app, point);
         let cfg = state.config.read().unwrap();
-        let hint = hint_of(&cfg, i18n::t_with("a.engine.verifyHit", &[("name", &hit.name)]), placement);
+        let hint = hint_of(
+            &cfg,
+            i18n::t_with("a.engine.verifyHit", &[("name", &hit.name)]),
+            placement,
+        );
         drop(cfg);
         overlay::emit(app, "gesture:toast", hint);
     }
@@ -860,7 +1012,10 @@ mod tests {
         let long = norm_of(&raw).unwrap().unwrap();
         let global = gesture("short", FireMode::Immediate, &short);
         let release = gesture("long", FireMode::OnRelease, &long);
-        let cfg = Config { profiles: vec![profile("", vec![global, release])], ..Config::default() };
+        let cfg = Config {
+            profiles: vec![profile("", vec![global, release])],
+            ..Config::default()
+        };
         let mut live = LiveMatch::default();
         let mut first = None;
         for count in (1..=raw.len()).filter(|&n| move_checkpoint(n)) {
@@ -878,7 +1033,10 @@ mod tests {
         }
         assert_eq!(first, Some(6));
         let input = to_input(Some(TriggerButton::Right), None, &[], false, Some(&long));
-        assert_eq!(lookup_input(&cfg, "x.exe", input).unwrap().gesture_id, "long");
+        assert_eq!(
+            lookup_input(&cfg, "x.exe", input).unwrap().gesture_id,
+            "long"
+        );
     }
 
     #[test]
@@ -893,21 +1051,39 @@ mod tests {
         let input = to_input(Some(TriggerButton::Right), None, &[], false, Some(&stroke));
         assert!(has_immediate_stroke(&cfg, "FOO.EXE", input));
         let hit = lookup_input(&cfg, "FOO.EXE", input).unwrap();
-        assert_eq!((hit.gesture_id.as_str(), hit.fire_mode), ("app", FireMode::OnRelease));
+        assert_eq!(
+            (hit.gesture_id.as_str(), hit.fire_mode),
+            ("app", FireMode::OnRelease)
+        );
 
         cfg.profiles[1].gestures[0].left_click = true;
         assert!(!has_immediate_stroke(&cfg, "foo.exe", input));
         let hit = lookup_input(&cfg, "foo.exe", input).unwrap();
-        assert_eq!((hit.gesture_id.as_str(), hit.fire_mode), ("global", FireMode::OnRelease));
-        assert_eq!(lookup_input(&cfg, "bar.exe", input).unwrap().fire_mode, FireMode::Immediate);
+        assert_eq!(
+            (hit.gesture_id.as_str(), hit.fire_mode),
+            ("global", FireMode::OnRelease)
+        );
+        assert_eq!(
+            lookup_input(&cfg, "bar.exe", input).unwrap().fire_mode,
+            FireMode::Immediate
+        );
 
         cfg.profiles[0].gestures[0].wheel = vec![WheelDir::Up];
         assert!(!has_immediate_stroke(&cfg, "bar.exe", input));
-        let wheel = to_input(Some(TriggerButton::Right), None, &[WheelDir::Up], false, Some(&stroke));
+        let wheel = to_input(
+            Some(TriggerButton::Right),
+            None,
+            &[WheelDir::Up],
+            false,
+            Some(&stroke),
+        );
         assert!(has_immediate_stroke(&cfg, "bar.exe", wheel));
 
         cfg.profiles[0].gestures[0].action = Action::Screenshot;
         assert!(!has_immediate_stroke(&cfg, "bar.exe", wheel));
-        assert_eq!(lookup_input(&cfg, "bar.exe", wheel).unwrap().fire_mode, FireMode::OnRelease);
+        assert_eq!(
+            lookup_input(&cfg, "bar.exe", wheel).unwrap().fire_mode,
+            FireMode::OnRelease
+        );
     }
 }
