@@ -227,6 +227,7 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
 
   const chosen = [...presets, ...userSkins].find((s) => s.id === skinId)
   const locked = active.tones.length === 1
+  const displayedMode = locked ? tone : mode
   const modes: [ThemeMode, string][] = [
     ['system', t('setModeSystem')],
     ['light', t('setModeLight')],
@@ -246,7 +247,7 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
         <Row icon={Moon} label={t('setModeTitle')} desc={locked ? t(active.tones[0] === 'dark' ? 'setModeOnlyDark' : 'setModeOnlyLight') : undefined}>
           <div className="seg" role="radiogroup" aria-label={t('setModeTitle')}>
             {modes.map(([m, label]) => (
-              <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} disabled={locked}
+              <button key={m} type="button" role="radio" aria-checked={displayedMode === m} className={displayedMode === m ? 'on' : ''} disabled={locked}
                 onClick={() => setMode(m)}>
                 {label}
               </button>

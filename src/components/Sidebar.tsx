@@ -8,21 +8,28 @@ import {
   Globe,
   Info,
   Languages,
+  LockKeyhole,
   Menu,
+  Monitor,
+  Moon,
   MoreHorizontal,
   Plus,
   Power,
   Settings2,
   Sparkles,
   Spline,
+  Sun,
   Trash2,
 } from 'lucide-react'
 import { api, type Profile } from '../api'
 import { AUTO, LANGS, t } from '../i18n'
+import type { ThemeMode } from '../skins/skins'
+import type { SkinsState } from '../skins/useSkins'
 
 export type Page = 'gestures' | 'ai' | 'help' | 'settings'
 
 interface Props {
+  skins: Pick<SkinsState, 'mode' | 'setMode' | 'active' | 'tone'>
   page: Page
   onPage: (page: Page) => void
   profiles: Profile[]
@@ -125,6 +132,34 @@ export function ProfileAvatar({ profile, icon }: { profile: Profile; icon?: stri
 }
 
 /** 左侧 NavigationView：页面导航（配置组嵌在「手势」下）+ 底部开关 */
+function ThemePicker({ active, mode, setMode, tone }: Props['skins']) {
+  const locked = active.tones.length === 1
+  const value = locked ? tone : mode
+  const Icon = { system: Monitor, light: Sun, dark: Moon }[value]
+  const Indicator = locked ? LockKeyhole : ChevronDown
+  const labels = { system: t('setModeSystem'), light: t('setModeLight'), dark: t('setModeDark') }
+  const title = locked
+    ? t(tone === 'dark' ? 'setModeOnlyDark' : 'setModeOnlyLight')
+    : `${t('setModeTitle')}: ${labels[value]}`
+
+  return (
+    <label className="nv nv-lang nv-theme" title={title}>
+      <Icon size={17} strokeWidth={1.8} />
+      <span className="lbl">{t('setModeTitle')}</span>
+      <span className="theme-value" aria-hidden="true">{labels[value]}</span>
+      <select
+        aria-label={t('setModeTitle')}
+        disabled={locked}
+        value={value}
+        onChange={(e) => setMode(e.target.value as ThemeMode)}
+      >
+        {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+      <Indicator className="chev" size={14} strokeWidth={1.8} aria-hidden="true" />
+    </label>
+  )
+}
+
 export function Sidebar(props: Props) {
   const { page, profiles, activeId, conflicted, compact } = props
   const [open, setOpen] = useState(true)
@@ -269,6 +304,7 @@ export function Sidebar(props: Props) {
           <span className="lbl">{t('gestureRecognition')}</span>
           <span className={props.enabled ? 'tg on' : 'tg'} />
         </button>
+        <ThemePicker {...props.skins} />
         <label className="nv nv-lang" title={t('language')}>
           <Languages size={17} strokeWidth={1.8} />
           <select

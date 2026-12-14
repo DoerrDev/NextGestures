@@ -518,6 +518,7 @@ export function App() {
   return (
     <div className={compact ? 'app compact' : 'app'}>
       <Sidebar
+        skins={skins}
         page={page}
         onPage={(p) => guardNav(() => setPage(p))}
         profiles={config.profiles}
