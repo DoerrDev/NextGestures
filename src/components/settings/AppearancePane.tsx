@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, FolderOpen, Moon, ShieldCheck, Sparkles, Trash2, TriangleAlert, Wand2 } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, LocateFixed, Copy, FolderOpen, Moon, ShieldCheck, Sparkles, Trash2, TriangleAlert, Wand2 } from 'lucide-react'
 import { api } from '../../api'
 import { t } from '../../i18n'
 import { isPageActive } from '../../pageActive'
@@ -29,42 +29,15 @@ export function skinErrorText(e: SkinError): string {
 
 const toneLabel = (skin: Skin) => (skin.tones.length > 1 ? t('setSkinBoth') : t(skin.tones[0] === 'dark' ? 'setModeDark' : 'setModeLight'))
 
-/** 预设皮肤的小色块：底色 + 一张卡片 + 主色条，悬停即在整个窗口上预览 */
-function SkinSwatch({ skin, selected, tone, onPick, onPreview }: {
-  skin: Skin
-  selected: boolean
-  tone: 'light' | 'dark'
-  onPick: () => void
-  onPreview: () => void
-}) {
-  const c = thumbColors(skin.css, skin.tones.includes(tone) ? tone : skin.tones[0])
-  return (
-    <button
-      type="button"
-      className={['sp-swatch', selected && 'on', skin.error && 'broken'].filter(Boolean).join(' ')}
-      aria-pressed={selected}
-      aria-label={skin.name}
-      title={skin.error ? `${skin.name} · ${skinErrorText(skin.error)}` : undefined}
-      style={{ background: c.bg, borderColor: c.line }}
-      onClick={onPick}
-      onMouseEnter={onPreview}
-      onFocus={onPreview}
-    >
-      <span style={{ background: c.surface, borderColor: c.line }}>
-        <b style={{ background: c.accent }} />
-        <b style={{ background: c['c-ai'] }} />
-      </span>
-    </button>
-  )
-}
+const PAGE_SIZE = 6
+const pinned = ['preset:latent-resonance', 'preset:cyanotype', 'preset:spring-breeze']
 
-/** 色块下方的说明：正在预览或正在使用的皮肤名、笔刷、明暗和描述 */
-function SkinStatus({ skin, previewing }: { skin: Skin; previewing: boolean }) {
+export function SkinStatus({ skin }: { skin: Skin }) {
   const hasFx = !!(skin.effects.click || skin.effects.background || skin.effects.transition)
   return (
     <div className="sp-swatch-status" aria-live="polite">
       <div className="sp-swatch-status-head">
-        <em className={previewing ? 'pv' : ''}>{t(previewing ? 'setSkinPreviewing' : 'setSkinCurrent')}</em>
+        <em>{t('setSkinCurrent')}</em>
         <b>{skin.name}</b>
         <span>{t('setSkinBrush', { name: brushLabel(skin.appearance.trailBrush ?? 'solid') })}</span>
         <span>{toneLabel(skin)}</span>
@@ -80,17 +53,16 @@ function SkinStatus({ skin, previewing }: { skin: Skin; previewing: boolean }) {
   )
 }
 
-function SkinCard({ skin, selected, tone, onPick, onPreview }: {
+function SkinCard({ skin, selected, tone, onPick }: {
   skin: Skin
   selected: boolean
   tone: 'light' | 'dark'
   onPick: () => void
-  onPreview?: () => void
 }) {
   const c = thumbColors(skin.css, skin.tones.includes(tone) ? tone : skin.tones[0])
   const sub = skin.error
     ? skinErrorText(skin.error)
-    : [skin.source === 'preset' ? '' : skin.id.slice(5), toneLabel(skin)]
+    : [skin.source === 'preset' ? t('setSkinBrush', { name: brushLabel(skin.appearance.trailBrush ?? 'solid') }) : skin.id.slice(5), toneLabel(skin)]
         .filter(Boolean)
         .join(' · ')
   const hasFx = !!(skin.effects.click || skin.effects.background || skin.effects.transition)
@@ -101,8 +73,6 @@ function SkinCard({ skin, selected, tone, onPick, onPreview }: {
       aria-pressed={selected}
       title={skin.description || skin.name}
       onClick={onPick}
-      onMouseEnter={onPreview}
-      onFocus={onPreview}
     >
       <span className="sp-thumb" style={{ background: c.bg }} aria-hidden="true">
         <i style={{ background: c.mica }} />
@@ -155,27 +125,35 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
   const [style, setStyle] = useState('')
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const styleRef = useRef<HTMLTextAreaElement>(null)
-  const { mode, setMode, skinId, setSkin, presets, userSkins, active, tone, dir, reload, enabled, setEnabled, preview, setPreview } = skins
+  const { mode, setMode, skinId, setSkin, presets, userSkins, active, tone, dir, reload, enabled, setEnabled } = skins
+  // 仅重排展示顺序，presets[0] 仍用于默认回退。
+  const ordered = [
+    ...pinned.flatMap(id => presets.filter(s => s.id === id)),
+    ...presets.filter(s => !pinned.includes(s.id)),
+  ]
+  const pages = Math.ceil(ordered.length / PAGE_SIZE)
+  const index = ordered.findIndex(s => s.id === skinId)
+  const selectedPage = Math.floor(Math.max(index, 0) / PAGE_SIZE)
+  const [page, setPage] = useState(selectedPage)
+  const presetGrid = useRef<HTMLDivElement>(null)
+  const userGrid = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (index >= 0) setPage(selectedPage)
+  }, [index, selectedPage])
+  const locate = () => {
+    if (index >= 0) setPage(selectedPage)
+    const grid = index >= 0 ? presetGrid : userGrid
+    requestAnimationFrame(() => {
+      const card = grid.current?.querySelector<HTMLButtonElement>('.sp-skin.on')
+      card?.focus({ preventScroll: true })
+      card?.scrollIntoView({ block: 'nearest' })
+    })
+  }
 
   const pick = (s: Skin) => {
     if (s.error) return onToast(t('setSkinBroken', { msg: skinErrorText(s.error) }))
     setSkin(s.id)
-    // 选定后结束预览，窗口上就是刚选的皮肤
-    setPreview(null)
   }
-  const hover = (s: Skin) => () => {
-    if (!s.error) setPreview(s.id)
-  }
-  /** 鼠标移出、焦点离开整组时恢复正在使用的皮肤 */
-  const leave = {
-    onMouseLeave: () => setPreview(null),
-    onBlur: (e: React.FocusEvent<HTMLDivElement>) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPreview(null)
-    },
-  }
-
-  // 离开外观页时不能留在预览状态
-  useEffect(() => () => setPreview(null), [setPreview])
 
   const remove = async (s: Skin) => {
     if (confirmId !== s.id) return setConfirmId(s.id)
@@ -259,24 +237,42 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
         </Row>
       </Group>
 
-      <Group title={`${t('setSkinsPreset')} · ${t('setSkinsPresetCount', { n: presets.length })}`}>
+      <Group title={<span className="sp-preset-heading">
+        <span>{t('setSkinsPreset')} · {t('setSkinsPresetCount', { n: presets.length })}</span>
+        <button type="button" onClick={locate} disabled={!chosen}>
+          <LocateFixed size={14} /> {t('setSkinLocate')}
+        </button>
+      </span>}>
         <Row full>
-          <div className="sp-swatches" role="group" aria-label={t('setSkinsPreset')} {...leave}>
-            {presets.map((s) => (
-              <SkinSwatch key={s.id} skin={s} tone={tone} selected={s.id === skinId} onPick={() => pick(s)} onPreview={hover(s)} />
+          <div ref={presetGrid} className="sp-skins sp-presets" role="group" aria-label={t('setSkinsPreset')}>
+            {ordered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((s) => (
+              <SkinCard key={s.id} skin={s} tone={tone} selected={s.id === skinId} onPick={() => pick(s)} />
             ))}
           </div>
-          <SkinStatus skin={preview ?? active} previewing={!!preview && preview.id !== active.id} />
+          {pages > 1 && (
+            <nav className="sp-pager" aria-label={t('setSkinsPreset')}>
+              <button type="button" title={t('setSkinPrev')} disabled={page === 0} onClick={() => setPage(page - 1)}>
+                <ChevronLeft size={15} />
+              </button>
+              {Array.from({ length: pages }, (_, i) => (
+                <button key={i} type="button" aria-current={i === page ? 'page' : undefined}
+                  onClick={() => setPage(i)}>{i + 1}</button>
+              ))}
+              <button type="button" title={t('setSkinNext')} disabled={page === pages - 1} onClick={() => setPage(page + 1)}>
+                <ChevronRight size={15} />
+              </button>
+            </nav>
+          )}
         </Row>
       </Group>
 
       <Group title={`${t('setSkinsMine')} · ${t('setSkinsMineCount', { n: userSkins.length })}`}>
         <Row full>
           {userSkins.length === 0 && <p className="sp-empty">{t('setSkinsEmpty')}</p>}
-          <div className="sp-skins" {...leave}>
+          <div ref={userGrid} className="sp-skins">
             {userSkins.map((s) => (
               <div key={s.id} className="sp-skin-wrap">
-                <SkinCard skin={s} tone={tone} selected={s.id === skinId} onPick={() => pick(s)} onPreview={hover(s)} />
+                <SkinCard skin={s} tone={tone} selected={s.id === skinId} onPick={() => pick(s)} />
                 <button
                   type="button"
                   className={confirmId === s.id ? 'sp-skin-del confirm' : 'sp-skin-del'}

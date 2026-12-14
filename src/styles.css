@@ -5662,69 +5662,68 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
   margin-top: 2px;
 }
 
-/* 外观：预设皮肤小色块，悬停即预览 */
-.sp-swatches {
+.sp-preset-heading,
+.sp-pager,
+.sp-preset-heading button,
+.sp-pager button {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
-.sp-swatch {
-  position: relative;
-  width: 52px;
-  height: 40px;
+.sp-preset-heading {
+  justify-content: space-between;
+}
+
+.sp-preset-heading button,
+.sp-pager button {
+  height: 28px;
+  border-radius: 7px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.sp-preset-heading button {
+  padding: 0 6px;
+  color: var(--accent);
+}
+
+.sp-presets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, 1fr);
+}
+
+.sp-presets .sp-skin-sub {
+  display: block;
+}
+
+.sp-pager {
+  border-top: 1px dashed var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+
+.sp-pager button {
+  width: 29px;
+  min-width: 0;
   padding: 0;
-  overflow: hidden;
-  border: 1px solid;
-  border-radius: 8px;
-  transition: transform 0.12s, box-shadow 0.12s;
 }
 
-.sp-swatch > span {
-  position: absolute;
-  top: 10px;
-  right: -4px;
-  bottom: -4px;
-  left: 9px;
-  border: 1px solid;
-  border-radius: 6px 0 0 0;
+.sp-pager button:disabled {
+  opacity: 0.35;
 }
 
-.sp-swatch b {
-  position: absolute;
-  top: 7px;
-  height: 5px;
-  border-radius: 3px;
+.sp-preset-heading button:enabled:hover,
+.sp-pager button:enabled:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
-.sp-swatch b:first-child {
-  left: 6px;
-  width: 14px;
-}
-
-.sp-swatch b:last-child {
-  left: 23px;
-  width: 6px;
-}
-
-.sp-swatch:hover,
-.sp-swatch:focus-visible {
-  transform: translateY(-2px);
-}
-
-.sp-swatch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.sp-swatch.on {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
-}
-
-.sp-swatch.broken {
-  border-style: dashed;
-  filter: grayscale(1);
-  opacity: 0.5;
+.sp-pager button[aria-current='page'],
+.sp-pager button[aria-current='page']:hover {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .sp-swatch-status {
@@ -5752,11 +5751,7 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
   line-height: 16px;
 }
 
-.sp-swatch-status-head em.pv {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
+
 
 .sp-swatch-status-head b {
   color: var(--text);

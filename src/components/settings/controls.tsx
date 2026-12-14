@@ -3,7 +3,7 @@ import { Copy, FolderOpen, Pipette } from 'lucide-react'
 import { t } from '../../i18n'
 
 /** 一组设置：小标题 + 卡片 */
-export function Group({ title, children }: { title?: string; children: ReactNode }) {
+export function Group({ title, children }: { title?: ReactNode; children: ReactNode }) {
   return (
     <section className="sp-group">
       {title && <h3>{title}</h3>}

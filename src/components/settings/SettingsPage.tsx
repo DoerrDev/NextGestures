@@ -38,7 +38,7 @@ import type { SkinsState } from '../../skins/useSkins'
 import { DEFAULT_SKIN } from '../../skins/skins'
 import { HotkeyRecorder } from '../HotkeyRecorder'
 import { AiCheckResult, badField } from './AiCheckResult'
-import { AppearancePane } from './AppearancePane'
+import { AppearancePane, SkinStatus } from './AppearancePane'
 import { ColorField, Group, PathField, Row, Slider, Switch } from './controls'
 import { HintScreen, MousePreview, SkinGesturePad, ThresholdPreview, TrailPreview } from './previews'
 
@@ -377,12 +377,12 @@ export function SettingsPage(props: Props) {
       )
       break
     case 'look': {
-      const shown = skins.preview ?? skins.active
+      const shown = skins.active
       body = <AppearancePane skins={skins} onToast={onToast} />
       preview = (
         <>
           <SkinGesturePad s={s} appearance={shown.appearance} skinKey={shown.id} />
-          <p className="sp-pv-note">{t('setPvSkinTip')}</p>
+          <SkinStatus skin={shown} />
         </>
       )
       break
