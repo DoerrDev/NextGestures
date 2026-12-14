@@ -39,7 +39,7 @@ function loadChats(): Conversation[] {
 function isOfficialGuide(link: string): boolean {
   try {
     const url = new URL(link)
-    return url.origin === 'https://doerrdev.github.io' && url.pathname.startsWith('/NG-Doc/') &&
+    return ['https://ng.sayhey.top', 'https://doerrdev.github.io'].includes(url.origin) && url.pathname.startsWith('/NG-Doc/') &&
       !url.username && !url.password && !url.search
   } catch {
     return false

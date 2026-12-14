@@ -357,7 +357,7 @@ export function cloneGesture(src: Gesture, suffix: string): Gesture {
   }
 }
 
-export const DOCS_URL = 'https://doerrdev.github.io/NG-Doc/'
+export const DOCS_URL = 'https://ng.sayhey.top/NG-Doc/'
 export const DOCS_GESTURE_URL = `${DOCS_URL}guide/triggers/gesture.html`
 
 /** 在系统浏览器打开外链；非 Tauri 环境（vite 预览）退回 window.open */

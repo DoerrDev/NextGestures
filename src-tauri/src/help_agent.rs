@@ -12,7 +12,7 @@ use tauri::{AppHandle, Manager, WebviewWindow, ipc::Channel};
 use crate::state::AppState;
 
 const REPO: &str = "DoerrDev/NextGestures";
-const DOCS: &str = "https://doerrdev.github.io/NG-Doc/";
+const DOCS: &str = "https://ng.sayhey.top/NG-Doc/";
 const MAX_BODY: usize = 2 * 1024 * 1024;
 const MAX_TOOLS: usize = 5;
 static LOG: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
@@ -159,7 +159,7 @@ fn public_url(url: &Url) -> bool {
 
 fn official_guide(url: &Url) -> bool {
     public_url(url)
-        && url.domain() == Some("doerrdev.github.io")
+        && matches!(url.domain(), Some("ng.sayhey.top" | "doerrdev.github.io"))
         && url.path().starts_with("/NG-Doc/")
         && url.query().is_none()
 }
@@ -898,41 +898,20 @@ mod tests {
     #[test]
     fn normalizes_official_guide_links_and_preserves_sections() {
         assert_eq!(
-            guide_url("guide/profiles/passthrough#设置方法")
-                .unwrap()
-                .as_str(),
-            "https://doerrdev.github.io/NG-Doc/guide/profiles/passthrough.html#%E8%AE%BE%E7%BD%AE%E6%96%B9%E6%B3%95",
+            guide_url("guide/profiles/passthrough#设置方法").unwrap().as_str(),
+            "https://ng.sayhey.top/NG-Doc/guide/profiles/passthrough.html#%E8%AE%BE%E7%BD%AE%E6%96%B9%E6%B3%95",
         );
-        assert_eq!(
-            guide_url("guide/ai").unwrap().as_str(),
-            "https://doerrdev.github.io/NG-Doc/guide/ai/"
-        );
+        assert_eq!(guide_url("guide/ai").unwrap().as_str(), "https://ng.sayhey.top/NG-Doc/guide/ai/");
         assert!(guide_url("https://example.com/guide/").is_err());
         assert!(guide_url("../other-guide/").is_err());
     }
 
     #[test]
     fn finds_common_usage_guides_and_resolves_followups() {
-        let recent =
-            vec!["https://doerrdev.github.io/NG-Doc/guide/profiles/passthrough.html".into()];
-        assert_eq!(
-            suggested_guide(
-                "我想让 Chrome 用它自己的右键手势，应该在哪里设置？",
-                &recent
-            ),
-            Some("guide/profiles/passthrough.html")
-        );
-        assert_eq!(
-            suggested_guide(
-                "这样设置后，全局的手势和快捷键在 Chrome 里还有用吗？",
-                &recent
-            ),
-            Some(recent[0].as_str())
-        );
-        assert_eq!(
-            suggested_guide("怎么在 NextGestures 配置 AI 模型？", &recent),
-            Some("guide/ai/")
-        );
+        let recent = vec!["https://ng.sayhey.top/NG-Doc/guide/profiles/passthrough.html".into()];
+        assert_eq!(suggested_guide("我想让 Chrome 用它自己的右键手势，应该在哪里设置？", &recent), Some("guide/profiles/passthrough.html"));
+        assert_eq!(suggested_guide("这样设置后，全局的手势和快捷键在 Chrome 里还有用吗？", &recent), Some(recent[0].as_str()));
+        assert_eq!(suggested_guide("怎么在 NextGestures 配置 AI 模型？", &recent), Some("guide/ai/"));
         assert_eq!(suggested_guide("AI 动作提示 401", &recent), None);
     }
 

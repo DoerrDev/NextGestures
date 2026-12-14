@@ -12,7 +12,6 @@
     "core:window:allow-start-dragging",
     "core:event:allow-listen",
     "core:event:allow-emit",
-    "updater:default",
     "process:allow-restart"
   ]
 }

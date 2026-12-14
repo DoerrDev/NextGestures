@@ -25,6 +25,7 @@ mod skins;
 mod state;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod tray_menu;
+mod update_sources;
 
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, MenuItem};
@@ -142,10 +143,12 @@ fn main() {
         .manage(capture::Capture::default())
         .manage(pin::State::default())
         .manage(state)
-        .manage(settings_window::Lifecycle::default())
+        .manage(settings_window::Lifecycle::load(dir.join("settings-window.json")))
         .manage(overlay::Overlay::default())
         .manage(tray_menu::TrayMenu::default())
         .invoke_handler(tauri::generate_handler![
+            update_sources::check_release,
+            update_sources::install_release,
             capture::capture_init,
             capture::capture_attach,
             capture::capture_frame_shared,
@@ -277,9 +280,11 @@ fn main() {
                     api.prevent_close();
                     settings_window::hide(win.app_handle());
                 }
-                WindowEvent::Resized(_) => {
-                    let shown =
-                        win.is_visible().unwrap_or(true) && !win.is_minimized().unwrap_or(false);
+                WindowEvent::Resized(size) => {
+                    let shown = win.is_visible().unwrap_or(true) && !win.is_minimized().unwrap_or(false);
+                    if shown {
+                        settings_window::remember_layout(win, *size);
+                    }
                     notify_main_visibility(win.app_handle(), shown);
                 }
                 _ => {}
@@ -288,7 +293,10 @@ fn main() {
         .build(context)
         .expect("启动 NextGestures 失败")
         .run(|app, event| match event {
-            RunEvent::Exit => pin::discard_history(app),
+            RunEvent::Exit => {
+                settings_window::save_layout(app);
+                pin::discard_history(app);
+            }
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => settings_window::show(app),
             // 最后一个 WebView 被释放后，托盘、手势和快捷键仍需运行。

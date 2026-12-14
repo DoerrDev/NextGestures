@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Update } from '@tauri-apps/plugin-updater'
+import { installRelease, type Update } from '../updates'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { Download } from 'lucide-react'
 import { t } from '../i18n'
@@ -69,7 +69,7 @@ export function VersionDialog({ version, update, updateStatus, onCheck, onClose 
     setInstalling(true)
     setError('')
     try {
-      await availableUpdate.downloadAndInstall()
+      await installRelease(availableUpdate.version)
       await relaunch()
     } catch (e) {
       setInstalling(false)

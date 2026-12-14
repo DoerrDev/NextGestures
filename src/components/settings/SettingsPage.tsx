@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Update } from '@tauri-apps/plugin-updater'
+import type { Update } from '../../updates'
 import {
   BookOpen,
   Check,

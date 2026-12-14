@@ -13,6 +13,7 @@ gesture-platform = { path = "../crates/platform" }
 tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
+semver = "1"
 tauri-plugin-process = "2"
 serde = { workspace = true }
 serde_json = { workspace = true }
