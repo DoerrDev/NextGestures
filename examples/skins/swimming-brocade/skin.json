@@ -1,0 +1,28 @@
+{
+  "name": "游鳞",
+  "author": "Codex",
+  "description": "朱鲤循笔而游。停则摆尾，落笔处有水纹，收笔时潜入青池。",
+  "base": "dark",
+  "effects": {
+    "transition": "fade",
+    "click": {
+      "type": "ripple",
+      "color": "#56c7b9"
+    }
+  },
+  "appearance": {
+    "trailBrush": "wake",
+    "trailColor": "#179d98",
+    "trailAccent": "#ffcb76",
+    "trailWidth": 4,
+    "trailLifetime": 920,
+    "hintColor": "#fff5da",
+    "hintBackground": "#092d31ee",
+    "hintBorder": "#c78855",
+    "hintRadius": 7,
+    "strokeColor": "#eb6845",
+    "glyphColor": "#dc7452",
+    "navArtHeight": 184,
+    "gridSize": 32
+  }
+}
