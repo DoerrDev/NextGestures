@@ -733,7 +733,7 @@ fn fire(app: &AppHandle, exe: &str, hit: Hit, hint_at: Option<(i32, i32)>) {
         let cfg = state.config.read().unwrap();
         overlay::emit(app, "gesture:hint-show", hint_of(&cfg, hit.name.clone(), placement));
     }
-    overlay::emit(app, "gesture:execute", ());
+    overlay::emit(app, "gesture:execute", &hit.name);
     // 验证期：不管有没有显示过名称，都在执行后明确告诉用户"这一笔成功了"
     if verifying {
         let point = hint_at.unwrap_or_else(input::cursor_pos);

@@ -316,7 +316,28 @@ export function brushLabel(id: BrushId): string {
   return text.split(/[：:]/)[0]
 }
 
-export function buildSkinPrompt(dir: string, style: string): string {
+const SCRIPT_GUIDE = `
+## skin.js (UTF-8, max 128 KiB)
+Add a standalone skin.js next to skin.css and skin.json. Implement synchronous draw(frame, canvas).
+One offline Worker per gesture, no DOM, imports, timers, network, files or Tauri.
+Use OffscreenCanvas 2d or webgl2. Clear and redraw in <16 ms. Keep state between calls.
+phase: start, move, frame (animation tick), end (once), then frame for up to 2000 ms.
+width,height,x,y: canvas CSS pixels. points: last 1024 {x,y,t} samples. speed: px/s.
+direction: radians from +x toward +y. now,t: performance clock ms. elapsed: ms since start.
+released: boolean. after: ms since release. name: gesture/action display name or null.
+success: null while tracking, boolean after release. Example:
+function draw(f, canvas) {
+  const c = canvas.getContext('2d')
+  c.clearRect(0, 0, f.width, f.height)
+  c.globalAlpha = Math.max(0, 1 - f.after / 650)
+  c.strokeStyle = f.success === false ? '#ee8566' : '#36cbef'
+  c.lineWidth = 3
+  c.beginPath()
+  for (const p of f.points) c.lineTo(p.x, p.y)
+  c.stroke()
+}`
+
+export function buildSkinPrompt(dir: string, style: string, advanced = false): string {
   const s = style.trim()
   const lang = getLang()
   const intro = lang === 'en' ? 'Optional skin.json appearance fields. Omit fields to inherit user settings. Example'
@@ -324,7 +345,9 @@ export function buildSkinPrompt(dir: string, style: string): string {
     : 'skin.json 可选的 appearance 字段。省略字段即可沿用用户设置。示例'
   const prompt = lang === 'en' ? EN(dir, s) : lang === 'zh-TW' ? ZH_TW(dir, s) : ZH_CN(dir, s)
   const col = lang === 'en' ? 2 : lang === 'zh-TW' ? 1 : 0
-  return prompt + '\n\n' + intro
+  const base = advanced ? prompt.replace(/不支持 JavaScript。|不支援 JavaScript。|JavaScript is not supported\. /, '') : prompt
+  return base + '\n\n' + intro
     + '\n{"appearance":{"trailBrush":"branch","trailColor":"#e0577f","trailAccent":"#ffe3a4","trailWidth":3,"hintRadius":10}}\n'
     + appearanceGuide() + '\n\n' + brushGuide(col)
+    + (advanced ? '\n' + SCRIPT_GUIDE : '')
 }

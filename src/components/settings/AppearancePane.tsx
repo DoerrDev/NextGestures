@@ -99,6 +99,7 @@ function SkinCard({ skin, selected, tone, onPick }: {
       )}
       <span className="sp-skin-name">
         {skin.name}
+        {skin.script && <em className="fx">JS</em>}
         {skin.source === 'file' && <em>{t('setSkinSingle')}</em>}
         {hasFx && !skin.error && (
           <em className="fx">
@@ -199,7 +200,7 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
     }
   }, [reload])
 
-  const prompt = buildSkinPrompt(dir, style)
+  const prompt = buildSkinPrompt(dir, style, skins.advanced)
   const copyPrompt = () =>
     void navigator.clipboard
       .writeText(prompt)
@@ -315,6 +316,9 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
             {t('setAiCopy')}
           </button>
         </div>
+        <Row icon={ShieldCheck} label={t('skinAdvanced')} desc={t('skinAdvancedDesc')}>
+          <Switch on={skins.advanced} onChange={skins.setAdvanced} label={t('skinAdvanced')} />
+        </Row>
         <ol className="sp-steps">
           <li>{t('setAiStep1')}</li>
           <li>{t('setAiStep2')}</li>

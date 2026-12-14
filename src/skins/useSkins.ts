@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
+import { invoke } from '@tauri-apps/api/core'
 import { APPEARANCE_KEY, ENABLED_KEY } from './appearance'
 import { bundledPresetId, presetSkins } from './presets'
 import { applySkin, DEFAULT_SKIN, parseUserSkin, resolveTone, type Skin, type ThemeMode, type Tone } from './skins'
@@ -24,6 +25,11 @@ function write(key: string, value: string) {
 }
 
 export interface SkinsState {
+  advanced: boolean
+  setAdvanced: (on: boolean) => void
+  scriptSource?: string
+  warning: 'enable' | Skin | null
+  respond: (accept: boolean, remember?: boolean) => void
   mode: ThemeMode
   setMode: (mode: ThemeMode) => void
   skinId: string
@@ -51,6 +57,11 @@ export function useSkins(): SkinsState {
   const [enabled, setEnabledState] = useState(() => (read(ENABLED_KEY) ?? read('skinEffects')) !== '0')
   const [customSkins, setCustomSkins] = useState<Skin[] | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const [advanced, setAdvancedState] = useState(() => read('skin.advanced') === '1')
+  const [grant, setGrant] = useState('')
+  const [dismissed, setDismissed] = useState('')
+  const [pending, setPending] = useState<string | null>(null)
+  const [askEnable, setAskEnable] = useState(false)
   const [dir, setDir] = useState('')
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
 
@@ -85,6 +96,20 @@ export function useSkins(): SkinsState {
   const selectedId = migratedId ?? skinId
   const chosen = localSelection ?? presets.find((s) => s.id === selectedId)
   const active = enabled && chosen && !chosen.error ? chosen : presets[0]
+  const current = active
+  const candidate = userSkins.find(s => s.id === pending) ?? presets.find(s => s.id === pending) ?? current
+  const key = (s: Skin) => s.script ? s.id + ':' + s.script.digest : ''
+  const trusted = (s: Skin) => !!s.script && (grant === key(s) || read('skin.trust.' + s.id) === s.script.digest)
+  const needsTrust = enabled && advanced && candidate.script && !candidate.error && !trusted(candidate)
+  const warning = askEnable ? 'enable' : needsTrust && dismissed !== key(candidate) ? candidate : null
+  const scriptSource = enabled && advanced && trusted(current) ? current.script?.source : undefined
+  useEffect(() => {
+    void invoke('set_skin_script', { source: scriptSource ?? null }).catch(console.error)
+  }, [scriptSource])
+  useEffect(() => {
+    if (grant && grant !== key(current)) setGrant('')
+    if (dismissed && dismissed !== key(current)) setDismissed('')
+  }, [current.id, current.script?.digest, grant, dismissed])
   const tone = resolveTone(active, mode, systemDark)
   // 用户皮肤还没读出来时先保留启动时套上的缓存，免得闪回默认皮肤
   const waiting = enabled && !loaded && skinId.startsWith('user:')
@@ -104,6 +129,14 @@ export function useSkins(): SkinsState {
     if (!waiting) write(APPEARANCE_KEY, appearance)
   }, [waiting, appearance])
 
+  function select(id: string) {
+      setPending(null)
+      setDismissed('')
+      if (id === selectedId) return
+      write(SKIN_KEY, id)
+      setSkinId(id)
+  }
+
   return {
     mode,
     setMode: (m) => {
@@ -111,9 +144,36 @@ export function useSkins(): SkinsState {
       setModeState(m)
     },
     skinId: selectedId,
-    setSkin: (id) => {
-      write(SKIN_KEY, id)
-      setSkinId(id)
+    advanced, warning, scriptSource,
+    setAdvanced: on => {
+      if (on) return setAskEnable(true)
+      write('skin.advanced', '0')
+      setAdvancedState(false)
+      setGrant('')
+      setDismissed('')
+      setPending(null)
+    },
+    respond: (accept, remember) => {
+      setAskEnable(false)
+      setPending(null)
+      if (warning === 'enable') {
+        if (accept) {
+          write('skin.advanced', '1')
+          setAdvancedState(true)
+        }
+      } else if (warning?.script) {
+        if (!accept) return setDismissed(key(warning))
+        if (remember) write('skin.trust.' + warning.id, warning.script.digest)
+        setGrant(key(warning))
+        select(warning.id)
+      }
+    },
+    setSkin: id => {
+      const next = userSkins.find(s => s.id === id) ?? presets.find(s => s.id === id)
+      if (enabled && advanced && next?.script && !next.error && !trusted(next)) {
+        setDismissed('')
+        setPending(id)
+      } else select(id)
     },
     presets,
     userSkins,
@@ -124,6 +184,10 @@ export function useSkins(): SkinsState {
     reload,
     enabled,
     setEnabled: (on) => {
+      if (!on) {
+        setGrant('')
+        setDismissed('')
+      }
       write(ENABLED_KEY, on ? '1' : '0')
       setEnabledState(on)
     },

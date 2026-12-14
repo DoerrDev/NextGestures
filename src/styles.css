@@ -6036,3 +6036,22 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
     transform: rotate(360deg);
   }
 }
+.script-warning {
+  width: min(410px, 90vw);
+  margin: auto;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface, Canvas);
+  color: var(--text, CanvasText);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  box-shadow: 0 16px 60px #0003;
+}
+.script-warning::backdrop { background: rgba(12, 18, 32, .52); }
+.script-warning h3, .script-warning footer { display: flex; align-items: center; gap: 10px; }
+.script-warning h3 { margin: 0 0 12px; font-size: 17px; }
+.script-warning h3 svg { color: #db8618; }
+.script-warning p { line-height: 1.65; margin: 12px 0; }
+.script-warning footer { margin-top: 22px; justify-content: flex-end; }
+.script-warning input { vertical-align: middle; }

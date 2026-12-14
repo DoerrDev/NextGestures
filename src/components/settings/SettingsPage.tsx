@@ -382,7 +382,7 @@ export function SettingsPage(props: Props) {
       body = <AppearancePane skins={skins} onToast={onToast} />
       preview = (
         <>
-          <SkinGesturePad s={s} appearance={shown.appearance} skinKey={shown.id} />
+          <SkinGesturePad s={s} appearance={shown.appearance} skinKey={shown.id} source={skins.scriptSource} />
           <SkinStatus skin={shown} />
         </>
       )

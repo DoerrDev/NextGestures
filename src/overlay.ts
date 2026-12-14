@@ -1,5 +1,6 @@
 import { listen } from '@tauri-apps/api/event'
 import { initLang } from './langInit'
+import { ScriptTrail } from './skins/scriptTrail'
 import { t } from './i18n'
 import { invoke } from '@tauri-apps/api/core'
 import type { Rect } from './common/image'
@@ -85,6 +86,17 @@ let appliedFilter = ''
 let trailEndTimer = 0
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const registrations: Promise<unknown>[] = []
+const scriptTrail = new ScriptTrail()
+let scriptSource: string | undefined
+let scriptRevision = 0
+async function refreshScript() {
+  const revision = ++scriptRevision
+  scriptTrail.stop()
+  scriptSource = undefined
+  const value = await invoke<string | null>('active_skin_script').catch(() => null)
+  if (revision === scriptRevision) scriptSource = value ?? undefined
+}
+registrations.push(listen('skin:changed', refreshScript).then(refreshScript))
 const replayHandlers = new Map<string, (payload: unknown) => void>()
 
 function onOverlayEvent<T>(event: string, handle: (payload: T) => void) {
@@ -186,6 +198,7 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
   }
   style = resolveTrail(baseStyle, appearance)
   trails.begin({ points: [], down: true, end: 0, style: brushOf(style), trail: style, matched: false }, performance.now(), reducedMotion.matches)
+  scriptTrail.begin(canvas, baseStyle.showTrail ? scriptSource : undefined, trails.active!.points)
   if (labelMode !== 'settings') {
     setLabelStyle(
       payload.hint_font_size,
@@ -208,6 +221,7 @@ onOverlayEvent<[number, number][]>('trail:points', (payload) => {
 })
 
 onOverlayEvent<string | null>('trail:match', (name) => {
+  scriptTrail.name = name
   if (labelMode === 'settings') return
   const hit = !!name
   const { active } = trails
@@ -223,6 +237,7 @@ onOverlayEvent<string | null>('trail:match', (name) => {
 })
 
 function endTrail() {
+  scriptTrail.end()
   window.clearTimeout(trailEndTimer)
   trails.end(performance.now(), reducedMotion.matches)
   schedule()
@@ -235,7 +250,8 @@ onOverlayEvent<GestureHint>('gesture:hint-show', (hint) => {
   showLabel(hint.name, 'preview', hint.placement)
 })
 
-onOverlayEvent('gesture:execute', () => {
+onOverlayEvent<string>('gesture:execute', name => {
+  if (trails.active) scriptTrail.result = name
   if (labelMode === 'preview') {
     labelTimer = window.setTimeout(() => {
       if (labelMode === 'preview') hideLabel(true)
@@ -287,6 +303,7 @@ registrations.push(listen<PendingEvent[]>('overlay:replay', ({ payload }) => {
     // briefly before clearing. A fresh trail cancels this delay. Brushes with a lingering
     // trail fade out on their own, so they end normally.
     if (event === 'trail:end' && index === lastTrailEvent && trails.active && trails.active.points.length > 1 && trails.active.style.lifetime === 0) {
+      scriptTrail.end()
       schedule()
       trailEndTimer = window.setTimeout(endTrail, 120)
     } else {

@@ -6,6 +6,8 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use sha2::{Digest, Sha256};
+use tauri::Emitter;
 use tauri::State;
 
 use crate::state::AppState;
@@ -22,6 +24,7 @@ pub struct RawSkin {
     /// "dir" | "file"
     kind: &'static str,
     css: Option<String>,
+    script: Option<SkinScript>,
     /// skin.json 原文
     manifest: Option<String>,
     /// 错误码：missing_css / too_large / read，前端负责翻译
@@ -66,7 +69,15 @@ pub fn list_skins(state: State<AppState>) -> R<Vec<RawSkin>> {
 }
 
 fn failed(id: String, kind: &'static str, code: &str, detail: Option<String>) -> RawSkin {
-    RawSkin { id, kind, css: None, manifest: None, error: Some(code.into()), detail }
+    RawSkin {
+        id,
+        kind,
+        css: None,
+        script: None,
+        manifest: None,
+        error: Some(code.into()),
+        detail,
+    }
 }
 
 fn read_css(path: &Path, base: &Path) -> Result<String, (&'static str, Option<String>)> {
@@ -78,21 +89,85 @@ fn read_css(path: &Path, base: &Path) -> Result<String, (&'static str, Option<St
     Ok(inline_assets(&css, base))
 }
 
+#[derive(Serialize)]
+struct SkinScript {
+    source: String,
+    digest: String,
+}
+
+fn read_script(dir: &Path) -> std::io::Result<Option<SkinScript>> {
+    use std::io::{Error, Read};
+    let path = dir.join("skin.js");
+    if !path.try_exists()? {
+        return Ok(None);
+    }
+    if !path.symlink_metadata()?.is_file() || dir.symlink_metadata()?.is_symlink() {
+        return Err(Error::other("skin.js: expected a regular file"));
+    }
+    let mut source = String::new();
+    std::fs::File::open(path)?.take(128 * 1024 + 1).read_to_string(&mut source)?;
+    if source.len() > 128 * 1024 {
+        return Err(Error::other("skin.js > 128 KiB"));
+    }
+    Ok(Some(SkinScript {
+        digest: format!("{:x}", Sha256::digest(source.as_bytes())),
+        source,
+    }))
+}
+
+// Process-local only: an overlay recreated after idle gets the exact approved
+// snapshot, never a newer file or a persisted session grant.
+static ACTIVE_SCRIPT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+pub fn set_skin_script(app: tauri::AppHandle, source: Option<String>) -> R<()> {
+    *ACTIVE_SCRIPT.lock().unwrap() = source;
+    app.emit_to("overlay", "skin:changed", ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn active_skin_script() -> Option<String> {
+    ACTIVE_SCRIPT.lock().unwrap().clone()
+}
+
 fn read_dir_skin(id: String, dir: &Path) -> RawSkin {
     let css_path = dir.join("skin.css");
     if !css_path.is_file() {
         return failed(id, "dir", "missing_css", None);
     }
     let manifest = std::fs::read_to_string(dir.join("skin.json")).ok();
+    let script = match read_script(dir) {
+        Ok(value) => value,
+        Err(e) => return failed(id, "dir", "read", Some(e.to_string())),
+    };
     match read_css(&css_path, dir) {
-        Ok(css) => RawSkin { id, kind: "dir", css: Some(css), manifest, error: None, detail: None },
-        Err((code, detail)) => RawSkin { manifest, ..failed(id, "dir", code, detail) },
+        Ok(css) => RawSkin {
+            id,
+            kind: "dir",
+            script,
+            css: Some(css),
+            manifest,
+            error: None,
+            detail: None,
+        },
+        Err((code, detail)) => RawSkin {
+            manifest,
+            ..failed(id, "dir", code, detail)
+        },
     }
 }
 
 fn read_file_skin(id: String, path: &Path, base: &Path) -> RawSkin {
     match read_css(path, base) {
-        Ok(css) => RawSkin { id, kind: "file", css: Some(css), manifest: None, error: None, detail: None },
+        Ok(css) => RawSkin {
+            id,
+            kind: "file",
+            script: None,
+            css: Some(css),
+            manifest: None,
+            error: None,
+            detail: None,
+        },
         Err((code, detail)) => failed(id, "file", code, detail),
     }
 }
@@ -224,6 +299,21 @@ pub fn open_skins_folder(state: State<AppState>) -> R<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn script_snapshot_changes_and_is_bounded() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let path = dir.join("skin.js");
+        assert!(read_script(dir).unwrap().is_none());
+        std::fs::write(&path, "first").unwrap();
+        let first = read_script(dir).unwrap().unwrap();
+        std::fs::write(&path, "second").unwrap();
+        assert_ne!(first.digest, read_script(dir).unwrap().unwrap().digest);
+        assert_eq!(first.source, "first");
+        std::fs::write(&path, vec![0; 131073]).unwrap();
+        assert!(read_script(dir).is_err());
+    }
 
     #[test]
     fn base64_matches_reference() {

@@ -214,6 +214,8 @@ fn main() {
             config_io::open_config_folder,
             skins::skins_dir,
             skins::list_skins,
+            skins::active_skin_script,
+            skins::set_skin_script,
             skins::skins_stamp,
             skins::delete_skin,
             skins::open_skins_folder,

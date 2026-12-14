@@ -1,0 +1,41 @@
+<!doctype html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'">
+<script>
+'use strict'
+// Only this fixed bridge runs in the opaque iframe. Skin text is never HTML.
+addEventListener('message', function init(event) {
+  if (event.source !== parent || !event.ports[0]) return
+  removeEventListener('message', init)
+  const port = event.ports[0]
+  const bootstrap = `
+    'use strict';
+    for (const key of ['Worker','SharedWorker','BroadcastChannel','WebTransport','RTCPeerConnection']) {
+      Object.defineProperty(self, key, { value: undefined })
+    }
+    const send = self.postMessage.bind(self)
+    let canvas
+    self.onmessage = ({data}) => {
+      canvas ??= new OffscreenCanvas(data.width, data.height)
+      draw(data, canvas)
+      const bitmap = canvas.transferToImageBitmap()
+      send(bitmap, [bitmap])
+    }
+  `
+  const url = URL.createObjectURL(new Blob([bootstrap, '\n', event.data], {type:'text/javascript'}))
+  const worker = new Worker(url)
+  URL.revokeObjectURL(url)
+  worker.onerror = () => port.postMessage(false)
+  let pending = false
+  worker.onmessage = e => {
+    if (pending && e.data instanceof ImageBitmap) {
+      pending = false
+      port.postMessage(e.data, [e.data])
+    }
+  }
+  port.onmessage = ({data}) => {
+    pending = true
+    worker.postMessage(data)
+  }
+  addEventListener('pagehide', () => worker.terminate())
+})
+</script>

@@ -6,6 +6,7 @@ import { isPageActive, onPageActiveChange } from '../../pageActive'
 
 import { hintDecoration, resolveTrail, type Appearance, type TrailStyle } from '../../skins/appearance'
 import { drawStroke, effectiveLifetime, strokeAlive, type BrushStyle, type Stroke, type TrailPoint } from '../../skins/brushes'
+import { ScriptTrail } from '../../skins/scriptTrail'
 
 /** 预览用的「2」字轨迹 */
 const PREVIEW_STROKE: Point[] = (() => {
@@ -186,6 +187,8 @@ type PadStroke = Stroke & { matched: boolean }
 class GesturePad {
   style: BrushStyle
   miss = ''
+  readonly script = new ScriptTrail()
+  source?: string
   strokes: PadStroke[] = []
   cur: PadStroke | null = null
   demo: { path: DemoPath; label: string; t0: number; shown: boolean; done: boolean } | null = null
@@ -218,6 +221,7 @@ class GesturePad {
     const stroke: PadStroke = { points: [], down: true, end: 0, style: { ...this.style }, matched: true }
     this.strokes = [...this.strokes.slice(-3), stroke]
     this.cur = stroke
+    this.script.begin(this.canvas, this.source, stroke.points)
     this.kick()
     return stroke
   }
@@ -231,6 +235,7 @@ class GesturePad {
     this.cur.down = false
     this.cur.end = performance.now()
     this.cur.matched = matched
+    this.script.end(matched)
     this.cur = null
   }
 
@@ -252,6 +257,7 @@ class GesturePad {
   }
 
   showHint(text: string) {
+    this.script.name = text
     const el = this.hint
     window.clearTimeout(this.hideTimer)
     if (el.textContent === text && el.classList.contains('visible')) return
@@ -344,6 +350,7 @@ class GesturePad {
   }
 
   destroy() {
+    this.script.stop()
     cancelAnimationFrame(this.raf)
     window.clearTimeout(this.hideTimer)
   }
@@ -366,7 +373,7 @@ function readPadBg(): PadBg {
  * 外观页右侧的手势预览板：换皮肤（包括悬停预览）时立刻用新皮肤画一笔并弹出提示框，
  * 停在一个皮肤上会隔一会儿重画；也可以按住左键自己画。
  */
-export function SkinGesturePad({ s, appearance, skinKey }: { s: Settings; appearance: Appearance; skinKey: string }) {
+export function SkinGesturePad({ s, appearance, skinKey, source }: { s: Settings; appearance: Appearance; skinKey: string; source?: string }) {
   const trail = resolveTrail({ color: s.trail_color, missColor: s.miss_color, width: s.trail_width, glowColor: s.glow_color, glowBlur: s.glow_blur }, appearance)
   const { brush, color, accent, width, lifetime, missColor, glowBlur, glowColor } = trail
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -406,10 +413,12 @@ export function SkinGesturePad({ s, appearance, skinKey }: { s: Settings; appear
     if (!p) return
     p.style = { brush, color, accent, width, lifetime }
     p.miss = missColor
+    if (p.source !== source) p.script.stop()
+    p.source = source
     if (p.cur && !p.demo) return
     const id = window.setTimeout(() => p.play(), 60)
     return () => window.clearTimeout(id)
-  }, [skinKey, brush, color, accent, width, lifetime, missColor])
+  }, [skinKey, source, brush, color, accent, width, lifetime, missColor])
 
   const pos = (e: React.PointerEvent<HTMLDivElement>): Point => {
     const r = e.currentTarget.getBoundingClientRect()

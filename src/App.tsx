@@ -41,6 +41,7 @@ import { SettingsPage, type SettingsTab } from './components/settings/SettingsPa
 import { Sidebar, type Page } from './components/Sidebar'
 import { VersionDialog } from './components/VersionDialog'
 import { useSkins } from './skins/useSkins'
+import { ScriptWarning } from './skins/ScriptWarning'
 import { EffectsLayer } from './skins/EffectsLayer'
 
 type Filter = 'all' | 'draw' | 'edge' | 'hot' | 'conf'
@@ -923,6 +924,8 @@ export function App() {
         />
       )}
       <EffectsLayer effects={skins.active.effects} enabled={skins.enabled} page={page} />
+      {skins.warning && <ScriptWarning warning={skins.warning} respond={skins.respond}
+        key={skins.warning === 'enable' ? 'enable' : skins.warning.id + ':' + skins.warning.script?.digest} />}
     </div>
   )
 }
