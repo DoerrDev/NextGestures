@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { parseAppearance, resolveTrail } from './appearance'
+import { appearanceCss, parseAppearance, resolveTrail, trailPatch, waveTuning, withTrail } from './appearance'
 import { BRUSH_IDS, drawStroke, fadeAlpha, parseHex, resample, StrokeStack, strokeAlive, type BrushStyle, type Stroke, type TrailPoint } from './brushes'
 import { buildSkinPrompt } from './prompt'
 
 const personal = { color: '#0000ff', missColor: '#aaaaaa', width: 4, glowColor: '#00caf2', glowBlur: 8 }
+
+describe('independent trail selection', () => {
+  const skin = { trailBrush: 'resonance', waveSpeed: 1, trailWidth: 7, trailColor: '#fff', hintSize: 18 } as const
+  it('preserves non-trail skin fields and drops unrelated trail defaults', () => {
+    expect(withTrail(skin, 'solid', { trailLifetime: 0 })).toEqual({ hintSize: 18, trailBrush: 'solid', trailLifetime: 0 })
+    expect(resolveTrail(personal, withTrail(skin, 'solid'))).toMatchObject({ color: personal.color, width: 4 })
+  })
+  it('applies only valid trail edits while following a skin', () => {
+    const patch = trailPatch({ trailWidth: 5, waveSpeed: 0, trailBrush: 'tube', hintSize: 36, trailLifetime: -1 })
+    expect(withTrail(skin, null, patch)).toEqual({ ...skin, trailWidth: 5, waveSpeed: 0 })
+  })
+})
 
 describe('brush fields in skin.json', () => {
   it('accepts shipped brushes and rejects dropped or unknown ones', () => {
@@ -46,6 +58,44 @@ describe('resolveTrail', () => {
     const style = resolveTrail(personal, { trailBrush: 'branch' })
     expect(style).toMatchObject({ brush: 'branch', color: '#0000ff', width: 4, glowBlur: 0, accent: '#ffe3a4', lifetime: 2200 })
     expect(resolveTrail(personal, { trailBrush: 'tube', glowBlur: 6, trailLifetime: 300 })).toMatchObject({ glowBlur: 6, lifetime: 300 })
+  })
+})
+
+describe('resonance tuning and decorative slots', () => {
+  it('limits local overrides to valid brush controls', () => {
+    expect(waveTuning({ waveSpeed: 0, waveLength: -5, trailLifetime: 250, navArtHeight: 220, trailBrush: 'echo' }))
+      .toEqual({ waveSpeed: 0, trailLifetime: 250 })
+  })
+
+  it('moves the pulse back along the stroke, except with reduced motion', () => {
+    const points = [{ x: 0, y: 0, t: 0 }, { x: 300, y: 0, t: 200 }]
+    const style = resolveTrail(personal, { trailBrush: 'resonance', trailLifetime: 1000 })
+    const position = (elapsed: number, reduced = false) => {
+      const { ctx } = fakeContext()
+      let pulse = -1
+      ctx.arc = (x) => { pulse = x }
+      drawStroke(ctx, { points, style, down: false, end: 200 }, 200 + elapsed, reduced)
+      return pulse
+    }
+    expect(position(0)).toBe(300)
+    expect(position(310)).toBeCloseTo(150)
+    expect(position(620)).toBe(0)
+    expect(position(100, true)).toBe(300)
+  })
+
+  it('passes zero amplitude and speed through unchanged', () => {
+    const tuning = { waveAmplitude: 0, waveLength: 36, waveSpeed: 0 }
+    const { appearance, warnings } = parseAppearance({ trailBrush: 'resonance', ...tuning })
+    expect(warnings).toEqual([])
+    expect(resolveTrail(personal, appearance)).toMatchObject(tuning)
+  })
+
+  it('rejects excessive sizes and unsafe wave periods without breaking the skin', () => {
+    const result = parseAppearance({ waveLength: 0, waveSpeed: Infinity, waveAmplitude: -1,
+      navArtHeight: 241, settingsArtHeight: -3, toolbarArtHeight: 17, paneArtHeight: 4 })
+    expect(result.warnings).toHaveLength(6)
+    expect(appearanceCss(result.appearance)).toBe('\n:root{--skin-pane-height:4px}')
+    expect(appearanceCss({})).toBe('')
   })
 })
 
@@ -172,5 +222,9 @@ describe('skin author prompt', () => {
     const prompt = buildSkinPrompt('C:/skins', '')
     for (const id of BRUSH_IDS) expect(prompt).toContain(id)
     expect(prompt).toContain('trailLifetime')
+    for (const slot of ['nav', 'toolbar', 'pane', 'settings', 'canvas']) {
+      expect(prompt).toContain(`[data-skin-slot="${slot}"]`)
+    }
+    expect(prompt).toContain('waveAmplitude')
   })
 })

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Copy, FolderOpen, Pipette } from 'lucide-react'
 import { t } from '../../i18n'
 
@@ -100,6 +100,7 @@ type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex: string }> }
 
 export function ColorField({ id, value, onChange }: { id: string; value: string; onChange: (color: string) => void }) {
   const EyeDropper = (window as unknown as { EyeDropper?: EyeDropperCtor }).EyeDropper
+  const [draft, setDraft] = useState<string | null>(null)
   const valid = /^#[0-9a-fA-F]{6}$/.test(value)
   const pick = async () => {
     if (!EyeDropper) return
@@ -115,7 +116,12 @@ export function ColorField({ id, value, onChange }: { id: string; value: string;
         <label className="sp-chip" style={{ background: valid ? value : 'transparent' }} title={value}>
           <input type="color" value={valid ? value : '#6fc2ff'} onChange={(e) => onChange(e.target.value)} />
         </label>
-        <input id={id} type="text" className="sp-hex" value={value} spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+        <input id={id} type="text" className="sp-hex" value={draft ?? value} spellCheck={false}
+          onBlur={() => setDraft(null)} onChange={e => {
+            const next = e.target.value
+            setDraft(next)
+            if (/^#[0-9a-f]{6}$/i.test(next)) onChange(next)
+          }} />
         {EyeDropper && (
           <button type="button" className="btn-icon" title={t('pickColor')} onClick={pick}>
             <Pipette size={14} strokeWidth={2} />

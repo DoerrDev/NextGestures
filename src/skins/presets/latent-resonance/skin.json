@@ -1,0 +1,34 @@
+{
+  "name": "潜空间 · 共振",
+  "author": "Codex",
+  "description": "你写下一段波形，松手时，光循原路回信。",
+  "base": "dark",
+  "effects": {
+    "click": {
+      "type": "ripple",
+      "color": "var(--accent)"
+    },
+    "transition": "fade"
+  },
+  "appearance": {
+    "trailBrush": "resonance",
+    "trailColor": "#8056F2",
+    "trailAccent": "#53F4F2",
+    "trailWidth": 3.5,
+    "trailLifetime": 780,
+    "missColor": "#C45C93",
+    "hintColor": "#EEECFF",
+    "hintBackground": "#100E20F5",
+    "hintBorder": "#9983FC",
+    "hintMotion": "slide",
+    "hintRadius": 16,
+    "hintShadow": 16,
+    "waveAmplitude": 14,
+    "waveLength": 108,
+    "waveSpeed": 0.54,
+    "navArtHeight": 162,
+    "toolbarArtHeight": 3,
+    "paneArtHeight": 3,
+    "settingsArtHeight": 3
+  }
+}

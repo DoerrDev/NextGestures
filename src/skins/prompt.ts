@@ -242,6 +242,7 @@ const BRUSH_INFO: Record<BrushId, [string, string, string]> = {
   drybrush: ['飞白：七根鬃丝的干笔，笔速越快墨越干，鬃丝间断墨留白，起笔顿、收笔出锋；只用主色', '飛白：七根鬃絲的乾筆，筆速越快墨越乾，鬃絲間斷墨留白，起筆頓、收筆出鋒；只用主色', 'dry brush: seven bristle strands that run dry faster when you move fast, leaving white gaps, pressed start and pointed finish; main color only'],
   ember: ['余烬：笔迹从白热冷却成暗红，火星拖着短尾上浮、闪烁、熄灭；主色是火线，点缀色是白热色和火星', '餘燼：筆跡從白熱冷卻成暗紅，火星拖著短尾上浮、閃爍、熄滅；主色是火線，點綴色是白熱色和火星', 'embers: the line cools from white-hot to dark red while trailing sparks rise, flicker and die; main is the fire line, accent is the white heat and sparks'],
   lightning: ['电弧：不规则重新放电的锯齿电弧，带多级分叉，笔尖是电光球，松手后闪烁熄灭；点缀色是白芯', '電弧：不規則重新放電的鋸齒電弧，帶多級分叉，筆尖是電光球，放開後閃爍熄滅；點綴色是白芯', 'lightning: a jagged arc that re-strikes at irregular intervals with branching forks and a glowing ball at the tip, flickers out on release; accent is the hot core'],
+  resonance: ['共振：两束波纹沿笔迹交织，松手后光点原路返回；waveAmplitude 半幅(px)、waveLength 波长(px)、waveSpeed 每秒周期数', '共振：兩束波紋沿筆跡交織，放開後光點原路返回；waveAmplitude 半幅(px)、waveLength 波長(px)、waveSpeed 每秒週期數', 'resonance: braided waves collapse behind a returning pulse; waveAmplitude half spread (px), waveLength period (px), waveSpeed cycles/sec'],
   echo: ['残影：两道错位残影延迟追随主线，颜色从主色渐变到点缀色，松手后追上并散开', '殘影：兩道錯位殘影延遲追隨主線，顏色從主色漸變到點綴色，放開後追上並散開', 'echo: two offset afterimages lag behind the main line, shading from main to accent, then catch up and spread out on release'],
   wake: ['航迹：像船划过水面，两道尾浪向两侧推开成 V 字，中间有横向波纹；点缀色是笔尖浪花', '航跡：像船劃過水面，兩道尾浪向兩側推開成 V 字，中間有橫向波紋；點綴色是筆尖浪花', 'wake: like a boat on water, two waves spread into a V with cross ripples between them; accent is the spray at the tip'],
   galaxy: ['星河：中间密两边疏的星尘组成发光带并慢慢散开，偶尔有带十字星芒的亮星；主色和点缀色混在星尘里', '星河：中間密兩邊疏的星塵組成發光帶並慢慢散開，偶爾有帶十字星芒的亮星；主色和點綴色混在星塵裡', 'milky way: a glowing band of star dust, dense in the middle, slowly spreading, with a few bright spiked stars; main and accent mix in the dust'],
@@ -316,6 +317,18 @@ export function brushLabel(id: BrushId): string {
   return text.split(/[：:]/)[0]
 }
 
+const SLOT_GUIDE = [
+  '装饰槽：只绘制 CSS 背景。侧栏插画只占空闲区，折叠时隐藏。侧栏和三条题头饰带默认高度为 0，在 appearance 里设置像素高度。画布层位于笔迹后，录制时可用 .hero.rec 调整。',
+  '裝飾槽：只繪製 CSS 背景。側欄插圖只佔空白區，摺疊時隱藏。側欄及三條標題飾帶預設高度為 0，在 appearance 設定像素高度。畫布層在筆跡後方，可用 .hero.rec 調整。',
+  'Decorative CSS backgrounds only, no text or controls. Nav uses leftover space and hides when collapsed. The three header strips default to zero height; specify pixels in appearance. Canvas sits behind strokes; use .hero.rec while recording.',
+]
+
+const SLOT_FIELDS = `[data-skin-slot="nav"]       navArtHeight       [data-page] [data-enabled="false"]
+[data-skin-slot="toolbar"]   toolbarArtHeight   [data-view]
+[data-skin-slot="pane"]      paneArtHeight      [data-category]
+[data-skin-slot="settings"]  settingsArtHeight  [data-tab]
+[data-skin-slot="canvas"]    .hero / .hero.rec  [data-mode]`
+
 const SCRIPT_GUIDE = `
 ## skin.js (UTF-8, max 128 KiB)
 Add a standalone skin.js next to skin.css and skin.json. Implement synchronous draw(frame, canvas).
@@ -346,7 +359,7 @@ export function buildSkinPrompt(dir: string, style: string, advanced = false): s
   const prompt = lang === 'en' ? EN(dir, s) : lang === 'zh-TW' ? ZH_TW(dir, s) : ZH_CN(dir, s)
   const col = lang === 'en' ? 2 : lang === 'zh-TW' ? 1 : 0
   const base = advanced ? prompt.replace(/不支持 JavaScript。|不支援 JavaScript。|JavaScript is not supported\. /, '') : prompt
-  return base + '\n\n' + intro
+  return base + '\n\n' + SLOT_GUIDE[col] + '\n' + SLOT_FIELDS + '\n\n' + intro
     + '\n{"appearance":{"trailBrush":"branch","trailColor":"#e0577f","trailAccent":"#ffe3a4","trailWidth":3,"hintRadius":10}}\n'
     + appearanceGuide() + '\n\n' + brushGuide(col)
     + (advanced ? '\n' + SCRIPT_GUIDE : '')

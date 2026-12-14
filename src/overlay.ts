@@ -71,7 +71,7 @@ let trailHintPlacement: HintPlacement | null = null
 
 /** 一笔轨迹：点为 CSS 像素，带到达时间；外观在起笔时定下，消退中换皮肤也不影响已松手的笔画 */
 interface LiveStroke extends Stroke {
-  trail: TrailStyle
+  style: TrailStyle
   matched: boolean
 }
 /** 正在画的一笔，加上最多一笔松手后仍在消退的笔画（快速连续手势时上一笔在这里继续消退） */
@@ -133,17 +133,13 @@ function schedule() {
 
 /** 辉光交给 CSS drop-shadow 由合成器出，不会逐段叠加也不吃 CPU */
 function applyGlow(stroke: LiveStroke | undefined) {
-  const glow = stroke?.matched && stroke.trail.glowBlur > 0 ? stroke.trail : null
+  const glow = stroke?.matched && stroke.style.glowBlur > 0 ? stroke.style : null
   // 每帧重设同样的 filter 也会触发样式重算
   const filter = glow ? `drop-shadow(0 0 ${glow.glowBlur}px ${glow.glowColor})` : 'none'
   if (filter !== appliedFilter) {
     canvas.style.filter = filter
     appliedFilter = filter
   }
-}
-
-function brushOf(trail: TrailStyle) {
-  return { brush: trail.brush, color: trail.color, accent: trail.accent, width: trail.width, lifetime: trail.lifetime }
 }
 
 /**
@@ -162,7 +158,7 @@ function repaint(now = performance.now()) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   for (const s of strokes) {
     if (s.points.length < 2) continue
-    drawStroke(ctx, s, now, reduced, s.matched ? undefined : s.trail.missColor)
+    drawStroke(ctx, s, now, reduced, s.matched ? undefined : s.style.missColor)
     dirty = true
   }
   ctx.resetTransform()
@@ -197,7 +193,7 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
     missColor: payload.miss_color,
   }
   style = resolveTrail(baseStyle, appearance)
-  trails.begin({ points: [], down: true, end: 0, style: brushOf(style), trail: style, matched: false }, performance.now(), reducedMotion.matches)
+  trails.begin({ points: [], down: true, end: 0, style, matched: false }, performance.now(), reducedMotion.matches)
   scriptTrail.begin(canvas, baseStyle.showTrail ? scriptSource : undefined, trails.active!.points)
   if (labelMode !== 'settings') {
     setLabelStyle(
@@ -357,8 +353,7 @@ window.addEventListener('storage', (event) => {
   style = resolveTrail(baseStyle, appearance)
   // 正在画的一笔立即换成新外观；已松手消退中的笔画保持原样
   if (trails.active) {
-    trails.active.trail = style
-    trails.active.style = brushOf(style)
+    trails.active.style = style
   }
   applyHintAppearance()
   schedule()

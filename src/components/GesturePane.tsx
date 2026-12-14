@@ -887,6 +887,7 @@ export function GesturePane(props: Props) {
           )}
         </div>
       </header>
+      <div className="skin-art" data-skin-slot="pane" data-category={cat} aria-hidden="true" />
 
       <div className="d-body">
         {props.conflicts.map((c) => (
@@ -912,7 +913,10 @@ export function GesturePane(props: Props) {
             <b>{t('gpTriggerMode')}</b>
             {seg(mode, [['draw', t('gpModeDraw')], ['edge', t('screenEdge')], ['hot', t('hotkeyOnly')]], switchMode, (m) => busy && m !== mode)}
           </div>
-          <div data-tour={mode === 'edge' ? 'zone' : 'record'} ref={heroRef} className={`hero mode-${mode}${recording ? ' rec' : ''}${shown.trigger ? ' invalid' : ''}`}>{hero()}</div>
+          <div data-tour={mode === 'edge' ? 'zone' : 'record'} ref={heroRef} className={`hero mode-${mode}${recording ? ' rec' : ''}${shown.trigger ? ' invalid' : ''}`}>
+            <div className="skin-art" data-skin-slot="canvas" data-mode={mode} aria-hidden="true" />
+            {hero()}
+          </div>
           {fieldErr('trigger')}
           {heroBelow()}
           <div data-tour="hotkey" data-ready={hotkey.length > 0} className="hotbox">

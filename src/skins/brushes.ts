@@ -7,7 +7,7 @@
  */
 
 export const BRUSH_IDS = [
-  'solid', 'comet', 'blade', 'branch', 'petalstorm', 'brush', 'wash', 'nib', 'drybrush', 'ember', 'lightning', 'echo', 'wake', 'galaxy', 'constellation',
+  'solid', 'comet', 'blade', 'branch', 'petalstorm', 'brush', 'wash', 'nib', 'drybrush', 'ember', 'lightning', 'echo', 'resonance', 'wake', 'galaxy', 'constellation',
   'tube', 'dual', 'fiber', 'aurora', 'cutter', 'holo', 'pixel', 'blocks', 'ribbon', 'lightpaint', 'mist', 'sketch', 'dust',
   'vine', 'firefly', 'flame', 'smoke', 'haze', 'dawn', 'bubble', 'raindrop', 'waterfilm',
 ] as const
@@ -40,6 +40,7 @@ export const BRUSH_DEFAULTS: Record<BrushId, { accent: string; lifetime: number 
   drybrush: { accent: '#ffffff', lifetime: 1400 },
   ember: { accent: '#ffd36b', lifetime: 1300 },
   lightning: { accent: '#ffffff', lifetime: 700 },
+  resonance: { accent: '#75f6ff', lifetime: 720 },
   echo: { accent: '#ffffff', lifetime: 900 },
   wake: { accent: '#ffffff', lifetime: 1600 },
   galaxy: { accent: '#ffffff', lifetime: 1500 },
@@ -68,7 +69,16 @@ export const BRUSH_DEFAULTS: Record<BrushId, { accent: string; lifetime: number 
   waterfilm: { accent: '#ffffff', lifetime: 2800 },
 }
 
-export interface BrushStyle {
+export const WAVE_DEFAULTS = { waveAmplitude: 12, waveLength: 96, waveSpeed: 0.62 }
+
+export interface WaveOptions {
+  /** Resonance: half spread and period in CSS px, phase speed in cycles/s. */
+  waveAmplitude?: number
+  waveLength?: number
+  waveSpeed?: number
+}
+
+export interface BrushStyle extends WaveOptions {
   brush: BrushId
   color: string
   accent: string
@@ -221,6 +231,7 @@ export function resample(points: TrailPoint[], step: number): Sample[] {
 /* ================= 绘制上下文 ================= */
 
 interface Frame {
+  wave: WaveOptions
   S: Sample[]
   down: boolean
   /** 动画时钟；减少动态效果时冻结 */
@@ -990,6 +1001,44 @@ const BRUSHES: Record<BrushId, (ctx: Ctx, f: Frame) => void> = {
     if (f.released >= 0 && f.released < 140 && !f.reduced) {
       path(ctx, f, { w: 5 * m, col: rgb(Ac, 0.7), a: 1 - f.released / 140, off: J })
     }
+  },
+
+  resonance(ctx, f) {
+    // One stable spine preserves the actual gesture. The two voices fold back
+    // together behind a pulse travelling from the tip back to the origin.
+    const { S, C, Ac, D, m, wave, reduced } = f
+    const period = wave.waveLength ?? WAVE_DEFAULTS.waveLength
+    const amplitude = Math.min(wave.waveAmplitude ?? WAVE_DEFAULTS.waveAmplitude, D / 5)
+    const elapsed = f.down || reduced ? 0 : Math.max(0, f.released)
+    const progress = clamp01(elapsed / Math.max(1, f.L * 0.62))
+    const front = (1 - progress) * D
+    const phase = (f.clock - (reduced ? 0 : S[0].t)) * (wave.waveSpeed ?? WAVE_DEFAULTS.waveSpeed) / 1000
+    const envelope = (s: Sample) => {
+      const edge = clamp01(Math.min(s.d, D - s.d) / (period * 0.22))
+      const collapse = f.down || reduced ? 1 : clamp01((front - s.d) / (period * 0.22))
+      return amplitude * Math.min(edge, collapse)
+    }
+    path(ctx, f, { w: 4.6 * m, col: rgb(lerp(C, BLACK, 0.55)), a: 0.65 })
+    path(ctx, f, { w: 3 * m, col: rgb(C) })
+    path(ctx, f, { w: m, col: rgb(lerp(C, WHITE, 0.8)) })
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const off = (s: Sample) => side * envelope(s) * Math.sin(TAU * (s.d / period - phase) + i * 0.34)
+        const col = rgb(lerp(C, Ac, side > 0 ? 1 - i * 0.19 : i * 0.18))
+        path(ctx, f, { w: (i ? 0.8 : 1.45) * Math.sqrt(m), col, a: i ? 0.45 : 0.97, off, chunk: 10 })
+      }
+    }
+    // Interpolate along arc length rather than jumping by one sample per frame.
+    const index = (1 - progress) * (S.length - 1)
+    const i = Math.floor(index)
+    const a = S[i], b = S[Math.min(i + 1, S.length - 1)]
+    const x = a.x + (b.x - a.x) * (index - i)
+    const y = a.y + (b.y - a.y) * (index - i)
+    const alpha = f.A(a)
+    const radius = (5 + 3 * Math.sin(progress * Math.PI)) * Math.sqrt(m)
+    glowDot(ctx, x, y, 3 * radius, Ac, 0.65 * alpha)
+    dot(ctx, x, y, radius * 0.64, rgb(C, alpha))
+    star(ctx, x, y, radius, rgb(WHITE, alpha))
   },
 
   echo(ctx, f) {
@@ -2313,6 +2362,7 @@ export function drawStroke(ctx: Ctx, stroke: Stroke, now: number, reduced = fals
   const Ac = colorOverride ? lerp(C, WHITE, 0.45) : parseHex(style.accent, WHITE)
   const { down, end } = stroke
   const f: Frame = {
+    wave: style,
     S,
     down,
     clock: reduced ? 0 : now,

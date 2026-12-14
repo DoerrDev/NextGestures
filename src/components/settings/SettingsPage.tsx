@@ -35,6 +35,9 @@ import appIcon from '../../../src-tauri/icons/128x128.png'
 import { api, TRIGGERS, type AiCheck, type AiSettings, type Settings, type TriggerButton, type VirtualScreenSize } from '../../api'
 import { TRIGGER_SHORT } from '../../gestureMeta'
 import { t, type Key } from '../../i18n'
+import { resolveTrail, WAVE_BOUNDS } from '../../skins/appearance'
+import { BRUSH_IDS, isBrush, WAVE_DEFAULTS } from '../../skins/brushes'
+import { brushLabel } from '../../skins/prompt'
 import type { SkinsState } from '../../skins/useSkins'
 import { DEFAULT_SKIN } from '../../skins/skins'
 import { HotkeyRecorder } from '../HotkeyRecorder'
@@ -58,7 +61,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { id: 'trigger', label: 'tabTrigger', desc: 'setDescTrigger', icon: MousePointer2, group: 'setGroupGesture', keys: ['triggerButtons', 'setMove', 'setMatch'] },
   { id: 'trail', label: 'tabTrail', desc: 'setDescTrail', icon: Spline, group: 'setGroupGesture',
-    keys: ['setQuiet', 'showTrail', 'trailColor', 'missColor', 'trailWidth', 'glowColor', 'glowBlur'] },
+    keys: ['setQuiet', 'showTrail', 'trailBrush', 'trailAccent', 'waveTitle', 'waveAmplitude', 'waveLength', 'waveSpeed', 'trailLifetime', 'trailColor', 'missColor', 'trailWidth', 'glowColor', 'glowBlur'] },
   { id: 'hint', label: 'tabHint', desc: 'setDescHint', icon: MessageSquareText, group: 'setGroupGesture',
     keys: ['setHintTopmost', 'setFontSize', 'hintColor', 'setHintX', 'setHintY'] },
   { id: 'look', label: 'setTabLook', desc: 'setDescLook', icon: Shirt, group: 'setGroupPersonal',
@@ -252,6 +255,7 @@ export function SettingsPage(props: Props) {
       skins.setSkin(DEFAULT_SKIN)
       skins.setEnabled(true)
     } else {
+      if (tab === 'trail') skins.resetTrails()
       const d = DEFAULTS[tab]
       if (!d) return
       setS((prev) => ({ ...prev, ...d }))
@@ -303,7 +307,11 @@ export function SettingsPage(props: Props) {
         </>
       )
       break
-    case 'trail':
+    case 'trail': {
+      const trail = resolveTrail({
+        color: s.trail_color, missColor: s.miss_color, width: s.trail_width,
+        glowColor: s.glow_color, glowBlur: s.glow_blur,
+      }, skins.active.appearance)
       body = (
         <>
           <Group title={t('setSecDisplay')}>
@@ -315,20 +323,52 @@ export function SettingsPage(props: Props) {
             </Row>
           </Group>
           <Group title={t('setSecStyle')}>
-            <Row icon={Palette} label={t('trailColor')} htmlFor="s-color" full>
-              <ColorField id="s-color" value={s.trail_color} onChange={(v) => set('trail_color', v)} />
+            <Row icon={Spline} label={t('trailBrush')} htmlFor="s-brush">
+              <select id="s-brush" className="sp-brush" value={skins.brush ?? ''}
+                onChange={e => skins.selectBrush(isBrush(e.target.value) ? e.target.value : null)}>
+                <option value="">{t('followSkin')} · {brushLabel(skins.skinBrush)}</option>
+                {BRUSH_IDS.map(id => <option key={id} value={id}>{brushLabel(id)}</option>)}
+              </select>
             </Row>
-            <Row icon={X} label={t('missColor')} desc={t('setMissDesc')} htmlFor="s-miss" full>
-              <ColorField id="s-miss" value={s.miss_color} onChange={(v) => set('miss_color', v)} />
+            <Row icon={RotateCcw} label={t('trailLifetime')} htmlFor="trailLifetime">
+              <Slider id="trailLifetime" min={0} max={WAVE_BOUNDS.trailLifetime[1]} unit="ms"
+                value={trail.lifetime} onChange={trailLifetime => skins.tuneTrail({ trailLifetime })} />
             </Row>
+            {trail.brush === 'resonance' && (['waveAmplitude', 'waveLength', 'waveSpeed'] as const).map(key => {
+              const [min, max] = WAVE_BOUNDS[key]
+              return (
+                <Row key={key} icon={Spline} label={t(key)} htmlFor={key}>
+                  <Slider id={key} min={min} max={max} value={trail[key] ?? WAVE_DEFAULTS[key]}
+                    step={key === 'waveSpeed' ? 0.01 : 1} unit={key === 'waveSpeed' ? 'Hz' : 'px'}
+                    onChange={v => skins.tuneTrail({ [key]: Math.min(max, Math.max(min, v)) })} />
+                </Row>
+              )
+            })}
             <Row icon={Ruler} label={t('trailWidth')} htmlFor="s-width">
-              <Slider id="s-width" min={1} max={16} step={0.5} value={s.trail_width} unit="px" onChange={(v) => set('trail_width', v)} />
+              <Slider id="s-width" min={1} max={16} step={0.5} value={trail.width} unit="px"
+                onChange={trailWidth => skins.tuneTrail({ trailWidth })} />
+            </Row>
+            <Row icon={Palette} label={t('trailColor')} htmlFor="s-color" full>
+              <ColorField id="s-color" value={trail.color} onChange={trailColor => skins.tuneTrail({ trailColor })} />
+            </Row>
+            {trail.brush !== 'solid' && (
+              <Row icon={Palette} label={t('trailAccent')} htmlFor="s-accent" full>
+                <ColorField id="s-accent" value={trail.accent} onChange={trailAccent => skins.tuneTrail({ trailAccent })} />
+              </Row>
+            )}
+            <Row icon={X} label={t('missColor')} desc={t('setMissDesc')} htmlFor="s-miss" full>
+              <ColorField id="s-miss" value={trail.missColor} onChange={missColor => skins.tuneTrail({ missColor })} />
             </Row>
             <Row icon={Sun} label={t('glowColor')} htmlFor="s-glow" full>
-              <ColorField id="s-glow" value={s.glow_color} onChange={(v) => set('glow_color', v)} />
+              <ColorField id="s-glow" value={trail.glowColor} onChange={glowColor => skins.tuneTrail({ glowColor })} />
             </Row>
             <Row icon={Sun} label={t('glowBlur')} htmlFor="s-glow-blur">
-              <Slider id="s-glow-blur" min={0} max={40} value={s.glow_blur} onChange={(v) => set('glow_blur', v)} />
+              <Slider id="s-glow-blur" min={0} max={40} value={trail.glowBlur} onChange={glowBlur => skins.tuneTrail({ glowBlur })} />
+            </Row>
+            <Row full>
+              <button type="button" className="btn-outline btn-xs" onClick={() => skins.tuneTrail(null)}>
+                <RotateCcw size={13} /> {t('trailReset')}
+              </button>
             </Row>
           </Group>
         </>
@@ -340,6 +380,7 @@ export function SettingsPage(props: Props) {
         </>
       )
       break
+    }
     case 'hint':
       body = (
         <>
@@ -396,6 +437,11 @@ export function SettingsPage(props: Props) {
               <Switch on={autostart} onChange={toggleAutostart} label={t('autostart')} />
             </Row>
           </Group>
+          <Group title={t('miscGrpAdvanced')}>
+            <Row icon={CodeXml} label={t('luaTitle')} desc={t('luaHint')}>
+              <Switch on={!!s.lua_enabled} onChange={v => set('lua_enabled', v)} label={t('luaTitle')} />
+            </Row>
+          </Group>
           <Group title={t('setSecHotkey')}>
             <Row icon={Keyboard} label={t('toggleHotkey')} desc={t('setHotkeyDesc')}>
               <HotkeyRecorder keys={s.toggle_hotkey} onChange={(keys) => set('toggle_hotkey', keys)} />
@@ -437,11 +483,6 @@ export function SettingsPage(props: Props) {
           </Group>
           <p className="sp-note">{t('aiServiceNote')}</p>
           <AiCheckResult check={check} checking={checking} model={service.model} hasKey={!!service.api_key.trim()} unsaved={serviceDirty} />
-          <Group title={t('miscGrpAdvanced')}>
-            <Row icon={CodeXml} label={t('luaTitle')} desc={t('luaHint')}>
-              <Switch on={!!s.lua_enabled} onChange={v => set('lua_enabled', v)} label={t('luaTitle')} />
-            </Row>
-          </Group>
           {serviceError && <p className="error" role="alert">{serviceError}</p>}
           <div className="sp-actions">
             {/* 测试的是输入框里的当前值，可以先测再保存 */}
@@ -572,6 +613,7 @@ export function SettingsPage(props: Props) {
             </button>
           )}
         </header>
+        <div className="skin-art" data-skin-slot="settings" data-tab={tab} aria-hidden="true" />
         <div className="sp-body" key={tab}>
           {preview ? (
             <div className="sp-split">

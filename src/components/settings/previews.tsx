@@ -62,13 +62,13 @@ const GAP_MS = 450
  */
 function BrushPreview({ trail, miss }: { trail: TrailStyle; miss: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const { brush, color, accent, width, lifetime, missColor, glowBlur, glowColor } = trail
+  const { brush, color, accent, width, lifetime, waveAmplitude, waveLength, waveSpeed, missColor, glowBlur, glowColor } = trail
 
   useEffect(() => {
     const canvas = ref.current
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
-    const style = { brush, color, accent, width, lifetime }
+    const style = { brush, color, accent, width, lifetime, waveAmplitude, waveLength, waveSpeed }
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
     const start = performance.now()
     let raf = 0
@@ -132,7 +132,7 @@ function BrushPreview({ trail, miss }: { trail: TrailStyle; miss: boolean }) {
       off()
       cancelAnimationFrame(raf)
     }
-  }, [brush, color, accent, width, lifetime, missColor, miss])
+  }, [brush, color, accent, width, lifetime, waveAmplitude, waveLength, waveSpeed, missColor, miss])
 
   const filter = !miss && glowBlur > 0 ? `drop-shadow(0 0 ${glowBlur}px ${glowColor})` : undefined
   return <canvas ref={ref} style={{ filter }} />
@@ -375,7 +375,7 @@ function readPadBg(): PadBg {
  */
 export function SkinGesturePad({ s, appearance, skinKey, source }: { s: Settings; appearance: Appearance; skinKey: string; source?: string }) {
   const trail = resolveTrail({ color: s.trail_color, missColor: s.miss_color, width: s.trail_width, glowColor: s.glow_color, glowBlur: s.glow_blur }, appearance)
-  const { brush, color, accent, width, lifetime, missColor, glowBlur, glowColor } = trail
+  const { brush, color, accent, width, lifetime, waveAmplitude, waveLength, waveSpeed, missColor, glowBlur, glowColor } = trail
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const hintRef = useRef<HTMLDivElement>(null)
   const pad = useRef<GesturePad | null>(null)
@@ -385,7 +385,7 @@ export function SkinGesturePad({ s, appearance, skinKey, source }: { s: Settings
     const canvas = canvasRef.current
     const hint = hintRef.current
     if (!canvas || !hint) return
-    const p = new GesturePad(canvas, hint, { brush, color, accent, width, lifetime })
+    const p = new GesturePad(canvas, hint, { brush, color, accent, width, lifetime, waveAmplitude, waveLength, waveSpeed })
     pad.current = p
     let inView = true
     const io = new IntersectionObserver((entries) => {
@@ -411,14 +411,14 @@ export function SkinGesturePad({ s, appearance, skinKey, source }: { s: Settings
   useEffect(() => {
     const p = pad.current
     if (!p) return
-    p.style = { brush, color, accent, width, lifetime }
+    p.style = { brush, color, accent, width, lifetime, waveAmplitude, waveLength, waveSpeed }
     p.miss = missColor
     if (p.source !== source) p.script.stop()
     p.source = source
     if (p.cur && !p.demo) return
     const id = window.setTimeout(() => p.play(), 60)
     return () => window.clearTimeout(id)
-  }, [skinKey, source, brush, color, accent, width, lifetime, missColor])
+  }, [skinKey, source, brush, color, accent, width, lifetime, waveAmplitude, waveLength, waveSpeed, missColor])
 
   const pos = (e: React.PointerEvent<HTMLDivElement>): Point => {
     const r = e.currentTarget.getBoundingClientRect()

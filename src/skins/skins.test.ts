@@ -100,9 +100,9 @@ describe('bundled presets', () => {
     }
   })
 
-  it('loads all 31 manifest presets with their tones, effects and resolved assets', () => {
+  it('loads all 32 manifest presets with their tones, effects and resolved assets', () => {
     const imported = presets.filter((skin) => bundledPresetId(`user:${skin.id.slice(7)}`) === skin.id)
-    expect(imported).toHaveLength(31)
+    expect(imported).toHaveLength(32)
     expect(new Set(presets.map((skin) => skin.id)).size).toBe(presets.length)
     for (const skin of imported) {
       expect(skin.error, skin.id).toBeNull()
@@ -121,6 +121,14 @@ describe('bundled presets', () => {
     expect(skin.script?.source).toContain('function draw(')
     expect(skin.script?.digest).toMatch(/^[a-f0-9]{64}$/)
     expect(bundledPresetId(`user:${id}`, { ...skin, script: undefined })).toBeUndefined()
+  })
+
+  it('loads the resonance art and tuning with the preset', () => {
+    const skin = presets.find((p) => p.id === 'preset:latent-resonance')!
+    expect(skin.css.match(/data:image\/webp;base64,/g)).toHaveLength(4)
+    expect(skin.css).toContain('--skin-nav-height:162px')
+    expect(skin.warnings).toEqual([])
+    expect(skin.appearance).toMatchObject({ trailBrush: 'resonance', waveAmplitude: 14 })
   })
 
   it('recognizes a copied skin but preserves locally edited versions', () => {

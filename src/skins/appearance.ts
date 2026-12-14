@@ -1,8 +1,20 @@
-import { BRUSH_DEFAULTS, BRUSH_IDS, MAX_LIFETIME, RETIRED_BRUSHES, type BrushId } from './brushes'
+import { BRUSH_DEFAULTS, BRUSH_IDS, MAX_LIFETIME, RETIRED_BRUSHES, type BrushId, type WaveOptions } from './brushes'
 
 const hex = '#RGB / #RGBA / #RRGGBB / #RRGGBBAA'
+export const WAVE_BOUNDS = {
+  waveAmplitude: [0, 32], waveLength: [36, 240], waveSpeed: [0, 2], trailLifetime: [0, MAX_LIFETIME],
+} as const
+export type WaveTuning = Partial<Record<keyof typeof WAVE_BOUNDS, number>>
+
+/** Per-skin edits can override only these four fields, never the rest of the manifest. */
+export function waveTuning(raw: unknown): WaveTuning {
+  const { appearance } = parseAppearance(raw)
+  return Object.fromEntries(Object.entries(appearance).filter(([key]) => Object.hasOwn(WAVE_BOUNDS, key)))
+}
+
 const fields = {
-  trailBrush: BRUSH_IDS, trailAccent: hex, trailLifetime: [0, MAX_LIFETIME],
+  trailBrush: BRUSH_IDS, trailAccent: hex, ...WAVE_BOUNDS,
+  navArtHeight: [0, 240], toolbarArtHeight: [0, 16], paneArtHeight: [0, 16], settingsArtHeight: [0, 16],
   trailColor: hex, missColor: hex, glowColor: hex, trailWidth: [1, 16], glowBlur: [0, 40],
   hintColor: hex, hintBackground: hex, hintBorder: hex, hintRadius: [0, 32], hintShadow: [0, 40],
   hintFont: ['sans-serif', 'serif', 'monospace', 'system-ui'], hintSize: [12, 48],
@@ -44,16 +56,35 @@ export function appearanceGuide() {
   return Object.entries(fields).map(([key, rule]) => key + '  ' + (typeof rule === 'string' ? rule : rule.join(typeof rule[0] === 'number' ? '–' : ' | '))).join('\n')
 }
 
+const trailKeys = ['trailColor', 'missColor', 'trailWidth', 'trailAccent', 'glowColor', 'glowBlur',
+  'trailLifetime', 'waveAmplitude', 'waveLength', 'waveSpeed'] as const
+export type TrailPatch = Pick<Appearance, typeof trailKeys[number]>
+
+export function trailPatch(raw: unknown): TrailPatch {
+  const { appearance } = parseAppearance(raw)
+  return Object.fromEntries(trailKeys.filter(k => appearance[k] !== undefined).map(k => [k, appearance[k]]))
+}
+
+export function withTrail(skin: Appearance, brush: BrushId | null, patch: TrailPatch = {}): Appearance {
+  if (!brush) return { ...skin, ...patch }
+  const result = { ...skin, trailBrush: brush }
+  for (const key of trailKeys) delete result[key]
+  return { ...result, ...patch }
+}
+
 export function readOverlayAppearance(): Appearance {
   try {
-    if (localStorage.getItem(ENABLED_KEY) === '0') return {}
-    return parseAppearance(JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? '{}')).appearance
+    const { appearance } = parseAppearance(JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? '{}'))
+    // Disabling skins still allows the independently selected trail.
+    return localStorage.getItem(ENABLED_KEY) === '0'
+      ? { trailBrush: appearance.trailBrush, ...trailPatch(appearance) }
+      : appearance
   } catch {
     return {}
   }
 }
 
-/** 个人设置里的轨迹外观；笔刷只由皮肤选择，个人设置始终是实线 */
+/** 未被皮肤或笔刷自定义覆盖的个人基础设置。 */
 export interface PersonalTrail {
   color: string
   missColor: string
@@ -62,7 +93,7 @@ export interface PersonalTrail {
   glowBlur: number
 }
 
-export interface TrailStyle extends PersonalTrail {
+export interface TrailStyle extends PersonalTrail, WaveOptions {
   brush: BrushId
   accent: string
   /** 松手后的留痕毫秒数，0 表示立即清除 */
@@ -80,6 +111,7 @@ export function resolveTrail(base: PersonalTrail, a: Appearance): TrailStyle {
     color: a.trailColor ?? base.color, missColor: a.missColor ?? base.missColor,
     width: a.trailWidth ?? base.width, glowColor: a.glowColor ?? base.glowColor,
     glowBlur: a.glowBlur ?? (brush === 'solid' ? base.glowBlur : 0),
+    ...(brush === 'resonance' && { waveAmplitude: a.waveAmplitude, waveLength: a.waveLength, waveSpeed: a.waveSpeed }),
     brush, accent: a.trailAccent ?? defaults.accent, lifetime: a.trailLifetime ?? defaults.lifetime,
   }
 }
@@ -95,6 +127,11 @@ export function hintDecoration(a: Appearance) {
 /** Values come exclusively from the validated manifest. */
 export function appearanceCss(a: Appearance) {
   const vars = {
+    'nav-flex': a.navArtHeight ? '0 1 auto' : undefined,
+    'nav-height': a.navArtHeight,
+    'toolbar-height': a.toolbarArtHeight,
+    'pane-height': a.paneArtHeight,
+    'settings-height': a.settingsArtHeight,
     'canvas-bg': a.canvasBackground, 'grid-color': a.gridColor, 'grid-size': a.gridSize,
     'stroke-color': a.strokeColor ?? a.trailColor, 'stroke-width': a.strokeWidth ?? a.trailWidth,
     'glyph-color': a.glyphColor ?? a.trailColor, 'row-height': a.rowHeight, 'card-padding': a.cardPadding,

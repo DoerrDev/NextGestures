@@ -298,6 +298,9 @@ export function Sidebar(props: Props) {
         </button>
       </div>
 
+      <div className="skin-nav-space" aria-hidden="true">
+        <div className="skin-art" data-skin-slot="nav" data-page={page} data-enabled={props.enabled} />
+      </div>
       <div className="nav-foot">
         <button
           type="button"

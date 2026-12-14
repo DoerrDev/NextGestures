@@ -1,12 +1,35 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 import { invoke } from '@tauri-apps/api/core'
-import { APPEARANCE_KEY, ENABLED_KEY } from './appearance'
+import { APPEARANCE_KEY, ENABLED_KEY, trailPatch, waveTuning, withTrail, type TrailPatch } from './appearance'
+import { isBrush, type BrushId } from './brushes'
 import { bundledPresetId, presetSkins } from './presets'
 import { applySkin, DEFAULT_SKIN, parseUserSkin, resolveTone, type Skin, type ThemeMode, type Tone } from './skins'
 
 const MODE_KEY = 'theme'
 const SKIN_KEY = 'skin'
+const WAVE_KEY = 'ng-wave-tuning'
+
+const TRAIL_KEY = 'ng-trail-profiles'
+
+interface TrailProfiles {
+  brush: BrushId | null
+  edits: Record<string, TrailPatch>
+}
+
+function loadTuning(): TrailProfiles {
+  try {
+    const saved = JSON.parse(read(TRAIL_KEY) ?? 'null')
+    const entries = Object.entries(saved ? saved.edits : JSON.parse(read(WAVE_KEY) ?? '{}'))
+    return {
+      brush: isBrush(saved?.brush) ? saved.brush : null,
+      edits: Object.fromEntries(entries.map(([id, raw]) =>
+        saved ? [id, trailPatch(raw)] : ['skin:' + id, waveTuning(raw)])),
+    }
+  } catch {
+    return { brush: null, edits: {} }
+  }
+}
 
 function read(key: string): string | null {
   try {
@@ -38,6 +61,11 @@ export interface SkinsState {
   userSkins: Skin[]
   /** 正在使用的皮肤（选中的皮肤出错或已删除时回退到默认） */
   active: Skin
+  brush: BrushId | null
+  skinBrush: BrushId
+  selectBrush: (brush: BrushId | null) => void
+  tuneTrail: (patch: TrailPatch | null) => void
+  resetTrails: () => void
   tone: Tone
   dir: string
   loaded: boolean
@@ -53,6 +81,7 @@ export function useSkins(): SkinsState {
     const v = read(MODE_KEY)
     return v === 'light' || v === 'dark' ? v : 'system'
   })
+  const [tuning, setTuning] = useState(loadTuning)
   const [skinId, setSkinId] = useState(() => read(SKIN_KEY) || DEFAULT_SKIN)
   const [enabled, setEnabledState] = useState(() => (read(ENABLED_KEY) ?? read('skinEffects')) !== '0')
   const [customSkins, setCustomSkins] = useState<Skin[] | null>(null)
@@ -95,8 +124,14 @@ export function useSkins(): SkinsState {
   const migratedId = customSkins && !localSelection ? bundledPresetId(skinId) : undefined
   const selectedId = migratedId ?? skinId
   const chosen = localSelection ?? presets.find((s) => s.id === selectedId)
-  const active = enabled && chosen && !chosen.error ? chosen : presets[0]
-  const current = active
+  const { brush, edits } = tuning
+  const profile = (skin: Skin) => brush ?? 'skin:' + skin.id
+  const tuned = (skin: Skin): Skin => ({
+    ...skin, appearance: withTrail(skin.appearance, brush, edits[profile(skin)]),
+  })
+  const current = enabled && chosen && !chosen.error ? chosen : presets[0]
+  const skinBrush = current.appearance.trailBrush ?? 'solid'
+  const active = tuned(current)
   const candidate = userSkins.find(s => s.id === pending) ?? presets.find(s => s.id === pending) ?? current
   const key = (s: Skin) => s.script ? s.id + ':' + s.script.digest : ''
   const trusted = (s: Skin) => !!s.script && (grant === key(s) || read('skin.trust.' + s.id) === s.script.digest)
@@ -110,6 +145,10 @@ export function useSkins(): SkinsState {
     if (grant && grant !== key(current)) setGrant('')
     if (dismissed && dismissed !== key(current)) setDismissed('')
   }, [current.id, current.script?.digest, grant, dismissed])
+
+  useEffect(() => {
+    write(TRAIL_KEY, JSON.stringify(tuning))
+  }, [tuning])
   const tone = resolveTone(active, mode, systemDark)
   // 用户皮肤还没读出来时先保留启动时套上的缓存，免得闪回默认皮肤
   const waiting = enabled && !loaded && skinId.startsWith('user:')
@@ -133,6 +172,12 @@ export function useSkins(): SkinsState {
       setPending(null)
       setDismissed('')
       if (id === selectedId) return
+      // 换肤时恢复目标皮肤的原始轨迹，保留手动笔刷的独立参数。
+      setTuning(prev => {
+        const edits = { ...prev.edits }
+        delete edits['skin:' + id]
+        return { brush: null, edits }
+      })
       write(SKIN_KEY, id)
       setSkinId(id)
   }
@@ -178,6 +223,24 @@ export function useSkins(): SkinsState {
     presets,
     userSkins,
     active,
+    brush,
+    skinBrush,
+    selectBrush: (id) => {
+      // Pinning the skin's own brush for the first time preserves its exact look.
+      const seed = id && id === skinBrush && !edits[id]
+        ? { [id]: trailPatch({ ...current.appearance, ...edits['skin:' + current.id] }) } : {}
+      setTuning({ brush: id, edits: { ...edits, ...seed } })
+    },
+    tuneTrail: (patch) => {
+      const key = profile(current)
+      setTuning(prev => {
+        const next = { ...prev.edits }
+        if (patch) next[key] = { ...next[key], ...trailPatch(patch) }
+        else delete next[key]
+        return { ...prev, edits: next }
+      })
+    },
+    resetTrails: () => setTuning({ brush: null, edits: {} }),
     tone,
     dir,
     loaded,

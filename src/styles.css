@@ -1070,8 +1070,36 @@ body.resizing {
   box-shadow: none;
 }
 
+/* Decorative slots never intercept gestures. Header strips opt in via
+   skin.json; the illustration yields all space to the actual navigation. */
+.skin-art {
+  flex: none;
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background: center / contain no-repeat;
+}
+.skin-nav-space {
+  container: nav-art / size;
+  flex: 1 0 0;
+  max-height: var(--skin-nav-height, 0px);
+  margin-top: auto;
+}
+[data-skin-slot="nav"] { height: 100%; }
+.app.compact .skin-nav-space { max-height: 0; }
+.app.compact .nav-scroll { flex: 1; }
+[data-skin-slot="toolbar"] { height: var(--skin-toolbar-height, 0px); }
+[data-skin-slot="pane"] { height: var(--skin-pane-height, 0px); }
+[data-skin-slot="settings"] { height: var(--skin-settings-height, 0px); }
+[data-skin-slot="canvas"] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
 .nav-scroll {
-  flex: 1;
+  flex: var(--skin-nav-flex, 1);
   overflow-y: auto;
   overflow-x: hidden;
   padding: 6px 0 8px;
@@ -2751,6 +2779,7 @@ body.resizing {
 }
 
 .hero {
+  isolation: isolate;
   position: relative;
   aspect-ratio: 560 / 300;
   overflow: hidden;
@@ -4923,6 +4952,19 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
 }
 
 /* 滑块 */
+.sp-brush {
+  width: 230px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .sp-slider {
   display: flex;
   align-items: center;

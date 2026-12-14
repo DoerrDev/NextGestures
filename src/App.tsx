@@ -196,8 +196,8 @@ export function App() {
     const cfg = await api.getConfig()
     setLang(cfg.settings.language)
     setConfig(cfg)
-    // 快捷键在保存后重新注册，顺带刷新被占用的列表
     if (!cfg.settings.lua_enabled) setPage(p => p === 'lua' ? 'gestures' : p)
+    // 快捷键在保存后重新注册，顺带刷新被占用的列表
     api
       .hotkeyFailures()
       .then(setHotkeyFailures)
@@ -544,8 +544,8 @@ export function App() {
           })
         }
         onRemoveProfile={setConfirmRemove}
-        aiCount={aiActions.length} aiRemind={!!progress.aiRemind && !configured}
         luaCount={config.settings.lua_enabled ? config.settings.lua_scripts?.length ?? 0 : undefined}
+        aiCount={aiActions.length} aiRemind={!!progress.aiRemind && !configured}
         enabled={enabled}
         onToggleEnabled={() => void toggleMaster(!enabled).catch((e) => flash(String(e)))}
         language={config.settings.language}
@@ -595,7 +595,6 @@ export function App() {
           <HelpPage settings={config.settings} onSaveSettings={saveSettings} unread={unread}
             onAiService={openAiSettings} onDocs={openDocs} onTutorial={openTutorial} />
         )}
-        {page === 'ai' && (
         {page === 'lua' && config.settings.lua_enabled && (
           <LuaPage scripts={config.settings.lua_scripts ?? []} profiles={config.profiles}
             onDirty={onDirtyChange}
@@ -609,6 +608,7 @@ export function App() {
               openNew({ ...emptyGesture(), name: script.name, action: { kind: 'lua_script', id: script.id, output: 'popup' } })
             }} />
         )}
+        {page === 'ai' && (
           <AiPage
             saved={config.settings.ai}
             profiles={config.profiles}
@@ -670,6 +670,7 @@ export function App() {
               </button>
             </div>
 
+            <div className="skin-art" data-skin-slot="toolbar" data-view={view} aria-hidden="true" />
             {view === 'list' && (
               <div className="filters" data-tour="filters">
                 {filters().map(([f, l]) => (
@@ -760,8 +761,6 @@ export function App() {
           />
 
           {editing && editLive ? (
-            <GesturePane
-              key={`${active.id}:${editing.gesture.id}`}
             <LuaContext.Provider value={{ enabled: !!config.settings.lua_enabled, scripts: config.settings.lua_scripts ?? [],
               enable: async () => {
                 const settings = withPresets({ ...config.settings, lua_enabled: true })
@@ -769,6 +768,8 @@ export function App() {
                 return settings.lua_scripts ?? []
               },
             }}>
+            <GesturePane
+              key={`${active.id}:${editing.gesture.id}`}
               initial={editLive}
               isNew={editing.isNew}
               aiActions={aiActions}
@@ -787,9 +788,9 @@ export function App() {
               onNext={editIdx >= 0 && editIdx < ordered.length - 1 ? () => step(1) : null}
               onDirtyChange={onDirtyChange}
             />
+            </LuaContext.Provider>
           ) : (
             <aside className="pane">
-            </LuaContext.Provider>
               <div className="d-empty">
                 <Spline size={42} strokeWidth={1.2} />
                 {t('paneEmpty')}
