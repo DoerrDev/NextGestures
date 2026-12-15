@@ -54,6 +54,21 @@ fn union(a: Option<RECT>, b: RECT) -> RECT {
 }
 
 fn selected_rect() -> Option<RECT> {
+    with_focused_element(|uia, mut element| unsafe {
+        let walker = uia.ControlViewWalker().ok();
+        for _ in 0..4 {
+            if let Some(rect) = text_pattern_rect(&element) {
+                return Some(rect);
+            }
+            element = walker.as_ref()?.GetParentElement(&element).ok()?;
+        }
+        None
+    })
+}
+
+fn with_focused_element<T>(
+    read: impl FnOnce(&IUIAutomation, IUIAutomationElement) -> Option<T>,
+) -> Option<T> {
     unsafe {
         CoInitializeEx(None, COINIT_MULTITHREADED).ok().ok()?;
         struct Com;
@@ -65,16 +80,25 @@ fn selected_rect() -> Option<RECT> {
         let _com = Com;
         let uia: IUIAutomation =
             CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
-        let mut element = uia.GetFocusedElement().ok()?;
-        let walker = uia.ControlViewWalker().ok();
-        for _ in 0..4 {
-            if let Some(rect) = text_pattern_rect(&element) {
-                return Some(rect);
-            }
-            element = walker.as_ref()?.GetParentElement(&element).ok()?;
-        }
-        None
+        read(&uia, uia.GetFocusedElement().ok()?)
     }
+}
+
+// Only read the focused control, never an ancestor's potentially unrelated selection.
+fn focused_selection() -> Option<String> {
+    with_focused_element(|_, element| unsafe {
+        if element.CurrentIsPassword().ok()?.as_bool() {
+            return None;
+        }
+        let pattern: IUIAutomationTextPattern =
+            element.GetCurrentPattern(UIA_TextPatternId).ok()?.cast().ok()?;
+        let ranges = pattern.GetSelection().ok()?;
+        if ranges.Length().ok()? != 1 {
+            return None;
+        }
+        let text = ranges.GetElement(0).ok()?.GetText(256 * 1024 + 1).ok()?.to_string();
+        (!text.trim().is_empty()).then_some(text)
+    })
 }
 
 unsafe fn text_pattern_rect(el: &IUIAutomationElement) -> Option<RECT> {

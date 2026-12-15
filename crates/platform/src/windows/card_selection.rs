@@ -277,11 +277,13 @@ impl Clipboard {
             while format != 0 {
                 // GDI/私有句柄不能按字节复制。位图还有可完整保存的 DIB 格式。
                 if !matches!(format, 2 | 3 | 9 | 14 | 0x80..=0x8f | 0x200..=0x3ff) {
-                    let memory = HGLOBAL(GetClipboardData(format)?.0);
+                    let handle = GetClipboardData(format)
+                        .with_context(|| format!("读取剪贴板格式 {format:#x} 失败"))?;
+                    let memory = HGLOBAL(handle.0);
                     let len = GlobalSize(memory);
                     ensure!(len <= remaining, "当前剪贴板内容过大，请先清理后重试");
                     let bytes = GlobalLock(memory);
-                    ensure!(!bytes.is_null(), "读取当前剪贴板内容失败");
+                    ensure!(!bytes.is_null(), "锁定剪贴板格式 {format:#x} 失败");
                     let data = std::slice::from_raw_parts(bytes.cast::<u8>(), len).to_vec();
                     let _ = GlobalUnlock(memory);
                     saved.push((format, data));
@@ -363,7 +365,8 @@ impl Snapshot {
     fn restore(self, clipboard: &Clipboard) -> Result<()> {
         unsafe { EmptyClipboard()? };
         for (format, data) in self.0 {
-            clipboard.put(format, &data)?;
+            clipboard.put(format, &data)
+                .with_context(|| format!("恢复剪贴板格式 {format:#x} 失败"))?;
         }
         clipboard.exclude_from_history();
         Ok(())
@@ -401,6 +404,50 @@ pub fn capture(owner: usize, target: Target) -> Result<String> {
     result
 }
 
+enum CaptureStart {
+    Copy(Snapshot, u32),
+    Direct(String),
+}
+
+fn prepare_capture(
+    mut snapshot: impl FnMut() -> Result<(Snapshot, u32)>,
+    direct: impl FnOnce() -> Option<String>,
+    current: impl Fn() -> bool,
+) -> Result<CaptureStart> {
+    // Release the clipboard between attempts so a VM clipboard bridge can publish data.
+    let mut backup = snapshot();
+    if backup.as_ref().is_err_and(|e| e.is::<windows::core::Error>()) {
+        sleep(Duration::from_millis(50));
+        ensure!(current(), "取词过程中窗口已切换");
+        backup = snapshot();
+    }
+    match backup {
+        Ok((saved, seq)) => Ok(CaptureStart::Copy(saved, seq)),
+        Err(error) => {
+            log::warn!("剪贴板备份失败，尝试直接读取选区: {error:#}");
+            ensure!(current(), "取词过程中窗口已切换");
+            let text = direct();
+            ensure!(current(), "取词过程中窗口已切换");
+            // Never send Ctrl+C with a partial backup.
+            text.map(CaptureStart::Direct).ok_or(error)
+        }
+    }
+}
+
+fn direct_selection(target: Target) -> Option<String> {
+    // UI Automation providers can block; don't let one stall the AI worker.
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::Builder::new()
+        .name("selection-uia".into())
+        .spawn(move || {
+            if target.is_current() {
+                let _ = tx.send(super::focused_selection());
+            }
+        })
+        .ok()?;
+    rx.recv_timeout(Duration::from_millis(800)).ok()?
+}
+
 fn capture_inner(
     owner: usize,
     target: Target,
@@ -414,9 +461,16 @@ fn capture_inner(
         "选区所在窗口已切换或修饰键仍按下"
     );
     let owner = HWND(owner as _);
-    let (snapshot, original_sequence) = {
-        let clipboard = Clipboard::open(owner)?;
-        (clipboard.snapshot()?, sequence())
+    let (snapshot, original_sequence) = match prepare_capture(
+        || {
+            let clipboard = Clipboard::open(owner)?;
+            Ok((clipboard.snapshot()?, sequence()))
+        },
+        || direct_selection(target),
+        || target.is_current(),
+    )? {
+        CaptureStart::Copy(saved, seq) => (saved, seq),
+        CaptureStart::Direct(text) => return Ok(text),
     };
     if let Some((trace, _)) = &mut trace {
         trace.original_sequence = Some(original_sequence);
@@ -443,7 +497,7 @@ fn capture_inner(
             }
             ensure!(matches_target, "剪贴板已被其他程序更新，请重试");
             let text = clipboard.read_text();
-            snapshot.restore(&clipboard)?;
+            snapshot.restore(&clipboard).context("恢复原剪贴板失败，请重新复制后重试")?;
             ensure!(target.is_current(), "取词过程中窗口已切换");
             return text
                 .filter(|text| !text.trim().is_empty())
@@ -534,7 +588,66 @@ pub fn paste_result(owner: usize, target: Target, text: &str) -> Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::ClipboardOwnership;
+    use super::{CaptureStart, ClipboardOwnership, Snapshot, prepare_capture};
+
+    fn unavailable_format() -> anyhow::Result<(Snapshot, u32)> {
+        let zero = windows::core::Error::from_hresult(windows::core::HRESULT(0));
+        Err(anyhow::Error::new(zero).context("读取剪贴板格式 0xc123 失败"))
+    }
+
+    #[test]
+    fn normal_snapshot_never_calls_uia() {
+        let result = prepare_capture(
+            || Ok((Snapshot(vec![]), 42)),
+            || panic!("unexpected UIA"),
+            || true,
+        );
+        assert!(matches!(result, Ok(CaptureStart::Copy(_, 42))));
+    }
+
+    #[test]
+    fn delayed_format_retries_with_fresh_snapshot_and_sequence() {
+        let mut attempts = 0;
+        let result = prepare_capture(
+            || {
+                attempts += 1;
+                if attempts == 1 {
+                    return unavailable_format();
+                }
+                Ok((Snapshot(vec![(13, vec![1, 2])]), 43))
+            },
+            || panic!("unexpected UIA"),
+            || true,
+        );
+        assert_eq!(attempts, 2);
+        assert!(matches!(result, Ok(CaptureStart::Copy(saved, 43)) if saved.0.len() == 1));
+    }
+
+    #[test]
+    fn zero_error_uses_selection_without_copying() {
+        let result = prepare_capture(unavailable_format, || Some(" hello ".into()), || true);
+        assert!(matches!(result, Ok(CaptureStart::Direct(text)) if text == " hello "));
+    }
+
+    #[test]
+    fn failed_uia_preserves_format_context_not_success_message() {
+        let result = prepare_capture(unavailable_format, || None, || true);
+        assert_eq!(result.err().unwrap().to_string(), "读取剪贴板格式 0xc123 失败");
+    }
+
+    #[test]
+    fn changed_target_discards_direct_selection() {
+        let current = std::cell::Cell::new(true);
+        let result = prepare_capture(
+            || anyhow::bail!("剪贴板正被占用"),
+            || {
+                current.set(false);
+                Some("other window".into())
+            },
+            || current.get(),
+        );
+        assert_eq!(result.err().unwrap().to_string(), "取词过程中窗口已切换");
+    }
 
     fn ownership(owner_pid: u32, owner_ancestors: Vec<u32>) -> ClipboardOwnership {
         ClipboardOwnership { owner_pid, foreground_pid: 38428, focus_pid: 38428, owner_ancestors }
