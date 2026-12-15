@@ -98,9 +98,19 @@ fn key_event(code: u32, down: bool, flags: u64) -> Result<()> {
     let Some(e) = CGEvent::new_keyboard_event(src.as_deref(), code as u16, down) else {
         bail!("创建键盘事件失败");
     };
-    CGEvent::set_flags(Some(&e), CGEventFlags(flags));
+    set_key_flags(&e, code, CGEventFlags(flags));
     post(&e);
     Ok(())
+}
+
+fn set_key_flags(event: &CGEvent, code: u32, mut flags: CGEventFlags) {
+    // 方向键自带 Fn 和数字键区标志，调度中心等系统快捷键依赖这些标志。
+    // 只保留按键本身的标志，避免混入用户当前按住的修饰键。
+    if matches!(code, 0x7B..=0x7E) {
+        flags |= CGEvent::flags(Some(event))
+            & (CGEventFlags::MaskSecondaryFn | CGEventFlags::MaskNumericPad);
+    }
+    CGEvent::set_flags(Some(event), flags);
 }
 
 /// 修饰键状态跟踪：按下/抬起修饰键后返回新的 flags
@@ -216,6 +226,27 @@ mod tests {
         assert_eq!(f.apply(a, false), keys::flags_for_bits(keys::META | keys::SHIFT));
         assert_eq!(f.apply(shift, false), keys::flags_for_bits(keys::META));
         assert_eq!(f.apply(cmd, false), 0);
+    }
+
+    #[test]
+    fn control_arrows_keep_native_flags_on_press_and_release() {
+        let src = source();
+        let ctrl = CGEventFlags::MaskControl;
+        for name in ["left", "right", "down", "up", "a"] {
+            let code = parse_key(name).unwrap();
+            for down in [true, false] {
+                let event = CGEvent::new_keyboard_event(src.as_deref(), code as u16, down).unwrap();
+                let native = CGEvent::flags(Some(&event));
+                CGEvent::set_flags(Some(&event), native | CGEventFlags::MaskShift);
+                set_key_flags(&event, code, ctrl);
+                let expected = if name == "a" {
+                    ctrl
+                } else {
+                    ctrl | CGEventFlags::MaskSecondaryFn | CGEventFlags::MaskNumericPad
+                };
+                assert_eq!(CGEvent::flags(Some(&event)), expected, "{name} down={down}");
+            }
+        }
     }
 
     #[test]
