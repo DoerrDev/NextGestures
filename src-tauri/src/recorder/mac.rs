@@ -242,7 +242,26 @@ impl Drop for Reader {
     }
 }
 
+pub(super) fn record_gif(
+    spec: CaptureSpec,
+    command: Receiver<Command>,
+    path: &Path,
+    quality: super::Quality,
+) -> Result<()> {
+    let video = path.with_extension("mp4");
+    record(spec, command, &video)?;
+    convert_gif(&video, &mut std::fs::File::create(path)?, Some(quality))
+}
+
 pub(super) fn export_gif(source: &Path, destination: &mut std::fs::File) -> Result<()> {
+    convert_gif(source, destination, None)
+}
+
+fn convert_gif(
+    source: &Path,
+    destination: &mut std::fs::File,
+    quality: Option<super::Quality>,
+) -> Result<()> {
     let source = CString::new(source.as_os_str().as_bytes())?;
     let mut error = [0; ERROR_SIZE];
     let mut width = 0;
@@ -255,6 +274,9 @@ pub(super) fn export_gif(source: &Path, destination: &mut std::fs::File) -> Resu
     ensure!(width > 0 && height > 0, "GIF 视频源尺寸无效");
     let (width, height) = gif_dimensions(width as usize, height as usize);
     let mut gif = GifExport::new(destination, width, height)?;
+    if let Some(q) = quality {
+        gif.set_quality(q);
+    }
     let mut rgb = vec![0; width * height * 3];
     let mut threshold = 0;
     let mut time = 0;
@@ -275,9 +297,13 @@ pub(super) fn export_gif(source: &Path, destination: &mut std::fs::File) -> Resu
         match status {
             0 => return gif.finish(end),
             1 => {
-                debug_assert!(gif.wants_frame(time));
+                debug_assert!(quality.is_some() || gif.wants_frame(time));
                 gif.push(time, &rgb)?;
-                threshold = (time / GIF_PERIOD + 1) * GIF_PERIOD;
+                threshold = if quality.is_some() {
+                    time + 1
+                } else {
+                    (time / GIF_PERIOD + 1) * GIF_PERIOD
+                };
             }
             _ => return Err(native_error(&error)),
         }

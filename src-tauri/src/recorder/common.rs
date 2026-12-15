@@ -14,14 +14,14 @@ pub(super) const GIF_PERIOD: i64 = 1_000_000;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Quality {
+pub enum Resolution {
     Hd,
     FullHd,
     #[default]
     Original,
 }
 
-impl Quality {
+impl Resolution {
     fn dimensions(self, width: u32, height: u32) -> (u32, u32) {
         let (mut max_width, mut max_height) = match self {
             Self::Hd => (1280, 720),
@@ -40,15 +40,26 @@ impl Quality {
             ((height * scale).round() as u32 & !1).max(2),
         )
     }
+}
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Quality {
+    Hd,
+    #[default]
+    Ultra,
+    NearLossless,
+}
+
+impl Quality {
     fn bitrate(self, width: u32, height: u32, fps: u32) -> u32 {
-        let divisor = match self {
-            Self::Hd => 10,
-            Self::FullHd => 7,
-            Self::Original => 5,
+        let (percent, ceiling) = match self {
+            Self::Hd => (14, 60_000_000),
+            Self::Ultra => (25, 100_000_000),
+            Self::NearLossless => (50, 180_000_000),
         };
-        (u64::from(width) * u64::from(height) * u64::from(fps) / divisor).clamp(750_000, 60_000_000)
-            as u32
+        (u64::from(width) * u64::from(height) * u64::from(fps) * percent / 100)
+            .clamp(750_000, ceiling) as u32
     }
 }
 
@@ -72,12 +83,19 @@ pub(super) struct CaptureSpec {
 }
 
 impl CaptureSpec {
-    pub fn new(area: &Area, quality: Quality, fps: u32, exclude: [u32; 2]) -> Result<Self> {
+    pub fn new(
+        area: &Area,
+        resolution: Resolution,
+        quality: Quality,
+        fps: u32,
+        exclude: [u32; 2],
+    ) -> Result<Self> {
         #[cfg(windows)]
         let _ = exclude;
         let even_pixels =
             |units| ((units as f64 * area.monitor.pixel_per_unit).round() as u32) & !1;
-        let (out_w, out_h) = quality.dimensions(even_pixels(area.rect.w), even_pixels(area.rect.h));
+        let (out_w, out_h) =
+            resolution.dimensions(even_pixels(area.rect.w), even_pixels(area.rect.h));
         ensure!(out_w >= 16 && out_h >= 16, i18n::t("b.rec.tooSmallOutput"));
         Ok(Self {
             rect: area.rect,
@@ -203,9 +221,12 @@ pub(super) fn save_recording(source: &Path, destination: &Path) -> Result<()> {
     let folder = destination.parent().context(i18n::t("b.rec.noFolder"))?;
     let mut staged =
         tempfile::NamedTempFile::new_in(folder).context(i18n::t("b.rec.tempFailed"))?;
-    if destination
+    if source
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("gif"))
+        .is_none_or(|ext| !ext.eq_ignore_ascii_case("gif"))
+        && destination
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("gif"))
     {
         backend::export_gif(source, staged.as_file_mut()).context(i18n::t("b.rec.gifFailed"))?;
     } else {
@@ -220,11 +241,8 @@ pub(super) fn save_recording(source: &Path, destination: &Path) -> Result<()> {
 }
 
 pub(super) fn gif_dimensions(width: usize, height: usize) -> (usize, usize) {
-    let ratio = (854.0 / width as f64).min(480.0 / height as f64).min(1.0);
-    (
-        (width as f64 * ratio).round().max(1.0) as usize,
-        (height as f64 * ratio).round().max(1.0) as usize,
-    )
+    // The recording already has the selected resolution.
+    (width, height)
 }
 
 fn gif_delay(start: i64, end: i64) -> u16 {
@@ -237,6 +255,7 @@ fn gif_delay(start: i64, end: i64) -> u16 {
 pub(super) struct GifExport<'a> {
     encoder: gif::Encoder<&'a mut std::fs::File>,
     size: (u16, u16),
+    speed: i32,
     next: i64,
     pending: Option<(i64, gif::Frame<'static>)>,
 }
@@ -249,9 +268,14 @@ impl<'a> GifExport<'a> {
         Ok(Self {
             encoder,
             size,
+            speed: 15,
             next: 0,
             pending: None,
         })
+    }
+
+    pub fn set_quality(&mut self, quality: Quality) {
+        self.speed = if quality == Quality::Hd { 20 } else { 5 };
     }
 
     pub fn wants_frame(&self, time: i64) -> bool {
@@ -260,7 +284,7 @@ impl<'a> GifExport<'a> {
 
     pub fn push(&mut self, time: i64, rgb: &[u8]) -> Result<()> {
         self.write_pending(time)?;
-        let frame = gif::Frame::from_rgb_speed(self.size.0, self.size.1, rgb, 15);
+        let frame = gif::Frame::from_rgb_speed(self.size.0, self.size.1, rgb, self.speed);
         self.pending = Some((time, frame));
         self.next = (time / GIF_PERIOD + 1) * GIF_PERIOD;
         Ok(())
@@ -288,16 +312,18 @@ mod tests {
 
     #[test]
     fn output_dimensions_rotate_and_never_upscale() {
-        assert_eq!(Quality::Hd.dimensions(2560, 1440), (1280, 720));
-        assert_eq!(Quality::FullHd.dimensions(1440, 2560), (1080, 1920));
-        assert_eq!(Quality::Original.dimensions(501, 309), (500, 308));
+        assert_eq!(Resolution::Hd.dimensions(2560, 1440), (1280, 720));
+        assert_eq!(Resolution::FullHd.dimensions(1440, 2560), (1080, 1920));
+        assert_eq!(Resolution::Original.dimensions(501, 309), (500, 308));
     }
 
     #[test]
     fn bitrate_is_bounded() {
         assert_eq!(Quality::Hd.bitrate(16, 16, 15), 750_000);
-        assert_eq!(Quality::Original.bitrate(4096, 4096, 120), 60_000_000);
-        assert_eq!(Quality::FullHd.bitrate(1920, 1080, 30), 8_886_857);
+        assert_eq!(Quality::NearLossless.bitrate(4096, 4096, 120), 180_000_000);
+        assert_eq!(Quality::Hd.bitrate(1920, 1080, 30), 8_709_120);
+        assert_eq!(Quality::Ultra.bitrate(1920, 1080, 30), 15_552_000);
+        assert_eq!(Quality::NearLossless.bitrate(1920, 1080, 30), 31_104_000);
     }
 
     #[test]
@@ -336,7 +362,7 @@ mod tests {
         assert_eq!(gif_delay(0, 0), 2);
         assert_eq!(gif_delay(0, 1_049_999), 10);
         assert_eq!(gif_delay(0, 1_050_000), 11);
-        assert_eq!(gif_dimensions(1920, 1080), (853, 480));
+        assert_eq!(gif_dimensions(1920, 1080), (1920, 1080));
     }
 
     #[test]

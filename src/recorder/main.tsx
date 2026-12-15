@@ -10,11 +10,12 @@ import { initFloatSkin } from '../skins/float'
 
 initFloatSkin('recorder')
 
-type Quality = 'hd' | 'full_hd' | 'original'
+type Quality = 'hd' | 'ultra' | 'near_lossless'
 type Toggle = 'audio' | 'keys' | 'cursor'
 type State = {
   phase: 'idle' | 'recording' | 'saving'
   fps: number
+  gif: boolean
   quality: Quality
   audio: boolean
   keys: boolean
@@ -34,10 +35,39 @@ const toggles: { key: Toggle; icon: LucideIcon; label: () => string }[] = [
 ]
 const fpsOptions = [15, 24, 30, 60, 120]
 const qualityOptions = (): { value: Quality; label: string }[] => [
-  { value: 'hd', label: '720p' },
-  { value: 'full_hd', label: '1080p' },
-  { value: 'original', label: t('recOriginal') },
+  { value: 'hd', label: t('recHd') },
+  { value: 'ultra', label: t('recUltra') },
+  { value: 'near_lossless', label: t('recNearLossless') },
 ]
+const gifRates = [10, 15, 20, 30]
+const formatKey = 'ng.rec.format'
+type Options = Partial<Pick<State, 'gif' | 'quality' | 'fps' | Toggle>>
+
+function readOption(key: string) {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+function profile(gif: boolean, audio: boolean): Options {
+  const prefix = gif ? 'ng.rec.gif.' : 'ng.rec.mp4.'
+  const rate = Number(readOption(prefix + 'fps'))
+  const quality = readOption(prefix + 'quality')
+  return {
+    gif,
+    fps: (gif ? gifRates : fpsOptions).includes(rate) ? rate : gif ? 10 : 30,
+    quality: quality === 'hd' || (!gif && quality === 'near_lossless') ? quality : 'ultra',
+    audio: !gif && audio && readOption(prefix + 'audio') === 'true',
+  }
+}
+
+function remember(state: State) {
+  const prefix = state.gif ? 'ng.rec.gif.' : 'ng.rec.mp4.'
+  try {
+    localStorage.setItem(formatKey, state.gif ? 'gif' : 'mp4')
+    localStorage.setItem(prefix + 'fps', String(state.fps))
+    localStorage.setItem(prefix + 'quality', state.quality)
+    if (!state.gif) localStorage.setItem(prefix + 'audio', String(state.audio))
+  } catch { /* Storage may be disabled. */ }
+}
 
 const KEYS_HOLD_MS = 1400
 
@@ -80,7 +110,7 @@ function KeysWindow() {
 
 function RecorderWindow() {
   const [state, setState] = useState<State>({
-    phase: 'idle', fps: 30, quality: 'original', audio: false, keys: false, cursor: false,
+    phase: 'idle', fps: 30, gif: false, quality: 'ultra', audio: false, keys: false, cursor: false,
     caps: { audio: false, keys: false, cursor: false },
   })
   const [ready, setReady] = useState(false)
@@ -99,7 +129,14 @@ function RecorderWindow() {
       unlisten = dispose
       const current = await invoke<State>('rec_ready', { id })
       if (active) {
-        setState(current)
+        const initial = isBorder ? current : await invoke<State>('rec_set_options', {
+          id, ...profile(readOption(formatKey) === 'gif', current.caps.audio),
+        }).catch(reason => {
+          setError(String(reason))
+          return current
+        })
+        if (!active) return
+        setState(initial)
         setReady(true)
       }
     })().catch(reason => {
@@ -111,11 +148,17 @@ function RecorderWindow() {
     }
   }, [])
 
-  function command(name: string, args?: { fps?: number; quality?: Quality } & Partial<Record<Toggle, boolean>>) {
+  function command(name: string, args?: Options) {
     if (!ready || busy) return
     setError('')
     setBusy(true)
-    void invoke(name, { id, ...args })
+    void invoke<State | null>(name, { id, ...args })
+      .then(next => {
+        if (name === 'rec_set_options' && next) {
+          remember(next)
+          setState(next)
+        }
+      })
       .catch(reason => setError(String(reason)))
       .finally(() => setBusy(false))
   }
@@ -148,35 +191,35 @@ function RecorderWindow() {
           {recording || saving ? <Square aria-hidden size={15} /> : <CircleDot aria-hidden size={15} />}
           {label}
         </button>
-        <button className="cancel" type="button" title={t('recCancel')} aria-label={t('recCancel')}
-          disabled={!ready || busy || saving} onClick={() => command('rec_cancel')}>
-          <X aria-hidden size={17} />
-        </button>
       </div>
-      <div className="record-options" role="group" aria-label={t('recResolution')}>
-        <span className="option-label" aria-hidden="true">{t('recResolution')}</span>
-        {qualityOptions().map(({ value, label }) => (
+      <select aria-label={t('recFormat')} disabled={optionsDisabled} value={state.gif ? 'gif' : 'mp4'}
+        onChange={e => command('rec_set_options', profile(e.target.value === 'gif', state.caps.audio))}>
+        <option value="mp4">MP4</option>
+        <option value="gif">GIF</option>
+      </select>
+      <div className="record-options" role="group" aria-label={t('recQuality')}>
+        {qualityOptions().filter(q => !state.gif || q.value !== 'near_lossless').map(({ value, label }) => (
           <button key={value} type="button" disabled={optionsDisabled} aria-pressed={state.quality === value}
             onClick={() => command('rec_set_options', { quality: value })}>{label}</button>
         ))}
       </div>
-      <div className="record-options" role="group" aria-label={t('recFps')}>
-        <span className="option-label" aria-hidden="true">{t('recFps')}</span>
-        {fpsOptions.map(fps => (
-          <button key={fps} type="button" disabled={optionsDisabled} aria-pressed={state.fps === fps}
-            aria-label={`${fps} FPS`} onClick={() => command('rec_set_options', { fps })}>{fps}</button>
-        ))}
-        <span className="option-unit" aria-hidden="true">FPS</span>
-      </div>
+      <select aria-label={t('recFps')} disabled={optionsDisabled} value={state.fps}
+        onChange={e => command('rec_set_options', { fps: Number(e.target.value) })}>
+        {(state.gif ? gifRates : fpsOptions).map(fps => <option key={fps} value={fps}>{fps} FPS</option>)}
+      </select>
       <div className="record-options record-toggles" role="group" aria-label={t('recExtras')}>
-        {toggles.map(({ key, icon: Icon, label }) => (
+        {toggles.filter(item => !state.gif || item.key !== 'audio').map(({ key, icon: Icon, label }) => (
           <button key={key} type="button" disabled={optionsDisabled || !state.caps[key]}
-            aria-pressed={state.caps[key] && state[key]} title={state.caps[key] ? undefined : t('recUnsupported')}
+            aria-pressed={state.caps[key] && state[key]} aria-label={label()} title={state.caps[key] ? label() : t('recUnsupported')}
             onClick={() => command('rec_set_options', { [key]: !state[key] })}>
-            <Icon aria-hidden size={14} />{label()}
+            <Icon aria-hidden size={17} />
           </button>
         ))}
       </div>
+      <button className="cancel" type="button" title={t('recCancel')} aria-label={t('recCancel')}
+        disabled={!ready || busy || saving} onClick={() => command('rec_cancel')}>
+        <X aria-hidden size={17} />
+      </button>
       {error && <p role="alert" className="sr-only">{error}</p>}
     </main>
   )

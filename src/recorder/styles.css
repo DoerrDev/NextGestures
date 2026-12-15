@@ -21,13 +21,12 @@ html, body, #root {
 .record-toolbar {
   width: 100%;
   height: 100%;
-  display: grid;
-  grid-template-rows: 28px repeat(3, 30px);
-  gap: 4px;
-  padding: 8px 9px;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 7px;
   background: var(--float-bg);
   border: 1px solid var(--float-line-strong);
-  /* 同标注工具栏：留白只有 8px，圆角封顶，免得切到角上的按钮 */
   border-radius: min(var(--float-radius), 12px);
 }
 
@@ -55,67 +54,45 @@ html, body, #root {
   outline-offset: -2px;
 }
 
-.record-actions {
+.record-actions, .record-actions .primary {
   display: flex;
-  justify-content: space-between;
-  align-items: stretch;
+  min-width: 108px;
 }
-
 .record-actions .primary {
-  min-width: 100px;
-  padding: 0 9px;
   background: var(--float-rec);
   color: var(--float-on-rec);
   font-weight: 600;
 }
-
-.record-actions .primary:not(:disabled):hover {
-  background: color-mix(in srgb, var(--float-rec) 86%, #000);
+.record-actions .primary:not(:disabled):hover { filter: brightness(.93); }
+.record-toolbar select {
+  padding-inline: 6px;
+  border: 0;
+  border-radius: var(--float-radius-sm);
+  background: var(--float-bg-2);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
 }
-
-.cancel {
-  width: 28px;
-}
-
+.record-toolbar select option { background: Canvas; color: CanvasText; }
 .record-options {
   display: flex;
   align-items: stretch;
-  gap: 3px;
-  padding: 2px 3px 2px 6px;
-  border: 1px solid var(--float-line);
+  gap: 2px;
+  padding: 2px;
   border-radius: var(--float-radius-sm);
   background: var(--float-bg-2);
-}
-
-.record-options button {
   flex: 1;
-  font-variant-numeric: tabular-nums;
 }
-
+.record-options button { flex: 1; padding-inline: 6px; }
 .record-options button[aria-pressed="true"] {
   color: var(--float-accent);
   background: var(--float-bg);
   box-shadow: inset 0 0 0 1px var(--float-line-strong);
   font-weight: 650;
 }
-
-.record-toggles {
-  padding-left: 3px;
-}
-
-.record-toggles button {
-  font-size: 12px;
-}
-
-.option-label, .option-unit {
-  align-self: center;
-  color: var(--float-text-2);
-  font-size: 12px;
-}
-
-.option-label { width: 43px; }
-.option-unit { padding-inline: 2px; }
-
+.record-toggles { flex: none; }
+.record-toggles button, .cancel { width: 32px; }
+.record-toolbar select:disabled,
 .record-toolbar button:disabled {
   opacity: .56;
   cursor: default;

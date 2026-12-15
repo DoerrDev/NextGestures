@@ -32,7 +32,8 @@ use crate::capture::Area;
 use crate::i18n;
 use crate::native_window::{self, Level};
 use common::{
-    CaptureSpec, Command, DEFAULT_FPS, FRAME_RATES, Quality, save_recording, toolbar_position,
+    CaptureSpec, Command, DEFAULT_FPS, FRAME_RATES, Quality, Resolution, save_recording,
+    toolbar_position,
 };
 
 const TOOLBAR: &str = "rec-toolbar";
@@ -94,6 +95,7 @@ const CAPS: Caps = Caps {
 pub struct State {
     phase: Phase,
     fps: u32,
+    gif: bool,
     quality: Quality,
     audio: bool,
     keys: bool,
@@ -138,7 +140,8 @@ pub fn spawn(app: AppHandle, area: Area) -> Result<()> {
             state: State {
                 phase: Phase::Idle,
                 fps: DEFAULT_FPS,
-                quality: Quality::Original,
+                gif: false,
+                quality: Quality::Ultra,
                 audio: false,
                 keys: false,
                 cursor: false,
@@ -167,8 +170,8 @@ fn make_windows(app: &AppHandle, id: u32) -> Result<()> {
     let geometry = with_controls(id, |controls| {
         let area = &controls.area;
         let scale = area.monitor.css_scale;
-        let width = (326.0 * scale).round() as i32;
-        let height = (150.0 * scale).round() as i32;
+        let width = (656.0 * scale).round() as i32;
+        let height = (48.0 * scale).round() as i32;
         let gap = (8.0 * scale).round() as i32;
         let (x, y) = toolbar_position(area.rect, area.monitor.work, width, height, gap);
         Ok((
@@ -512,6 +515,7 @@ fn start(app: &AppHandle, id: u32) -> Result<()> {
         );
         let mut spec = CaptureSpec::new(
             &controls.area,
+            Resolution::Original,
             controls.state.quality,
             controls.state.fps,
             exclude,
@@ -544,8 +548,16 @@ fn start(app: &AppHandle, id: u32) -> Result<()> {
                 let directory = tempfile::Builder::new()
                     .prefix("nextgestures-recording-")
                     .tempdir()?;
-                let path = directory.path().join("recording.mp4");
-                backend::record(spec, receiver, &path)?;
+                let path = directory.path().join(if state.gif {
+                    "recording.gif"
+                } else {
+                    "recording.mp4"
+                });
+                if state.gif {
+                    backend::record_gif(spec, receiver, &path, state.quality)?;
+                } else {
+                    backend::record(spec, receiver, &path)?;
+                }
                 Ok(directory)
             })
             .unwrap_or_else(|_| Err(anyhow::anyhow!(i18n::t("b.rec.threadDied"))));
@@ -642,11 +654,12 @@ pub fn rec_set_options(
     window: WebviewWindow,
     id: u32,
     fps: Option<u32>,
+    gif: Option<bool>,
     quality: Option<Quality>,
     audio: Option<bool>,
     keys: Option<bool>,
     cursor: Option<bool>,
-) -> Result<(), String> {
+) -> Result<State, String> {
     checked_toolbar(&window, id)
         .and_then(|_| {
             let state = with_controls(id, |controls| {
@@ -654,34 +667,46 @@ pub fn rec_set_options(
                     controls.state.phase == Phase::Idle,
                     i18n::t("b.rec.running")
                 );
-                if let Some(fps) = fps {
-                    ensure!(FRAME_RATES.contains(&fps), i18n::t("b.rec.badFps"));
-                    controls.state.fps = fps;
+                let mut next = controls.state;
+                next.gif = gif.unwrap_or(next.gif);
+                next.fps = fps.unwrap_or(next.fps);
+                next.quality = quality.unwrap_or(next.quality);
+                let rates: &[u32] = if next.gif {
+                    &[10, 15, 20, 30]
+                } else {
+                    &FRAME_RATES
+                };
+                ensure!(rates.contains(&next.fps), i18n::t("b.rec.badFps"));
+                if next.gif {
+                    ensure!(
+                        next.quality != Quality::NearLossless,
+                        i18n::t("b.rec.optionUnsupported")
+                    );
+                    next.audio = false;
                 }
-                if let Some(quality) = quality {
-                    controls.state.quality = quality;
-                }
-                let caps = controls.state.caps;
                 for (value, supported, slot) in [
-                    (audio, caps.audio, &mut controls.state.audio),
-                    (keys, caps.keys, &mut controls.state.keys),
-                    (cursor, caps.cursor, &mut controls.state.cursor),
+                    (audio, next.caps.audio && !next.gif, &mut next.audio),
+                    (keys, next.caps.keys, &mut next.keys),
+                    (cursor, next.caps.cursor, &mut next.cursor),
                 ] {
                     if let Some(value) = value {
                         ensure!(supported || !value, i18n::t("b.rec.optionUnsupported"));
                         *slot = value;
                     }
                 }
-                Ok(controls.state)
+                controls.state = next;
+                Ok(next)
             })?;
             publish(&app, id, state);
-            Ok(())
+            Ok(state)
         })
         .map_err(format_error)
 }
 
 fn finish(app: &AppHandle, id: u32, result: Result<tempfile::TempDir>) {
-    let Ok(cancelled) = with_controls(id, |controls| Ok(controls.cancelled)) else {
+    let Ok((cancelled, gif)) =
+        with_controls(id, |controls| Ok((controls.cancelled, controls.state.gif)))
+    else {
         return;
     };
     if cancelled {
@@ -701,17 +726,22 @@ fn finish(app: &AppHandle, id: u32, result: Result<tempfile::TempDir>) {
     hide(app, TOOLBAR, id);
     let name = chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string();
     let ui = app.clone();
+    let (ext, filter) = if gif {
+        ("gif", "b.rec.gifFilter")
+    } else {
+        ("mp4", "b.rec.mp4Filter")
+    };
     app.dialog()
         .file()
-        .add_filter(i18n::t("b.rec.mp4Filter"), &["mp4"])
-        .add_filter(i18n::t("b.rec.gifFilter"), &["gif"])
-        .set_file_name(format!("{name}.mp4"))
+        .add_filter(i18n::t(filter), &[ext])
+        .set_file_name(format!("{name}.{ext}"))
         .save_file(move |destination| {
             if let Some(destination) = destination {
                 export(
                     &ui,
                     id,
                     video,
+                    ext,
                     destination.into_path().map_err(anyhow::Error::from),
                 );
             } else {
@@ -724,14 +754,14 @@ fn export(
     app: &AppHandle,
     id: u32,
     video: tempfile::TempDir,
+    ext: &'static str,
     destination: Result<std::path::PathBuf>,
 ) {
-    let source = video.path().join("recording.mp4");
+    let source = video.path().join(format!("recording.{ext}"));
     let path = match destination.and_then(|path| {
         ensure!(
-            path.extension().is_some_and(
-                |ext| ext.eq_ignore_ascii_case("mp4") || ext.eq_ignore_ascii_case("gif")
-            ),
+            path.extension()
+                .is_some_and(|suffix| suffix.eq_ignore_ascii_case(ext)),
             i18n::t("b.rec.badExt")
         );
         Ok(path)

@@ -730,6 +730,24 @@ enum Encode {
 /// 采集只负责按时截图，转 NV12、编码和写音频放到另一个线程，
 /// 两边并行，高帧率下截图的时间点才不会被编码拖慢。
 pub(super) fn record(spec: CaptureSpec, command: Receiver<Command>, path: &Path) -> Result<()> {
+    record_frames(spec, command, path, None)
+}
+
+pub(super) fn record_gif(
+    spec: CaptureSpec,
+    command: Receiver<Command>,
+    path: &Path,
+    quality: super::Quality,
+) -> Result<()> {
+    record_frames(spec, command, path, Some(quality))
+}
+
+fn record_frames(
+    spec: CaptureSpec,
+    command: Receiver<Command>,
+    path: &Path,
+    gif: Option<super::Quality>,
+) -> Result<()> {
     let region = DesktopRegion {
         x: spec.rect.x,
         y: spec.rect.y,
@@ -747,7 +765,18 @@ pub(super) fn record(spec: CaptureSpec, command: Receiver<Command>, path: &Path)
         let encoder = std::thread::Builder::new()
             .name("region-encoder".into())
             .spawn_scoped(scope, move || {
-                encode(&spec, path, ready_sender, frame_receiver, spare_sender)
+                if let Some(quality) = gif {
+                    encode_gif(
+                        (width, height),
+                        quality,
+                        path,
+                        ready_sender,
+                        frame_receiver,
+                        spare_sender,
+                    )
+                } else {
+                    encode(&spec, path, ready_sender, frame_receiver, spare_sender)
+                }
             })?;
         let captured = (|| -> Result<()> {
             ready.recv().context(i18n::t("b.rec.threadDied"))??;
@@ -785,6 +814,34 @@ pub(super) fn record(spec: CaptureSpec, command: Receiver<Command>, path: &Path)
         encoded?;
         captured
     })
+}
+
+fn encode_gif(
+    (width, height): (u32, u32),
+    quality: super::Quality,
+    path: &Path,
+    ready: mpsc::SyncSender<Result<()>>,
+    frames: Receiver<Encode>,
+    spare: mpsc::Sender<Vec<u8>>,
+) -> Result<()> {
+    let mut file = std::fs::File::create(path)?;
+    let mut gif = GifExport::new(&mut file, width as usize, height as usize)?;
+    gif.set_quality(quality);
+    let _ = ready.send(Ok(()));
+    let mut rgb = vec![0; width as usize * height as usize * 3];
+    while let Ok(message) = frames.recv() {
+        match message {
+            Encode::Frame(pixels, time) => {
+                for (src, dst) in pixels.chunks_exact(4).zip(rgb.chunks_exact_mut(3)) {
+                    dst.copy_from_slice(&[src[2], src[1], src[0]]);
+                }
+                let _ = spare.send(pixels);
+                gif.push(time, &rgb)?;
+            }
+            Encode::Finish(end) => return gif.finish(end),
+        }
+    }
+    Ok(())
 }
 
 fn encode(
@@ -864,6 +921,44 @@ fn encode(
 mod tests {
     use super::*;
     use crate::recorder::common::save_recording;
+
+    #[test]
+    fn direct_gif_preserves_rgb_size_and_frame_times() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("recording.gif");
+        let (tx, rx) = mpsc::channel();
+        let (ready, _r) = mpsc::sync_channel(1);
+        let (spare, _buffers) = mpsc::channel();
+        for i in 0..3 {
+            tx.send(Encode::Frame(
+                [0, 0, 255, 255].repeat(32 * 486),
+                i * 500_000,
+            ))
+            .unwrap();
+        }
+        tx.send(Encode::Finish(1_500_000)).unwrap();
+        encode_gif(
+            (32, 486),
+            super::super::Quality::Ultra,
+            &path,
+            ready,
+            rx,
+            spare,
+        )?;
+        let saved = dir.path().join("saved.GIF");
+        save_recording(&path, &saved)?;
+        let mut opts = gif::DecodeOptions::new();
+        opts.set_color_output(gif::ColorOutput::RGBA);
+        let mut reader = opts.read_info(std::fs::File::open(saved)?)?;
+        assert_eq!((reader.width(), reader.height()), (32, 486));
+        for _ in 0..3 {
+            let frame = reader.read_next_frame()?.unwrap();
+            assert_eq!(frame.delay, 5);
+            assert_eq!(&frame.buffer[..4], &[255, 0, 0, 255]);
+        }
+        assert!(reader.read_next_frame()?.is_none());
+        Ok(())
+    }
 
     /// 读出某条流最后一个样本的结束时间（秒）。
     unsafe fn stream_end(reader: &IMFSourceReader, stream: u32) -> Result<f64> {
@@ -1083,8 +1178,8 @@ mod tests {
         let region = DesktopRegion {
             x: 0,
             y: 0,
-            width: 462,
-            height: 286,
+            width: 962,
+            height: 546,
         };
         let (width, height) = (region.width as usize, region.height as usize);
         {

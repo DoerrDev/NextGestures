@@ -93,7 +93,13 @@ fn exercise(app: &AppHandle) -> Result<()> {
     })?;
     // Let the compositor present both test windows before capture begins.
     thread::sleep(Duration::from_millis(600));
-    let spec = CaptureSpec::new(&area, Quality::Original, 24, excluded)?;
+    let spec = CaptureSpec::new(
+        &area,
+        super::common::Resolution::Original,
+        Quality::Ultra,
+        24,
+        excluded,
+    )?;
     let directory = tempfile::tempdir()?;
     let mp4 = directory.path().join("capture.mp4");
     let gif = directory.path().join("export.gif");
