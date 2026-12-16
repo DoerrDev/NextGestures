@@ -12,15 +12,16 @@ const tools: ToolbarItem[] = [
 const colors: ToolbarItem[] = SWATCHES.map(color => ({ id: `color:${color}`, width: 26 }))
 colors.push({ id: 'palette', width: 30 })
 
+const recognition: ToolbarItem[] = [{ id: 'number', width: 30 }, { id: 'ocr', width: 30 }]
 const layouts: Record<ToolbarMode, ToolbarItem[][]> = {
   stage: [
     [...tools, { id: 'space', width: 8 }, { id: 'close', width: 30 }, { id: 'pin', width: 30 },
       { id: 'save', width: 30 }, { id: 'copy', width: 30 }],
-    colors,
+    [...colors, { id: 'space', width: 8 }, ...recognition.map(item => ({ ...item, width: 71 }))],
   ],
   pin: [
     [...tools, { id: 'save', width: 30 }, { id: 'copy', width: 30 }, { id: 'done', width: 30 }],
-    [...colors, { id: 'space', width: 8 }, { id: 'less', width: 26 }, { id: 'alpha', width: 42 },
+    [...colors.map(item => ({ ...item, width: item.id === 'palette' ? 30 : 18 })), ...recognition, { id: 'space', width: 8 }, { id: 'less', width: 26 }, { id: 'alpha', width: 42 },
       { id: 'more', width: 26 }],
   ],
 }

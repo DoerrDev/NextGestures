@@ -1,7 +1,7 @@
 export type Point = readonly [x: number, y: number]
-export type Tool = 'rect' | 'ellipse' | 'arrow' | 'line' | 'pen' | 'marker' | 'mosaic' | 'text' | 'eraser'
+export type Tool = 'rect' | 'ellipse' | 'arrow' | 'line' | 'pen' | 'marker' | 'mosaic' | 'text' | 'number' | 'eraser'
 export type ToolButton = Exclude<Tool, 'ellipse' | 'arrow'>
-export type ToolbarCommandId = ToolButton | 'undo' | 'copy' | 'save' | 'close' | 'pin' | 'done'
+export type ToolbarCommandId = ToolButton | 'ocr' | 'undo' | 'copy' | 'save' | 'close' | 'pin' | 'done'
   | 'less' | 'more' | `color:${string}`
 export type InkMode = 'solid' | 'marker' | 'mosaic' | 'erase'
 
@@ -15,7 +15,7 @@ export type TextShape = ShapeStyle & {
   size: number
 }
 
-export type Shape = TextShape | (ShapeStyle & {
+export type Shape = import('./numbering').Badge | TextShape | (ShapeStyle & {
   kind: 'arrow'
   from: Point
   to: Point

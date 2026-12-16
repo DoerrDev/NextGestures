@@ -1,3 +1,4 @@
+import { defaults, numberLabel, type ScreenshotSettings } from './numbering'
 import { previewSolid } from './preview'
 import { drawShape, ellipse, rectangle } from './raster'
 import type { Pixels, Rect } from './raster'
@@ -9,6 +10,7 @@ import type { InkMode, InkState, NormalizedPointer, Point, Shape, TextShape, Too
 export type { InkState, NormalizedPointer, Shape, Tool, ToolButton, ToolbarCommandId } from './types'
 
 const sizes: Record<ToolButton, readonly [initial: number, min: number, max: number]> = {
+  number: [30, 16, 96],
   rect: [3, 1, 40],
   line: [3, 1, 40],
   pen: [3, 1, 40],
@@ -19,7 +21,7 @@ const sizes: Record<ToolButton, readonly [initial: number, min: number, max: num
 }
 
 const shortcuts: Record<string, ToolbarCommandId> = {
-  '1': 'rect', '2': 'line', '3': 'pen', '4': 'marker', '5': 'mosaic', '6': 'text',
+  '1': 'rect', '2': 'line', '3': 'pen', '4': 'marker', '5': 'mosaic', '6': 'text', '7': 'number',
   c: 'copy', s: 'save', t: 'pin', z: 'undo',
 }
 
@@ -97,14 +99,19 @@ export class InkEditor {
   private composing = false
   private hover?: Point
   private tool: Tool | null = null
+  private numbering = defaults
+  private numberColor = defaults.color
   private color: string = SWATCHES[0]
   private last?: { index: number; tool: Tool }
   private wheelRemainder = 0
   private readonly listeners = new Map<EditorEvent, Set<() => void>>()
   private readonly toolSizes: Partial<Record<ToolButton, number>> = {}
 
-  mount(host: HTMLElement, base: ImageData | ImageBitmap, options: { scale: number; shapes?: Shape[] }) {
+  mount(host: HTMLElement, base: ImageData | ImageBitmap, options: { scale: number; shapes?: Shape[]; settings?: ScreenshotSettings }) {
     this.unmount()
+    this.numbering = options.settings ?? defaults
+    this.numberColor = this.numbering.color
+    this.toolSizes.number = clamp(this.numbering.size, 16, 96)
     this.host = host
     this.scale = Math.max(options.scale, 1)
     this.shapes = options.shapes ? structuredClone(options.shapes) : []
@@ -146,7 +153,7 @@ export class InkEditor {
     return {
       tool: this.tool ? buttonFor(this.tool) : null,
       alt: this.tool === 'ellipse' || this.tool === 'line',
-      color: this.color,
+      color: this.tool === 'number' ? this.numberColor : this.color,
       marked: Boolean(this.shapes.length || this.draft || this.edit),
       editing: Boolean(this.edit),
     }
@@ -212,7 +219,8 @@ export class InkEditor {
     if (id.startsWith('color:')) {
       const color = id.slice(6).toLowerCase()
       if (!/^#[0-9a-f]{6}$/.test(color)) return
-      this.color = color
+      if (this.tool === 'number') this.numberColor = color
+      else this.color = color
       if (this.edit) this.edit.shape.color = color
       this.changed()
       return
@@ -291,6 +299,7 @@ export class InkEditor {
       const { index } = this.last
       const shape = this.shapes[index]
       const width = this.brushSize(tool)
+      if (shape?.kind === 'number') this.shapes[index] = { ...shape, size: width }
       if (shape?.kind === 'arrow') this.shapes[index] = { ...shape, width }
       if (shape?.kind === 'path') {
         this.shapes[index] = { ...shape, width, block: shape.ink === 'mosaic' ? blockSize(width) : undefined }
@@ -323,7 +332,14 @@ export class InkEditor {
         break
       case 'down':
         this.hover = point
-        if (this.tool === 'text') this.textDown(point)
+        if (this.tool === 'number') {
+          const n = this.numbering.start + this.shapes.filter(s => s.kind === 'number').length
+          this.commit({ kind: 'number', x: point[0], y: point[1], size: this.brushSize('number'),
+            color: this.numberColor, shape: this.numbering.shape, label: numberLabel(n, this.numbering.format) })
+          this.last = { index: this.shapes.length - 1, tool: 'number' }
+          this.emit('change')
+          this.changed()
+        } else if (this.tool === 'text') this.textDown(point)
         else if (this.tool) {
           this.draft = isBrush(this.tool) ? [point] : [point, point]
           this.changed()

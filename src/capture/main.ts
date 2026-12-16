@@ -1,3 +1,4 @@
+import { screenshotSettings, showOcr } from '../ink/ocr'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { InkEditor, type ToolbarCommandId } from '../ink'
@@ -84,7 +85,7 @@ async function loadFrame(url: string): Promise<ImageData> {
 }
 
 async function run() {
-  const { monitor, windows, mode, frame_url } = await invoke<Init>('capture_init')
+  const [{ monitor, windows, mode, frame_url }, settings] = await Promise.all([invoke<Init>('capture_init'), screenshotSettings()])
   const { bounds, css_scale: css } = monitor
   const frozen = frame_url ? await loadFrame(frame_url) : undefined
   if (frozen) {
@@ -206,7 +207,7 @@ async function run() {
     const right = Math.round((rect.x + rect.w - bounds.x) * pixelX)
     const bottom = Math.round((rect.y + rect.h - bounds.y) * pixelY)
     cleanBase = base.getContext('2d')!.getImageData(x, y, right - x, bottom - y)
-    ink.mount(editor, cleanBase, { scale: pixelX * css })
+    ink.mount(editor, cleanBase, { scale: pixelX * css, settings })
     schedule()
   }
 
@@ -234,7 +235,15 @@ async function run() {
 
   function command(id: ToolbarCommandId) {
     if (busy) return
-    if (id === 'close') {
+    if (id === 'ocr' && cleanBase) {
+      ink.settle()
+      busy = true
+      updateToolbar()
+      void showOcr(cleanBase, tools.getBoundingClientRect()).catch(showError).finally(() => {
+        busy = false
+        updateToolbar()
+      })
+    } else if (id === 'close') {
       ink.command('close')
     } else if (id === 'copy' || id === 'save' || id === 'pin') {
       void exportImage(id)

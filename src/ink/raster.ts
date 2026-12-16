@@ -1,3 +1,4 @@
+import { paintBadge, type Badge } from './numbering'
 import { clamp } from './types'
 import type { InkMode, Point, Shape, TextShape } from './types'
 
@@ -172,7 +173,7 @@ function coverTriangle(mask: Mask, triangle: [Point, Point, Point]) {
   }
 }
 
-function stroke(shape: Exclude<Shape, TextShape>, bounds: Rect): Mask | undefined {
+function stroke(shape: Exclude<Shape, TextShape | Badge>, bounds: Rect): Mask | undefined {
   if (shape.kind === 'arrow') {
     const { shaft, triangle } = arrowGeometry(shape.from, shape.to, shape.width)
     const rect = intersection(bounds, pointBounds([shape.from, ...triangle], shape.width / 2 + 1))
@@ -227,6 +228,29 @@ export function drawShape(
   preview = false,
 ) {
   const bounds = { left: 0, top: 0, width: image.width, height: image.height }
+  if (shape.kind === 'number') {
+    const size = Math.round(shape.size)
+    const x = Math.round(shape.x - size / 2)
+    const y = Math.round(shape.y - size / 2)
+    const clip = intersection({ left: x, top: y, width: size, height: size }, bounds)
+    if (!clip) return
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    const ctx = canvas.getContext('2d')!
+    const { left, top, width, height } = clip
+    const pixels = ctx.createImageData(width, height)
+    for (let row = 0; row < height; row++) {
+      const start = ((top + row) * image.width + left) * 4
+      pixels.data.set(image.data.subarray(start, start + width * 4), row * width * 4)
+    }
+    ctx.putImageData(pixels, left - x, top - y)
+    paintBadge(ctx, shape)
+    const result = ctx.getImageData(left - x, top - y, width, height)
+    for (let row = 0; row < height; row++) {
+      image.data.set(result.data.subarray(row * width * 4, (row + 1) * width * 4), ((top + row) * image.width + left) * 4)
+    }
+    return { ...clip, data: result.data }
+  }
   const spans = shape.kind === 'text' ? undefined : stroke(shape, bounds)
   const mask = shape.kind === 'text' ? rasterText?.(shape, bounds) : spans
   if (!mask) return

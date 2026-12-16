@@ -213,3 +213,12 @@
   align-self: center;
   width: 30px;
 }
+
+.ng-ink-button:is([data-id='number'], [data-id='ocr']) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  white-space: nowrap;
+}

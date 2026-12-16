@@ -194,10 +194,10 @@ export function ActionEditor({ action, aiActions, onChange, onError, onRecording
       </div> : <button type="button" className="btn-outline" onClick={() => dialog.current?.showModal()}>{t('luaEnable')}</button>)}
       {action.kind === 'unsupported' && <p className="field-note">{t('actionUnsupportedHint')}</p>}
       {action.kind === 'screenshot' && (
-        <p className="field-note">{t('screenshotActionHint')}</p>
+        <p className="field-note">{t('screenshotActionHint')} {t('shotHint')}</p>
       )}
       {action.kind === 'pin' && (
-        <p className="field-note">{t('pinActionHint')}</p>
+        <p className="field-note">{t('pinActionHint')} {t('shotHint')}</p>
       )}
       {action.kind === 'record_region' && (
         <p className="field-note">{t('recordActionHint')}</p>

@@ -1,0 +1,29 @@
+@import '../skins/float.css';
+.ng-ocr {
+  box-sizing: border-box;
+  width: min(430px, 96vw);
+  max-width: none;
+  max-height: 96vh;
+  border: 1px solid var(--float-line);
+  border-radius: var(--float-radius);
+  background: var(--float-bg);
+  box-shadow: var(--float-shadow);
+  padding: 14px;
+  color: var(--float-text);
+  font: 14px var(--float-font);
+  cursor: default;
+}
+.ng-ocr::backdrop { background: transparent }
+.ng-ocr header, .ng-ocr footer { display:flex; align-items:center; gap:8px }
+.ng-ocr small, .ng-ocr footer span { flex:1; font-size:12px; color:var(--float-text-2) }
+.ng-ocr textarea {
+  display:block; box-sizing:border-box; width:100%; resize:none; height:min(36vh,155px);
+  margin:10px 0; padding:9px; font:inherit; line-height:1.55; color:inherit;
+  border:1px solid var(--float-line-strong); background:var(--float-bg); user-select:text;
+}
+.ng-ocr button { cursor:pointer; border:0; border-radius:6px; padding:7px 10px; background:var(--float-bg-2); color:inherit }
+.ng-ocr footer button:last-child { background:var(--float-accent); color:var(--float-on-accent) }
+.ng-ocr button:disabled { opacity:.5 }
+body.ocr-window { background:var(--float-bg); margin:0 }
+.ocr-window .ng-ocr { width:100%; height:100%; max-height:none; border:none; border-radius:0 }
+.ocr-window .ng-ocr textarea { height:calc(100vh - 120px) }

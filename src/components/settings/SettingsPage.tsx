@@ -1,3 +1,6 @@
+import { ScanLine } from 'lucide-react'
+import { defaults } from '../../ink/numbering'
+import { ScreenshotControls, ScreenshotPreview } from './ScreenshotSettings'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Update } from '../../updates'
 import {
@@ -46,7 +49,7 @@ import { AppearancePane, SkinStatus } from './AppearancePane'
 import { ColorField, Group, PathField, Row, Slider, Switch } from './controls'
 import { HintScreen, MousePreview, SkinGesturePad, ThresholdPreview, TrailPreview } from './previews'
 
-export type SettingsTab = 'trigger' | 'trail' | 'hint' | 'look' | 'ai' | 'general' | 'about'
+export type SettingsTab = 'trigger' | 'trail' | 'hint' | 'look' | 'ai' | 'screenshot' | 'general' | 'about'
 
 interface TabDef {
   id: SettingsTab
@@ -67,6 +70,7 @@ const TABS: TabDef[] = [
   { id: 'look', label: 'setTabLook', desc: 'setDescLook', icon: Shirt, group: 'setGroupPersonal',
     keys: ['setModeTitle', 'darkMode', 'setSkinsPreset', 'setSkinsMine', 'setSkinDir', 'setAiTitle'] },
   { id: 'ai', label: 'setTabAi', desc: 'setDescAi', icon: Sparkles, group: 'setGroupAi', keys: ['aiBaseUrl', 'aiApiKey', 'aiModel'] },
+  { id: 'screenshot', label: 'tileScreenshot', desc: 'shotDesc', icon: ScanLine, group: 'setGroupApp', keys: ['tbNumber', 'tbOcr', 'shotFormat'] },
   { id: 'general', label: 'setTabGeneral', desc: 'setDescGeneral', icon: Settings2, group: 'setGroupApp', keys: ['autostart', 'toggleHotkey', 'configPath', 'luaTitle'] },
   { id: 'about', label: 'tabAbout', desc: 'setDescAbout', icon: Info, group: 'setGroupApp', keys: ['setAboutCheck', 'setAboutNotes', 'setAboutDocs'] },
 ]
@@ -78,6 +82,7 @@ const sameService = (a: AiService, b: AiService) => a.base_url === b.base_url &&
 
 /** 与 crates/core/src/config.rs 的 Settings::default 保持一致 */
 const DEFAULTS: Partial<Record<SettingsTab, Partial<Settings>>> = {
+  screenshot: { screenshot: defaults },
   trigger: { trigger_buttons: ['Right', 'Middle'], move_threshold: 20, match_threshold: 0.8 },
   trail: { show_trail: true, quiet_mode: false, trail_color: '#4d4dff', trail_width: 3, glow_color: '#00caf2', glow_blur: 8, miss_color: '#a1a1a1' },
   hint: { gesture_hint_font_size: 18, gesture_hint_color: '#ffffff', gesture_hint_offset_x: 0, gesture_hint_offset_y: 0, gesture_hint_topmost: true },
@@ -129,6 +134,7 @@ export function SettingsPage(props: Props) {
   const checkRun = useRef(0)
   const savedService = serviceOf(initial.ai)
   const serviceDirty = !sameService(service, savedService)
+  const [ocr, setOcr] = useState(false)
   const [query, setQuery] = useState('')
   const [autostart, setAutostart] = useState(false)
   const [screen, setScreen] = useState<VirtualScreenSize>({ width: 1920, height: 1080 })
@@ -427,6 +433,13 @@ export function SettingsPage(props: Props) {
           <SkinStatus skin={shown} />
         </>
       )
+      break
+    }
+    case 'screenshot': {
+      const value = s.screenshot ?? defaults
+      body = <ScreenshotControls value={value} onChange={v => set('screenshot', v)} ocr={ocr}
+        onTab={setOcr} model={initial.ai.model} onAi={() => { setQuery(''); setTab('ai') }} />
+      preview = <ScreenshotPreview value={value} ocr={ocr} />
       break
     }
     case 'general':

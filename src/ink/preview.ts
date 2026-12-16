@@ -3,7 +3,7 @@ import type { Rect } from './raster'
 import type { Shape } from './types'
 
 export function previewSolid(context: CanvasRenderingContext2D, shape: Shape): Rect | undefined {
-  if (shape.kind === 'text' || (shape.kind === 'path' && shape.ink !== 'solid')) return
+  if (shape.kind === 'number' || shape.kind === 'text' || (shape.kind === 'path' && shape.ink !== 'solid')) return
   context.lineWidth = shape.width
   context.lineCap = 'round'
   context.lineJoin = 'round'

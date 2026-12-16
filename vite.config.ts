@@ -26,6 +26,7 @@ export default defineConfig({
         main: resolve(__dirname, 'index.html'),
         overlay: resolve(__dirname, 'overlay.html'),
         capture: resolve(__dirname, 'capture.html'),
+        ocr: resolve(__dirname, 'ocr.html'),
         pin: resolve(__dirname, 'pin.html'),
         toolbar: resolve(__dirname, 'toolbar.html'),
         card: resolve(__dirname, 'card.html'),

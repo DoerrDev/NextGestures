@@ -28,6 +28,7 @@ sys-locale = "0.3"
 tauri-plugin-dialog = "2"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
+base64 = "0.22"
 gif = "0.13"
 tempfile = "3"
 
@@ -36,6 +37,7 @@ tempfile = "3"
 webview2-com = "0.38"
 wv-core = { package = "windows-core", version = "0.61" }
 windows = { version = "0.62", features = [
+    "Media_Ocr", "Graphics_Imaging", "Storage_Streams", "Globalization", "Foundation_Collections",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_System_Com",

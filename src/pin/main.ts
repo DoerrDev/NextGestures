@@ -1,3 +1,4 @@
+import { screenshotSettings, pinOcr } from '../ink/ocr'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { InkEditor, type Shape, type ToolbarCommandId } from '../ink'
@@ -27,7 +28,7 @@ function showError(error: unknown) {
 }
 
 async function run() {
-  const init = await invoke<Init>('pin_init')
+  const [init, settings] = await Promise.all([invoke<Init>('pin_init'), screenshotSettings()])
   const { monitor, view } = init
   const density = monitor.pixel_per_unit
   const source = init.url
@@ -42,7 +43,7 @@ async function run() {
   const baseHeight = rect.h / view.zoom
   let zoomTimer: number | undefined
   const ink = new InkEditor()
-  ink.mount(editor, source, { scale: density * monitor.css_scale, shapes: view.shapes })
+  ink.mount(editor, source, { scale: density * monitor.css_scale, shapes: view.shapes, settings })
   let editing = false
   let selected = false
   let busy = false
@@ -242,6 +243,11 @@ async function run() {
   function command(id: ToolbarCommandId) {
     if (busy) return
     if (id === 'copy' || id === 'save') { void exportImage(id); return }
+    if (id === 'ocr') {
+      ink.settle()
+      void pinOcr(source).catch(showError)
+      return
+    }
     if (id === 'done') { setEditing(false); return }
     if (id === 'less' || id === 'more') {
       view.alpha = clamp(view.alpha + (id === 'less' ? -13 : 13), 50, 255)
@@ -327,7 +333,7 @@ async function run() {
     }
     control = false
     if (!editing && !primary && event.key.toLowerCase() === 'e') return
-    if (primary && /^[1-6]$/.test(event.key) && !editing && !event.repeat) {
+    if (primary && /^[1-7]$/.test(event.key) && !editing && !event.repeat) {
       if (view.folded) toggleFold()
       setEditing(true)
     }

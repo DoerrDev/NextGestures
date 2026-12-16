@@ -72,6 +72,7 @@ export interface Profile {
 }
 
 export interface Settings {
+  screenshot?: import('./ink/numbering').ScreenshotSettings
   trigger_buttons: TriggerButton[]
   move_threshold: number
   match_threshold: number

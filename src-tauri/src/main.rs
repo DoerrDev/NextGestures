@@ -19,6 +19,7 @@ mod overlay;
 mod permissions;
 mod pin;
 mod quickformater;
+mod ocr;
 mod recorder;
 mod settings_window;
 mod skins;
@@ -180,6 +181,11 @@ fn main() {
             recorder::rec_set_options,
             recorder::rec_keys_ready,
             commands::get_config,
+            ocr::screenshot_settings,
+            ocr::recognize_image,
+            ocr::close_ocr,
+            ocr::ocr_copy,
+            ocr::pin_ocr_panel,
             commands::config_path,
             commands::save_settings,
             commands::remove_ai_action,

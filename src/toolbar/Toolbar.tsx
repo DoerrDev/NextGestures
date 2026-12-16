@@ -1,4 +1,4 @@
-import { Check, Circle, Copy, Eraser, Grid3x3, Highlighter, Minus, MoveUpRight, Palette, Pencil, Pin, Plus, Save, Slash, Square, Type, Undo2, X } from 'lucide-react'
+import { ListOrdered, ScanText, Check, Circle, Copy, Eraser, Grid3x3, Highlighter, Minus, MoveUpRight, Palette, Pencil, Pin, Plus, Save, Slash, Square, Type, Undo2, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
@@ -26,16 +26,16 @@ export type ToolbarState = Pick<InkState, 'tool' | 'alt' | 'color'> & {
 type Options = { mode: ToolbarMode; onCommand: (id: ToolbarCommandId) => void }
 
 const icons: Record<string, LucideIcon> = {
-  rect: Square, line: MoveUpRight, pen: Pencil, marker: Highlighter, mosaic: Grid3x3,
+  number: ListOrdered, ocr: ScanText, rect: Square, line: MoveUpRight, pen: Pencil, marker: Highlighter, mosaic: Grid3x3,
   text: Type, eraser: Eraser, undo: Undo2, copy: Copy, save: Save, close: X, pin: Pin,
   done: Check, palette: Palette, less: Minus, more: Plus,
 }
 const shortcuts: Record<string, string> = {
-  rect: '1', line: '2', pen: '3', marker: '4', mosaic: '5', text: '6', undo: 'Z',
+  number: '7', rect: '1', line: '2', pen: '3', marker: '4', mosaic: '5', text: '6', undo: 'Z',
   copy: 'C', save: 'S', pin: 'T',
 }
 const labelKeys: Record<string, Key> = {
-  rect: 'tbRect', line: 'tbLine', pen: 'tbPen', marker: 'tbMarker', mosaic: 'tbMosaic',
+  number: 'tbNumber', ocr: 'tbOcr', rect: 'tbRect', line: 'tbLine', pen: 'tbPen', marker: 'tbMarker', mosaic: 'tbMosaic',
   text: 'tbText', eraser: 'tbEraser', undo: 'tbUndo', copy: 'tbCopy', save: 'tbSave',
   close: 'tbClose', pin: 'tbPin', done: 'tbDone', palette: 'tbPalette',
   less: 'tbLess', more: 'tbMore',
@@ -226,7 +226,7 @@ function ToolbarView({ mode, onCommand, state }: Options & { state: ToolbarState
                 data-feedback={feedback}
                 data-id={id}
                 aria-label={label}
-                aria-pressed={swatch || ['rect', 'line', 'pen', 'marker', 'mosaic', 'text', 'eraser'].includes(id)
+                aria-pressed={swatch || ['rect', 'line', 'pen', 'marker', 'mosaic', 'text', 'number', 'eraser'].includes(id)
                   ? current : undefined}
                 style={{ ...location, '--ng-ink-color': swatch ?? state.color } as CSSProperties}
                 disabled={state.busy}
@@ -241,7 +241,8 @@ function ToolbarView({ mode, onCommand, state }: Options & { state: ToolbarState
                   else onCommand(id)
                 }}
               >
-                {swatch ? <span /> : <Icon size={17} strokeWidth={1.75} />}
+                {id === 'number' ? <strong style={{fontSize: 17}}>①</strong> : swatch ? <span /> : <Icon size={17} strokeWidth={1.75} />}
+                {mode === 'stage' && (id === 'ocr' || id === 'number') && t(id === 'ocr' ? 'tbOcrShort' : 'tbNumberShort')}
                 {id === 'palette' && <span className="ng-ink-color-dot" />}
               </button>
             )

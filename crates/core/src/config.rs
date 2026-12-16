@@ -328,6 +328,7 @@ pub struct LuaScript {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub screenshot: ScreenshotSettings,
     pub lua_enabled: bool,
     pub lua_scripts: Vec<LuaScript>,
     pub trigger_buttons: Vec<TriggerButton>,
@@ -366,9 +367,34 @@ pub struct Settings {
     pub ai: AiSettings,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScreenshotSettings {
+    pub start: u16,
+    pub format: String,
+    pub shape: String,
+    pub size: u16,
+    pub color: String,
+    pub ocr: String,
+}
+
+impl Default for ScreenshotSettings {
+    fn default() -> Self {
+        Self {
+            start: 1,
+            format: "decimal".into(),
+            shape: "circle".into(),
+            size: 30,
+            color: "#e62828".into(),
+            ocr: "system".into(),
+        }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            screenshot: ScreenshotSettings::default(),
             trigger_buttons: vec![TriggerButton::Right, TriggerButton::Middle],
             move_threshold: 20,
             match_threshold: 0.80,
