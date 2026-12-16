@@ -1,6 +1,6 @@
 import { ScanLine } from 'lucide-react'
 import { defaults } from '../../ink/numbering'
-import { ScreenshotControls, ScreenshotPreview } from './ScreenshotSettings'
+import { ScreenshotControls, ScreenshotPreview, type ScreenshotTab } from './ScreenshotSettings'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Update } from '../../updates'
 import {
@@ -70,7 +70,7 @@ const TABS: TabDef[] = [
   { id: 'look', label: 'setTabLook', desc: 'setDescLook', icon: Shirt, group: 'setGroupPersonal',
     keys: ['setModeTitle', 'darkMode', 'setSkinsPreset', 'setSkinsMine', 'setSkinDir', 'setAiTitle'] },
   { id: 'ai', label: 'setTabAi', desc: 'setDescAi', icon: Sparkles, group: 'setGroupAi', keys: ['aiBaseUrl', 'aiApiKey', 'aiModel'] },
-  { id: 'screenshot', label: 'tileScreenshot', desc: 'shotDesc', icon: ScanLine, group: 'setGroupApp', keys: ['tbNumber', 'tbOcr', 'shotFormat'] },
+  { id: 'screenshot', label: 'tileScreenshot', desc: 'shotDesc', icon: ScanLine, group: 'setGroupApp', keys: ['shotMethod', 'shotFrozen', 'shotLive', 'tbNumber', 'tbOcr', 'shotFormat'] },
   { id: 'general', label: 'setTabGeneral', desc: 'setDescGeneral', icon: Settings2, group: 'setGroupApp', keys: ['autostart', 'toggleHotkey', 'configPath', 'luaTitle'] },
   { id: 'about', label: 'tabAbout', desc: 'setDescAbout', icon: Info, group: 'setGroupApp', keys: ['setAboutCheck', 'setAboutNotes', 'setAboutDocs'] },
 ]
@@ -134,7 +134,7 @@ export function SettingsPage(props: Props) {
   const checkRun = useRef(0)
   const savedService = serviceOf(initial.ai)
   const serviceDirty = !sameService(service, savedService)
-  const [ocr, setOcr] = useState(false)
+  const [shotTab, setShotTab] = useState<ScreenshotTab>('shotMethod')
   const [query, setQuery] = useState('')
   const [autostart, setAutostart] = useState(false)
   const [screen, setScreen] = useState<VirtualScreenSize>({ width: 1920, height: 1080 })
@@ -437,9 +437,9 @@ export function SettingsPage(props: Props) {
     }
     case 'screenshot': {
       const value = s.screenshot ?? defaults
-      body = <ScreenshotControls value={value} onChange={v => set('screenshot', v)} ocr={ocr}
-        onTab={setOcr} model={initial.ai.model} onAi={() => { setQuery(''); setTab('ai') }} />
-      preview = <ScreenshotPreview value={value} ocr={ocr} />
+      body = <ScreenshotControls value={value} onChange={v => set('screenshot', v)} tab={shotTab}
+        onTab={setShotTab} model={initial.ai.model} onAi={() => { setQuery(''); setTab('ai') }} />
+      preview = <ScreenshotPreview value={value} tab={shotTab} />
       break
     }
     case 'general':

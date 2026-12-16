@@ -43,6 +43,12 @@ mod platform {
         Ok(unsafe { &*window.ns_window()?.cast::<NSWindow>() })
     }
 
+    pub fn window_number(window: &WebviewWindow) -> Result<u32> {
+        let number = native(window)?.windowNumber();
+        anyhow::ensure!(number > 0, "Invalid selection window");
+        Ok(number.try_into()?)
+    }
+
     pub fn configure(window: &WebviewWindow, level: Level) -> Result<()> {
         let native = native(window)?;
         let floating = match level {
@@ -175,4 +181,6 @@ mod platform {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub use platform::window_number;
 pub use platform::{configure, foreground, frame, set_frame};

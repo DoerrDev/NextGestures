@@ -87,18 +87,25 @@ async function loadFrame(url: string): Promise<ImageData> {
 async function run() {
   const [{ monitor, windows, mode, frame_url }, settings] = await Promise.all([invoke<Init>('capture_init'), screenshotSettings()])
   const { bounds, css_scale: css } = monitor
-  const frozen = frame_url ? await loadFrame(frame_url) : undefined
-  if (frozen) {
+  let pixelX = monitor.pixel_per_unit
+  let pixelY = monitor.pixel_per_unit
+  const ctx = mask.getContext('2d')!
+  function setScale(width: number, height: number) {
+    mask.width = width
+    mask.height = height
+    pixelX = width / bounds.w
+    pixelY = height / bounds.h
+    ctx.setTransform(pixelX, 0, 0, pixelY, 0, 0)
+  }
+  async function freeze(url: string) {
+    const frozen = await loadFrame(url)
+    setScale(frozen.width, frozen.height)
     base.width = frozen.width
     base.height = frozen.height
     base.getContext('2d')!.putImageData(frozen, 0, 0)
   }
-  const pixelX = frozen ? frozen.width / bounds.w : monitor.pixel_per_unit
-  const pixelY = frozen ? frozen.height / bounds.h : monitor.pixel_per_unit
-  mask.width = Math.round(bounds.w * pixelX)
-  mask.height = Math.round(bounds.h * pixelY)
-  const ctx = mask.getContext('2d')!
-  ctx.scale(pixelX, pixelY)
+  if (frame_url) await freeze(frame_url)
+  else setScale(Math.round(bounds.w * pixelX), Math.round(bounds.h * pixelY))
   const ink = new InkEditor()
   let toolbar: Toolbar | undefined
   let crop: Rect | undefined
@@ -200,7 +207,6 @@ async function run() {
   }
 
   function updateCrop(rect: Rect) {
-    if (!frozen) return
     crop = rect
     const x = Math.round((rect.x - bounds.x) * pixelX)
     const y = Math.round((rect.y - bounds.y) * pixelY)
@@ -259,6 +265,15 @@ async function run() {
       if (mode === 'record') {
         await invoke('capture_done', { rect })
         return
+      }
+      if (!frame_url) {
+        try {
+          await freeze(await invoke<string>('capture_live_frame', { rect }))
+        } catch (error) {
+          showError(error)
+          window.setTimeout(() => void cancel(), 1800)
+          return
+        }
       }
       toolbar = new Toolbar(tools, { mode: 'stage', onCommand: command })
       tools.hidden = false

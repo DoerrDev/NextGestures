@@ -1,6 +1,7 @@
 export const formats = ['decimal', 'pad2', 'pad3', 'upper', 'lower', 'roman', 'romanLower', 'chinese'] as const
 export type NumberFormat = typeof formats[number]
 export type ScreenshotSettings = {
+  live_capture: boolean
   start: number
   format: NumberFormat
   size: number
@@ -9,7 +10,7 @@ export type ScreenshotSettings = {
   ocr: 'system' | 'model'
 }
 export const defaults: ScreenshotSettings = {
-  start: 1, format: 'decimal', size: 30, color: '#e62828', shape: 'circle', ocr: 'system',
+  live_capture: false, start: 1, format: 'decimal', size: 30, color: '#e62828', shape: 'circle', ocr: 'system',
 }
 
 export function numberLabel(n: number, format: NumberFormat) {

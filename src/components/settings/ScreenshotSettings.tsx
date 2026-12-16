@@ -3,11 +3,13 @@ import { t } from '../../i18n'
 import { formats, numberLabel, paintBadge, type ScreenshotSettings } from '../../ink/numbering'
 import { ColorField, Group, Row, Slider } from './controls'
 
-type Props = { value: ScreenshotSettings; ocr: boolean }
+const tabs = ['shotMethod', 'tbNumber', 'tbOcr'] as const
+export type ScreenshotTab = typeof tabs[number]
+type Props = { value: ScreenshotSettings; tab: ScreenshotTab }
 
-export function ScreenshotControls({ value, onChange, ocr, onTab, model, onAi }: Props & {
+export function ScreenshotControls({ value, onChange, tab, onTab, model, onAi }: Props & {
   onChange: (s: ScreenshotSettings) => void
-  onTab: (ocr: boolean) => void
+  onTab: (tab: ScreenshotTab) => void
   model: string
   onAi: () => void
 }) {
@@ -15,10 +17,17 @@ export function ScreenshotControls({ value, onChange, ocr, onTab, model, onAi }:
   const ai = value.ocr === 'model'
   return <>
     <div className="sp-chips">
-      {[false, true].map(v => <button type="button" key={String(v)} aria-pressed={ocr === v}
-        className={ocr === v ? 'on' : ''} onClick={() => onTab(v)}>{t(v ? 'tbOcr' : 'tbNumber')}</button>)}
+      {tabs.map(v => <button type="button" key={v} aria-pressed={tab === v}
+        className={tab === v ? 'on' : ''} onClick={() => onTab(v)}>{t(v)}</button>)}
     </div>
-    {ocr ? <Group title={t('shotEngine')}>
+    {tab === 'shotMethod' ? <Group title={t('shotTiming')}>
+      {[false, true].map(live => <Row key={String(live)} htmlFor={live ? 'shot-live' : 'shot-frozen'}
+        label={t(live ? 'shotLive' : 'shotFrozen')} desc={t(live ? 'shotLiveDesc' : 'shotFrozenDesc')}>
+        <input type="radio" name="shot-timing" id={live ? 'shot-live' : 'shot-frozen'}
+          style={{ accentColor: 'var(--accent)' }} checked={!!value.live_capture === live}
+          onChange={() => update({ live_capture: live })} />
+      </Row>)}
+    </Group> : tab === 'tbOcr' ? <Group title={t('shotEngine')}>
       <Row full>
         <div className="sp-chips">
           {(['system', 'model'] as const).map(engine => <button type="button" key={engine}
@@ -57,7 +66,8 @@ export function ScreenshotControls({ value, onChange, ocr, onTab, model, onAi }:
   </>
 }
 
-export function ScreenshotPreview({ value, ocr }: Props) {
+export function ScreenshotPreview({ value, tab }: Props) {
+  const ocr = tab === 'tbOcr'
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
@@ -70,7 +80,24 @@ export function ScreenshotPreview({ value, ocr }: Props) {
         label: numberLabel(value.start + i, value.format) })
       ctx.restore()
     }
-  }, [value, ocr])
+  }, [value, tab])
+  if (tab === 'shotMethod') {
+    const live = value.live_capture
+    return <div className="sp-card" style={{ padding: 16 }}>
+      <strong>{t(live ? 'shotLive' : 'shotFrozen')}</strong>
+      <div style={{ display: 'flex', alignItems: 'center', marginBlock: 16, gap: 8 }}>
+        {(['shotTrigger', 'shotRelease'] as const).map((label, index) => {
+          const selected = index === (live ? 1 : 0)
+          return <div key={label} style={{ flex: 1, textAlign: 'center', padding: '10px 4px', borderRadius: 8,
+            background: selected ? 'var(--accent-soft)' : 'var(--surface)',
+            color: selected ? 'var(--accent)' : 'var(--text-2)' }}>
+            {t(label)}<br /><strong style={{ fontSize: 18 }}>{index ? '00:15' : '00:12'}</strong>
+          </div>
+        })}
+      </div>
+      <div className="sp-pv-note">{t(live ? 'shotLiveExample' : 'shotFrozenExample')}</div>
+    </div>
+  }
   return <div className="sp-card" style={{ padding: 16 }}>
     <strong>{t('shotPreview')}</strong>
     {ocr ? <p>{t(value.ocr === 'system' ? 'shotSystem' : 'shotModel')}<br />NextGestures · 2026<br />HKG → CTS　NG 218</p>

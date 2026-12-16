@@ -156,6 +156,7 @@ fn main() {
             capture::capture_ready,
             capture::capture_elements,
             capture::capture_cancel,
+            capture::capture_live_frame,
             capture::capture_stage,
             capture::capture_focus,
             capture::capture_done,

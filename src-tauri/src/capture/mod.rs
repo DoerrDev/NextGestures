@@ -285,12 +285,14 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
         wait_for_composition();
     }
     let windows = capture::windows();
+    let freeze = mode == Mode::Screenshot
+        && !app.state::<crate::AppState>().config.read().unwrap().settings.screenshot.live_capture;
     let frames = std::thread::scope(|scope| {
         monitors
             .iter()
             .map(|&monitor| {
                 scope.spawn(move || -> Result<Option<Arc<Frame>>> {
-                    let frame = (mode == Mode::Screenshot)
+                    let frame = freeze
                         .then(|| capture::capture(monitor))
                         .transpose()?;
                     Ok(frame.map(Arc::new))
@@ -809,6 +811,55 @@ fn active_area(window: &WebviewWindow, rect: Rect, mode: Mode) -> Result<(u32, A
         i18n::t("b.cap.tooSmall")
     );
     Ok((id, Area { monitor, rect }))
+}
+
+// Only the first selection takes a live snapshot. Keep the whole display so
+// expanding the crop or editing a pin never samples a different moment.
+#[tauri::command]
+pub async fn capture_live_frame(
+    window: WebviewWindow,
+    rect: crate::image_io::WireRect,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<String> {
+        let (id, area) = active_area(&window, rect.into(), Mode::Screenshot)?;
+        let monitor = area.monitor;
+        let index = monitor.id;
+        let app = window.app_handle();
+        let overlay = window.clone();
+        let exclusion = native_window::on_main(app, move || {
+            ensure!(caller(&overlay)? == (id, index), i18n::t("b.cap.selClosed"));
+            ensure!(session_frame(&overlay).is_none(), i18n::t("b.cap.editStarted"));
+            #[cfg(target_os = "macos")]
+            return native_window::window_number(&overlay);
+            #[cfg(windows)]
+            Ok(overlay.hide()?)
+        })?;
+        #[cfg(target_os = "macos")]
+        let frame = capture::capture_excluding(monitor, exclusion)?;
+        #[cfg(windows)]
+        let frame = {
+            let () = exclusion;
+            wait_for_composition();
+            let result = capture::capture(monitor);
+            let overlay = window.clone();
+            native_window::on_main(app, move || {
+                ensure!(caller(&overlay)? == (id, index), i18n::t("b.cap.selClosed"));
+                overlay.show()?;
+                native_window::configure(&overlay, Level::Capture)?;
+                native_window::foreground(&overlay)
+            })?;
+            result?
+        };
+        let state = window.state::<Capture>();
+        let mut current = state.session.lock().unwrap();
+        let display = current.as_mut()
+            .filter(|s| s.id == id && s.editing.is_none())
+            .and_then(|s| s.displays.iter_mut().find(|d| d.monitor == monitor))
+            .context(i18n::t("b.cap.selClosed"))?;
+        ensure!(display.frame.is_none(), i18n::t("b.cap.editStarted"));
+        display.frame = Some(Arc::new(frame));
+        Ok(crate::image_io::url(&format!("frame/{id}/{index}")))
+    }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

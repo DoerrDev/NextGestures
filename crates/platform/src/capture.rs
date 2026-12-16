@@ -7,6 +7,8 @@ mod backend;
 #[cfg(windows)]
 #[path = "capture/win.rs"]
 mod backend;
+#[cfg(target_os = "macos")]
+pub use backend::capture_excluding;
 pub use backend::{capture, elements, monitors, windows};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

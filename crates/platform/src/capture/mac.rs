@@ -9,7 +9,7 @@ use std::ffi::c_void;
 use std::ptr::NonNull;
 
 unsafe extern "C" {
-    fn ng_capture_display(id: u32, width: usize, height: usize) -> Option<NonNull<CGImage>>;
+    fn ng_capture_display(id: u32, width: usize, height: usize, excluded: u32) -> Option<NonNull<CGImage>>;
     fn ng_capture_elements(
         pid: u32,
         bounds: CGRect,
@@ -113,10 +113,14 @@ pub fn elements(window: WindowBounds) -> Vec<Element> {
 }
 
 pub fn capture(monitor: Monitor) -> Result<Frame> {
+    capture_excluding(monitor, 0)
+}
+
+pub fn capture_excluding(monitor: Monitor, excluded: u32) -> Result<Frame> {
     let w = (f64::from(monitor.bounds.w) * monitor.pixel_per_unit).round() as usize;
     let h = (f64::from(monitor.bounds.h) * monitor.pixel_per_unit).round() as usize;
     let image =
-        unsafe { ng_capture_display(monitor.id, w, h).map(|ptr| CFRetained::from_raw(ptr)) }
+        unsafe { ng_capture_display(monitor.id, w, h, excluded).map(|ptr| CFRetained::from_raw(ptr)) }
             .context("无法读取显示器画面，请检查屏幕录制权限")?;
     let w = CGImage::width(Some(&image)) as u32;
     let h = CGImage::height(Some(&image)) as u32;

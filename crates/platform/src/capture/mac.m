@@ -2,7 +2,7 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <dlfcn.h>
 
-CGImageRef ng_capture_display(uint32_t display, size_t width, size_t height) {
+CGImageRef ng_capture_display(uint32_t display, size_t width, size_t height, CGWindowID excluded) {
     @autoreleasepool {
         if (@available(macOS 14.0, *)) {
             dispatch_semaphore_t done = dispatch_semaphore_create(0);
@@ -23,7 +23,18 @@ CGImageRef ng_capture_display(uint32_t display, size_t width, size_t height) {
                     dispatch_semaphore_signal(done);
                     return;
                 }
-                SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:screen excludingWindows:@[]];
+                NSMutableArray<SCWindow *> *omit = [NSMutableArray array];
+                if (excluded) {
+                    for (SCWindow *window in content.windows) {
+                        if (window.windowID == excluded) [omit addObject:window];
+                    }
+                    // Never return the dimmed overlay as a successful screenshot.
+                    if (!omit.count) {
+                        dispatch_semaphore_signal(done);
+                        return;
+                    }
+                }
+                SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:screen excludingWindows:omit];
                 SCStreamConfiguration *configuration = [SCStreamConfiguration new];
                 configuration.width = width;
                 configuration.height = height;
@@ -41,6 +52,13 @@ CGImageRef ng_capture_display(uint32_t display, size_t width, size_t height) {
                 expired = YES;
                 return result;
             }
+        }
+        if (excluded) {
+            // macOS 12–13: capture the desktop below the topmost selection window.
+            CGImageRef (*below)(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption)
+                = dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
+            return below ? below(CGDisplayBounds(display), kCGWindowListOptionOnScreenBelowWindow,
+                                 excluded, kCGWindowImageBestResolution) : NULL;
         }
         CGImageRef (*legacy)(CGDirectDisplayID) = dlsym(RTLD_DEFAULT, "CGDisplayCreateImage");
         return legacy ? legacy(display) : NULL;

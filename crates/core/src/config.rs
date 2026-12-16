@@ -370,6 +370,7 @@ pub struct Settings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ScreenshotSettings {
+    pub live_capture: bool,
     pub start: u16,
     pub format: String,
     pub shape: String,
@@ -381,6 +382,7 @@ pub struct ScreenshotSettings {
 impl Default for ScreenshotSettings {
     fn default() -> Self {
         Self {
+            live_capture: false,
             start: 1,
             format: "decimal".into(),
             shape: "circle".into(),
@@ -1049,6 +1051,17 @@ fn arc(center: Point, r: f32, from_deg: f32, to_deg: f32, n: usize) -> Vec<Point
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn screenshot_timing_is_backward_compatible() {
+        let mut settings: super::ScreenshotSettings = toml::from_str("start = 7").unwrap();
+        assert!(!settings.live_capture);
+        settings.live_capture = true;
+        let saved = toml::to_string(&settings).unwrap();
+        let loaded: super::ScreenshotSettings = toml::from_str(&saved).unwrap();
+        assert!(loaded.live_capture);
+        assert_eq!(loaded.start, 7);
+    }
+
     use super::*;
 
     #[test]
