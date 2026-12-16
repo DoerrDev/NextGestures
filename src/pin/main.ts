@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { InkEditor, type Shape, type ToolbarCommandId } from '../ink'
-import { fetchImage, uploadImage, position, type Rect, type Monitor } from '../common/image'
+import { fetchImage, uploadImage, type Rect, type Monitor } from '../common/image'
 import { clamp } from '../capture/geometry'
 import { renderText } from './text'
 import './style.css'
@@ -10,7 +10,7 @@ import { initFloatSkin } from '../skins/float'
 initFloatSkin('pin')
 
 interface View { zoom: number; alpha: number; folded: boolean; shapes: Shape[] }
-interface Init { host?: Rect; url?: string; text?: string; rtf?: number[]; view: View; rect: Rect; monitor: Monitor }
+interface Init { url?: string; text?: string; rtf?: number[]; view: View; rect: Rect; monitor: Monitor }
 interface Update { view: View; rect?: Rect; toolbar?: Record<string, unknown> }
 
 const maxImagePixels = 32 * 1024 * 1024
@@ -48,7 +48,7 @@ async function run() {
   let busy = false
   let closed = false
   let pointerId: number | undefined
-  let dragStart: { id: number; x: number; y: number; origin: Rect } | undefined
+  let dragStart: { id: number; x: number; y: number } | undefined
   let dragging = false
   let wheel = 0
   let control = false
@@ -62,11 +62,6 @@ async function run() {
   let stateDirty = false
 
   function draw() {
-    if (init.host) {
-      const unit = devicePixelRatio
-      position(picture, { x: (rect.x - init.host.x) / unit, y: (rect.y - init.host.y) / unit,
-        w: rect.w / unit, h: rect.h / unit })
-    }
     clip.style.opacity = String(view.alpha / 255 * (flash ? .5 : 1))
     document.body.classList.toggle('selected', selected)
     document.body.classList.toggle('folded', view.folded)
@@ -187,15 +182,15 @@ async function run() {
         const id = event.pointerId
         const origin = rect
         const zoom = view.zoom
-        const unit = init.host ? devicePixelRatio : 1
-        const startX = init.host ? event.clientX : event.screenX
-        const startY = init.host ? event.clientY : event.screenY
+        const unit = navigator.platform.startsWith('Win') ? devicePixelRatio : 1
+        const startX = event.screenX
+        const startY = event.screenY
         const vx = (col - 1) * origin.w
         const vy = (row - 1) * origin.h
         const move = (e: PointerEvent) => {
           if (e.pointerId !== id) return
-          const dx = ((init.host ? e.clientX : e.screenX) - startX) * unit
-          const dy = ((init.host ? e.clientY : e.screenY) - startY) * unit
+          const dx = ((e.screenX) - startX) * unit
+          const dy = ((e.screenY) - startY) * unit
           // Project the drag onto the resize direction to preserve the aspect ratio.
           const factor = 1 + (dx * vx + dy * vy) / (vx * vx + vy * vy)
           anchoredZoom(zoom * factor, origin, 1 - col / 2, 1 - row / 2)
@@ -286,20 +281,12 @@ async function run() {
       send('down', event)
       return
     }
-    dragStart = { id: event.pointerId, x: event.clientX, y: event.clientY, origin: rect }
-    if (init.host) document.body.setPointerCapture(event.pointerId)
+    dragStart = { id: event.pointerId, x: event.clientX, y: event.clientY }
   })
   document.addEventListener('pointermove', event => {
     if (!(event.buttons & 1)) dragStart = undefined
     if (dragStart?.id === event.pointerId &&
-      (dragging || Math.max(Math.abs(event.clientX - dragStart.x), Math.abs(event.clientY - dragStart.y)) >= 4)) {
-      if (init.host) {
-        dragging = true
-        update({ ...dragStart.origin,
-          x: dragStart.origin.x + Math.round((event.clientX - dragStart.x) * devicePixelRatio),
-          y: dragStart.origin.y + Math.round((event.clientY - dragStart.y) * devicePixelRatio) })
-        return
-      }
+      Math.max(Math.abs(event.clientX - dragStart.x), Math.abs(event.clientY - dragStart.y)) >= 4) {
       dragStart = undefined
       dragging = true
       void win.startDragging().catch(showError).finally(() => { dragging = false })
