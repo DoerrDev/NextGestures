@@ -338,6 +338,7 @@ pub struct Settings {
     pub match_threshold: f32,
     pub show_trail: bool,
     pub quiet_mode: bool,
+    pub menu_bar_only: bool,
     pub trail_color: String,
     pub trail_width: f32,
     /// 轨迹辉光颜色
@@ -402,6 +403,7 @@ impl Default for Settings {
             match_threshold: 0.80,
             show_trail: true,
             quiet_mode: false,
+            menu_bar_only: false,
             trail_color: "#4d4dff".into(),
             trail_width: 3.0,
             glow_color: "#00caf2".into(),
@@ -1051,6 +1053,15 @@ fn arc(center: Point, r: f32, from_deg: f32, to_deg: f32, n: usize) -> Vec<Point
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn menu_bar_only_defaults_off_and_round_trips() {
+        let mut settings: super::Settings = toml::from_str("").unwrap();
+        assert!(!settings.menu_bar_only);
+        settings.menu_bar_only = true;
+        let saved = toml::to_string(&settings).unwrap();
+        assert!(toml::from_str::<super::Settings>(&saved).unwrap().menu_bar_only);
+    }
+
     #[test]
     fn screenshot_timing_is_backward_compatible() {
         let mut settings: super::ScreenshotSettings = toml::from_str("start = 7").unwrap();

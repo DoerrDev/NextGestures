@@ -258,6 +258,8 @@ pub fn import_config(
 ) -> R<Report> {
     let bundle = read_bundle(&path).map_err(err)?;
     backup(&state.path).map_err(err)?;
+    #[cfg(target_os = "macos")]
+    let was_menu_bar_only = state.config.read().unwrap().settings.menu_bar_only;
     let mut report = None;
     state
         .update_with(false, |cfg| {
@@ -266,6 +268,10 @@ pub fn import_config(
         })
         .map_err(err)?;
     let _ = crate::overlay::apply_z_order(&app);
+    #[cfg(target_os = "macos")]
+    if was_menu_bar_only != state.config.read().unwrap().settings.menu_bar_only {
+        crate::settings_window::refresh_dock_presence(&app);
+    }
     crate::i18n::set(&state.config.read().unwrap().settings.language);
     crate::refresh_tray_texts(&app);
     let _ = app.emit("config:changed", ());

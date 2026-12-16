@@ -330,6 +330,8 @@
   "tileKeySequence": "按鍵序列",
   "needAnyTrigger": "請設定至少一種觸發方式",
   "configPath": "設定檔",
+  "menuBarOnly": "僅在選單列顯示",
+  "menuBarOnlyDesc": "隱藏 Dock 圖示，並從 ⌘ Tab 應用程式切換器中移除。點選選單列圖示可開啟設定。",
   "autostart": "開機自動啟動",
   "saved": "已儲存",
   "paneResizeHint": "拖曳調整寬度 · 按兩下恢復自動",

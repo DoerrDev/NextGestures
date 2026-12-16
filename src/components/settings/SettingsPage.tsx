@@ -14,6 +14,7 @@ import {
   Link2,
   MessageSquareText,
   Moon,
+  PanelTop,
   MousePointer2,
   Move,
   Palette,
@@ -37,6 +38,7 @@ import {
 import appIcon from '../../../src-tauri/icons/128x128.png'
 import { api, TRIGGERS, type AiCheck, type AiSettings, type Settings, type TriggerButton, type VirtualScreenSize } from '../../api'
 import { TRIGGER_SHORT } from '../../gestureMeta'
+import { isMac } from '../../keyLabels'
 import { t, type Key } from '../../i18n'
 import { resolveTrail, WAVE_BOUNDS } from '../../skins/appearance'
 import { BRUSH_IDS, isBrush, WAVE_DEFAULTS } from '../../skins/brushes'
@@ -71,7 +73,7 @@ const TABS: TabDef[] = [
     keys: ['setModeTitle', 'darkMode', 'setSkinsPreset', 'setSkinsMine', 'setSkinDir', 'setAiTitle'] },
   { id: 'ai', label: 'setTabAi', desc: 'setDescAi', icon: Sparkles, group: 'setGroupAi', keys: ['aiBaseUrl', 'aiApiKey', 'aiModel'] },
   { id: 'screenshot', label: 'tileScreenshot', desc: 'shotDesc', icon: ScanLine, group: 'setGroupApp', keys: ['shotMethod', 'shotFrozen', 'shotLive', 'tbNumber', 'tbOcr', 'shotFormat'] },
-  { id: 'general', label: 'setTabGeneral', desc: 'setDescGeneral', icon: Settings2, group: 'setGroupApp', keys: ['autostart', 'toggleHotkey', 'configPath', 'luaTitle'] },
+  { id: 'general', label: 'setTabGeneral', desc: 'setDescGeneral', icon: Settings2, group: 'setGroupApp', keys: ['autostart', 'toggleHotkey', 'configPath', 'luaTitle', ...(isMac ? ['menuBarOnly', 'menuBarOnlyDesc'] as const : [])] },
   { id: 'about', label: 'tabAbout', desc: 'setDescAbout', icon: Info, group: 'setGroupApp', keys: ['setAboutCheck', 'setAboutNotes', 'setAboutDocs'] },
 ]
 const GROUPS: Key[] = ['setGroupGesture', 'setGroupPersonal', 'setGroupAi', 'setGroupApp']
@@ -86,7 +88,7 @@ const DEFAULTS: Partial<Record<SettingsTab, Partial<Settings>>> = {
   trigger: { trigger_buttons: ['Right', 'Middle'], move_threshold: 20, match_threshold: 0.8 },
   trail: { show_trail: true, quiet_mode: false, trail_color: '#4d4dff', trail_width: 3, glow_color: '#00caf2', glow_blur: 8, miss_color: '#a1a1a1' },
   hint: { gesture_hint_font_size: 18, gesture_hint_color: '#ffffff', gesture_hint_offset_x: 0, gesture_hint_offset_y: 0, gesture_hint_topmost: true },
-  general: { toggle_hotkey: [] },
+  general: { toggle_hotkey: [], ...(isMac ? { menu_bar_only: false } : {}) },
 }
 
 const TAB_KEY = 'settingsTab'
@@ -449,6 +451,9 @@ export function SettingsPage(props: Props) {
             <Row icon={Power} label={t('autostart')}>
               <Switch on={autostart} onChange={toggleAutostart} label={t('autostart')} />
             </Row>
+            {isMac && <Row icon={PanelTop} label={t('menuBarOnly')} desc={t('menuBarOnlyDesc')}>
+              <Switch on={s.menu_bar_only} onChange={v => set('menu_bar_only', v)} label={t('menuBarOnly')} />
+            </Row>}
           </Group>
           <Group title={t('miscGrpAdvanced')}>
             <Row icon={CodeXml} label={t('luaTitle')} desc={t('luaHint')}>

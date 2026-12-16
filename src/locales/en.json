@@ -330,6 +330,8 @@
   "tileKeySequence": "Sequence",
   "needAnyTrigger": "Set at least one trigger",
   "configPath": "Config file",
+  "menuBarOnly": "Show only in the menu bar",
+  "menuBarOnlyDesc": "Hide NextGestures from the Dock and ⌘ Tab. Use the menu bar icon to open settings.",
   "autostart": "Launch at startup",
   "saved": "Saved",
   "paneResizeHint": "Drag to resize · double-click to fit automatically",

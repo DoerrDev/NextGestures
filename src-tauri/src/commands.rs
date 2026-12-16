@@ -82,6 +82,8 @@ fn update(state: &AppState, f: impl FnOnce(&mut Config) -> anyhow::Result<()>) -
 #[tauri::command]
 pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> R<()> {
     let language = settings.language.clone();
+    #[cfg(target_os = "macos")]
+    let was_menu_bar_only = state.config.read().unwrap().settings.menu_bar_only;
     update(&state, |cfg| {
         let mut ids = std::collections::HashSet::new();
         for a in &settings.ai.actions {
@@ -100,6 +102,10 @@ pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings)
     })?;
     // 「触发提示置顶」立即生效，不必等下一次手势
     let _ = crate::overlay::apply_z_order(&app);
+    #[cfg(target_os = "macos")]
+    if was_menu_bar_only != state.config.read().unwrap().settings.menu_bar_only {
+        crate::settings_window::refresh_dock_presence(&app);
+    }
     crate::i18n::set(&language);
     crate::refresh_tray_texts(&app);
     // 界面语言等设置变化后，让独立窗口（工具栏、卡片…）跟着刷新

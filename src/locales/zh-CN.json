@@ -330,6 +330,8 @@
   "tileKeySequence": "按键序列",
   "needAnyTrigger": "请设置至少一种触发方式",
   "configPath": "配置文件",
+  "menuBarOnly": "仅在菜单栏显示",
+  "menuBarOnlyDesc": "隐藏程序坞图标，并从 ⌘ Tab 应用切换器中移除。点击菜单栏图标可打开设置。",
   "autostart": "开机自启动",
   "saved": "已保存",
   "paneResizeHint": "拖动调整宽度 · 双击恢复自动",

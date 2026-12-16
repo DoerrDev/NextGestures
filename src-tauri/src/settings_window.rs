@@ -168,10 +168,29 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .build()
 }
 
-/// 设置窗口打开期间显示 Dock 图标并加入 Cmd+Tab，关闭后恢复纯托盘形态。
+#[cfg(target_os = "macos")]
+pub fn refresh_dock_presence(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(win) = handle.get_webview_window(LABEL)
+            && win.is_visible().unwrap_or(false)
+        {
+            let focused = win.is_focused().unwrap_or(false);
+            set_dock_presence(&handle, true);
+            // Switching to Accessory can hide or deactivate a visible settings window.
+            if focused {
+                let _ = crate::native_window::foreground(&win);
+            }
+        }
+    });
+}
+
+/// Only show the Dock icon while settings are open and menu-bar-only mode is off.
 #[cfg(target_os = "macos")]
 fn set_dock_presence(app: &AppHandle, visible: bool) {
-    let policy = if visible {
+    let state = app.state::<crate::AppState>();
+    let menu_bar_only = state.config.read().unwrap().settings.menu_bar_only;
+    let policy = if visible && !menu_bar_only {
         tauri::ActivationPolicy::Regular
     } else {
         tauri::ActivationPolicy::Accessory
