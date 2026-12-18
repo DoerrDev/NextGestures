@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { RefreshCw, Send } from 'lucide-react'
+import { AudioLines, Image, RefreshCw, Send, Video } from 'lucide-react'
 import { api, type ChatItem } from '../api'
+import { FeedbackMedia } from './FeedbackMedia'
+import { accepted, fileSize, mediaTypes, retryKey, uploadFeedback, validateFiles } from '../feedbackMedia'
 import { FeedbackLogs } from './FeedbackLogs'
 import { logPrefix } from '../feedbackLog'
 import logo from '../../src-tauri/icons/icon.svg'
@@ -16,7 +18,7 @@ interface Props {
 
 /** 服务端时间是无时区后缀的 UTC，补 Z 后按本地显示 */
 function fmtTime(iso: string): string {
-  const d = new Date(iso.endsWith('Z') ? iso : `${iso}Z`)
+  const d = new Date(/Z$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`)
   if (Number.isNaN(d.getTime())) return iso
   return d.toLocaleString(undefined, { hour12: false })
 }
@@ -29,6 +31,33 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
   const [sending, setSending] = useState(false)
   const [sendingLog, setSendingLog] = useState(false)
   const [error, setError] = useState('')
+  const [files, setFiles] = useState<File[]>([])
+  const [recent, setRecent] = useState<{ id: number; files: File[] }>()
+  const [progress, setProgress] = useState(0)
+  const [drag, setDrag] = useState(false)
+  const [retry, setRetry] = useState(false)
+  const uploadId = useRef('')
+  const abort = useRef<AbortController | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const busy = sending || sendingLog
+  const changed = () => {
+    uploadId.current = ''
+    setRetry(false)
+    setError('')
+  }
+  const pick = (types: string[]) => {
+    if (!picker.current || busy) return
+    picker.current.accept = types.join(',')
+    picker.current.click()
+  }
+  const add = (selected: FileList) => {
+    if (busy || !selected.length) return
+    const next = [...files, ...selected]
+    const problem = validateFiles(next)
+    if (problem) return setError(problem)
+    changed()
+    setFiles(next)
+  }
   const listRef = useRef<HTMLDivElement>(null)
 
   const load = async (silent = false) => {
@@ -60,31 +89,70 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
   useEffect(() => {
     const el = listRef.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [items])
+  }, [items?.length])
 
   const submit = async () => {
     if (sending || sendingLog) return
     const name = nickname.trim()
     const text = message.trim()
     if (!name) return setError(t('fbNeedName'))
-    if (!text) return setError(t('fbNeedMessage'))
+    if (!text && !files.length) return setError(t('fbNeedMessage'))
     setError('')
     setSending(true)
+    setProgress(0)
     try {
-      await api.feedbackSubmit(name, text)
+      if (files.length) {
+        const controller = new AbortController()
+        abort.current = controller
+        uploadId.current ||= retryKey()
+        const id = await uploadFeedback(uploadId.current, name, text, files, setProgress, controller.signal)
+        setRecent({ id, files })
+        setFiles([])
+      } else {
+        await api.feedbackSubmit(name, text)
+      }
+      changed()
       setMessage('')
       onSent?.()
       await load()
     } catch (e) {
-      setError(t('fbSendFailed') + String(e))
+      const code = String(e)
+      if (abort.current?.signal.aborted || code === 'cancelled') {
+        setError(t('fbCancelled'))
+      } else {
+        setRetry(true)
+        setError(code === 'media_unavailable' ? t('fbUnavailable')
+          : code === 'invalid_media' ? t('fbInvalidMedia') : t('fbSendFailed') + code)
+      }
     } finally {
+      abort.current = null
       setSending(false)
     }
   }
 
   return (
     <div className="fb">
-      <section className="fb-chat">
+      <section className="fb-chat" onDragOver={e => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          if (!busy) setDrag(true)
+        }
+      }} onDragLeave={e => {
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setDrag(false)
+      }} onDrop={e => {
+        e.preventDefault()
+        setDrag(false)
+        add(e.dataTransfer.files)
+      }} onPaste={e => {
+        if (!e.clipboardData.files.length) return
+        e.preventDefault()
+        add(e.clipboardData.files)
+      }}>
+        {drag && <div className="fb-drop">{t('fbDrop')}</div>}
+        <input hidden ref={picker} type="file" multiple onChange={e => {
+          if (e.target.files) add(e.target.files)
+          e.target.value = ''
+        }} />
         <div className="field fb-name">
           <label htmlFor="fb-name">{t('fbNickname')}</label>
           <input
@@ -93,7 +161,8 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
             maxLength={64}
             placeholder={t('fbNicknamePlaceholder')}
             value={nickname}
-            onChange={(e) => onNickname(e.target.value)}
+            disabled={busy}
+            onChange={e => { changed(); onNickname(e.target.value) }}
           />
         </div>
 
@@ -116,9 +185,10 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
                   <span className="fb-meta">
                     {incoming ? t('fbDev') : m.user_name || t('fbMe')} · {fmtTime(m.created_at)}
                   </span>
-                  <div className="fb-bubble">{m.content.startsWith(logPrefix)
+                  {m.content && <div className="fb-bubble">{m.content.startsWith(logPrefix)
                     ? <details><summary>{t('fbLogs')}</summary><pre>{m.content}</pre></details>
-                    : m.content}</div>
+                    : m.content}</div>}
+                  {!incoming && <FeedbackMedia files={recent?.id === m.id ? recent.files : m.attachments ?? []} />}
                 </div>
               )
             })}
@@ -126,6 +196,10 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
         </div>
 
         <div className="field fb-compose">
+          <FeedbackMedia files={files} busy={busy} add={() => pick(accepted)} remove={i => {
+            changed()
+            setFiles(files.filter((_, j) => i !== j))
+          }} />
           <textarea
             id="fb-msg"
             aria-label={t('fbCompose')}
@@ -133,7 +207,8 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
             maxLength={4000}
             placeholder={t('fbComposePlaceholder')}
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            readOnly={sending}
+            onChange={e => { changed(); setMessage(e.target.value) }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault()
@@ -141,11 +216,24 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
               }
             }}
           />
-          <div className="fb-actions">
-            {error ? <span className="error">{error}</span> : <small>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl +'} Enter</small>}
-            <button type="button" className="btn-primary" disabled={sending || sendingLog} onClick={() => void submit()}>
+          {error && <p role="alert" className="error">{error}</p>}
+          {sending && files.length > 0 && <div className="fb-line">
+            <progress max={100} value={progress} />
+            <small>{progress < 100 ? progress + '%' : t('fbConfirming')}</small>
+            {progress < 100 && <button className="btn-outline btn-xs" onClick={() => abort.current?.abort()}>{t('cancel')}</button>}
+          </div>}
+          <div className="fb-actions fb-tools">
+            <div className="fb-line">
+              {([['image', Image, 'fbImage'], ['video', Video, 'fbVideo'], ['audio', AudioLines, 'fbAudio']] as const)
+                .map(([kind, Icon, label]) => <button key={kind} type="button" className="btn-icon"
+                  title={t(label) + ' · ' + t('fbLimits')} aria-label={t(label)} disabled={busy}
+                  onClick={() => pick(mediaTypes[kind])}><Icon size={17} /><span>{t(label)}</span></button>)}
+            </div>
+            <small>{files.length ? files.length + '/6 · ' + fileSize(files.reduce((n, f) => n + f.size, 0))
+              : (navigator.platform.includes('Mac') ? '⌘' : 'Ctrl +') + ' Enter'}</small>
+            <button type="button" className="btn-primary" disabled={busy || (!files.length && !message.trim())} onClick={() => void submit()}>
               <Send size={15} />
-              {sending ? t('fbSending') : t('fbSend')}
+              {sending ? t('fbSending') : retry ? t('fbRetryMedia') : t('fbSend')}
             </button>
           </div>
         </div>

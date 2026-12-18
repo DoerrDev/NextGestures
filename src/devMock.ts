@@ -181,6 +181,7 @@ function fakeRecording() {
 
 export function installDevMock() {
   const feedback: import('./api').ChatItem[] = []
+  const media = new Map<number, File>()
   mockWindows('main')
   mockIPC(
     (cmd, args) => {
@@ -290,8 +291,29 @@ export function installDevMock() {
         case 'diagnostic_snapshot':
           return { os: 'macOS 15.6', arch: 'aarch64', uptime: 7200, version: '2.0.4', events: Array.from({ length: 24 }, (_, i) =>
             [Date.now() - i * i * 5100, { kind: i % 2 ? 'begin' : 'matched' }]).reverse() }
+        case 'feedback_attachment':
+          return media.get(Number(a.id))?.arrayBuffer()
+        case 'feedback_cancel':
+          return
+        case 'feedback_upload': {
+          const data = args as ArrayBuffer
+          const boundary = new TextDecoder().decode(data.slice(0, 100)).split('\r\n')[0].slice(2)
+          const body = new Response(data, { headers: { 'Content-Type': 'multipart/form-data; boundary=' + boundary } })
+          return body.formData().then(form => {
+            const attachments = form.getAll('files').map(file => {
+              const f = file as File
+              const id = media.size + 1
+              media.set(id, f)
+              return { id, name: f.name, size: f.size, mime: f.type }
+            })
+            const id = feedback.length + 1
+            feedback.push({ type: 'user', id, attachments, content: String(form.get('message')), user_name: String(form.get('name')),
+              created_at: new Date().toISOString(), status: '', via: '', is_read: true })
+            return id
+          })
+        }
         case 'feedback_submit':
-          feedback.push({ type: 'user', id: feedback.length, content: String(a.message), user_name: String(a.name),
+          feedback.push({ type: 'user', id: feedback.length + 1, content: String(a.message), user_name: String(a.name),
             created_at: new Date().toISOString(), status: '', via: '', is_read: true })
           return 'ok'
         case 'feedback_chat':

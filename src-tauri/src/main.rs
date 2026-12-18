@@ -147,6 +147,7 @@ fn main() {
         .manage(state)
         .manage(settings_window::Lifecycle::load(dir.join("settings-window.json")))
         .manage(overlay::Overlay::default())
+        .manage(feedback::media::Upload::default())
         .manage(tray_menu::TrayMenu::default())
         .invoke_handler(tauri::generate_handler![
             update_sources::check_release,
@@ -232,6 +233,9 @@ fn main() {
             feedback::diagnostic_snapshot,
             feedback::overlay_diagnostic,
             feedback::trail_summary,
+            feedback::media::feedback_upload,
+            feedback::media::feedback_cancel,
+            feedback::media::feedback_attachment,
             commands::feedback_chat,
             commands::feedback_submit,
             commands::feedback_ack_unread,

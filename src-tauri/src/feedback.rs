@@ -1,6 +1,8 @@
 //! 统计心跳 + 用户反馈：对接 SayHeyServer。
 //! 所有网络失败静默（记日志），不影响主功能。
 
+pub mod media;
+
 use std::thread;
 use std::time::Duration;
 
@@ -29,6 +31,8 @@ pub struct ChatItem {
     pub kind: String,
     pub id: i64,
     pub content: String,
+    #[serde(default)]
+    pub attachments: Vec<media::Attachment>,
     pub created_at: String,
     #[serde(default)]
     pub user_name: String,

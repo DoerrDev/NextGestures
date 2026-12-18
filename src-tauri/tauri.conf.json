@@ -15,6 +15,7 @@
     "windows": [
       {
         "label": "main",
+        "dragDropEnabled": false,
         "create": false,
         "url": "index.html",
         "title": "NextGestures",

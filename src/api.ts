@@ -289,6 +289,7 @@ export interface InstalledApp {
 }
 
 export interface ChatItem {
+  attachments?: import('./feedbackMedia').Attachment[]
   type: 'user' | 'admin'
   id: number
   content: string
