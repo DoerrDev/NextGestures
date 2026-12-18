@@ -221,6 +221,7 @@ export const api = {
   releaseSettings: (token: number) => invoke<void>('release_settings', { token }),
   isAutostartEnabled: () => invoke<boolean>('is_autostart_enabled'),
   setAutostartEnabled: (enabled: boolean) => invoke<void>('set_autostart_enabled', { enabled }),
+  diagnosticSnapshot: () => invoke<import('./feedbackLog').Snapshot>('diagnostic_snapshot'),
   feedbackChat: () => invoke<ChatItem[]>('feedback_chat'),
   /** 返回服务端 ack 文案 */
   feedbackSubmit: (name: string, message: string) =>

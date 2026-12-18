@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NextGestures · 反馈界面提案</title>
+<style>
+*{box-sizing:border-box}
+body{--ink:#1b2537;--sub:#677489;--bg:#f5f7fa;--line:#e3e8ef;--card:white;--blue:#2865dd;--soft:#ebf2ff;--green:#148260;--glass:#ffffff7a;
+margin:0;padding:26px 18px;color:var(--ink);background:radial-gradient(ellipse at 8% 22%,#dbe7fc,transparent 57%),radial-gradient(ellipse at 95% 82%,#e6def8,transparent 60%),#edf1f7;min-height:100vh;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif}
+body.dark{color-scheme:dark;--ink:#f1f4fa;--sub:#a0aec4;--bg:#1c2029;--line:#363e4b;--card:#242a35;--blue:#8db6ff;--soft:#2c405e;--green:#59d4ac;--glass:#ffffff0c;background:radial-gradient(ellipse at top left,#1d3353,transparent 65%),#10141e}
+main{max-width:960px;margin:auto}
+button,input,textarea,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button,.row,header,nav,footer,.bar,.file,.identity{display:flex;align-items:center;gap:8px}
+button{border:0;background:transparent;justify-content:center;font-weight:500;padding:8px 12px;border-radius:8px;white-space:nowrap;font-size:13px}
+button:hover{background:var(--bg);color:var(--blue)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+svg{width:17px;height:17px;flex:none;vertical-align:middle;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+img{width:32px;display:block}
+.push{margin-left:auto}
+.bar{margin-bottom:18px;gap:12px}
+.bar b{font-size:16px;letter-spacing:-.3px}
+nav{gap:3px;background:var(--glass);border:1px solid var(--glass);padding:4px;border-radius:12px;margin:auto}
+nav button{padding:8px 15px;gap:9px;color:var(--sub)}
+nav strong{font:600 12px system-ui}
+nav [aria-pressed=true]{background:var(--ink);color:var(--card);box-shadow:0 2px 6px #1c293622}
+.icon{padding:8px}
+#theme{background:var(--glass);border-radius:50%}
+.shell{background:var(--card);border:1px solid var(--glass);box-shadow:0 18px 58px -16px #21335635,0 1px 5px #18233c12;border-radius:17px;overflow:hidden}
+header{padding:0 22px;height:54px;background:var(--bg);border-bottom:1px solid var(--line);font-size:13px}
+.lights{display:flex;gap:8px;margin-right:18px}
+.lights i{width:12px;height:12px;border-radius:100%;background:#ff6059;border:1px solid #0001}
+.lights i+i{background:#ffbf2f}.lights i:last-child{background:#29c941}
+.muted,small,time,.identity{color:var(--sub);font-size:12px}
+.identity{gap:7px}
+.identity svg{width:14px}
+#stage{display:flex;min-height:556px;height:clamp(556px,calc(100dvh - 225px),670px)}
+.chat,.report{flex:1;min-width:0;display:flex;flex-direction:column}
+.head{padding:20px 26px 13px;gap:12px}
+.head img{width:40px}
+h2,h3,p{margin:0}
+h2{font-size:17px;letter-spacing:-.25px}h3{font-size:15px}
+.online{color:var(--green);font-size:12px;gap:5px}
+.online:before{content:'';height:6px;width:6px;border-radius:50%;background:currentColor}
+.history{flex:1;min-height:0;overflow:auto;padding:8px 28px 16px;scrollbar-width:thin}
+.day{display:flex;align-items:center;gap:16px;color:var(--sub);font-size:12px;margin:4px 0 19px}
+.day:before,.day:after{content:'';height:1px;background:var(--line);flex:1}
+.msg{display:flex;align-items:flex-start;gap:10px;margin:16px 0}
+.msg:last-child{margin-bottom:0}
+.msg>div{max-width:min(76%,510px)}
+.me{flex-direction:row-reverse;text-align:right}
+.bubble{margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere;padding:11px 15px;background:var(--bg);border-radius:3px 14px 14px 14px;text-align:left;line-height:1.7}
+.me .bubble{background:var(--soft);border-radius:14px 3px 14px 14px}
+.avatar,.tile{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;color:#6747ad;background:#eae4ff;font-weight:600}
+.tile{border-radius:10px;color:var(--blue);background:var(--soft);width:38px;height:38px}
+.tile svg{width:20px;height:20px}
+.compose{margin:12px 24px 22px}
+.box{border:1px solid var(--line);border-radius:13px;background:var(--card);box-shadow:0 2px 6px #17284408;padding:12px}
+.box:focus-within{border-color:var(--blue)}
+textarea{padding:2px 4px;border:none;resize:none;display:block;width:100%;outline:0!important;background:transparent;min-height:66px}
+textarea::placeholder{color:var(--sub)}
+footer{margin-top:8px;gap:6px}
+.primary,.primary:hover{background:#2f6fec;color:white;padding:9px 17px;box-shadow:0 2px 4px #1756c31a}
+.primary:hover{background:#205dce}
+.outline{border:1px solid var(--line);background:var(--card)}
+.link,.active{color:var(--blue)}
+.active{background:var(--soft)}
+.file{border:1px solid var(--line);border-radius:10px;padding:9px 12px;gap:11px;margin-bottom:12px}
+.file b{font-size:13px}
+.file small{display:block}
+aside{width:292px;background:var(--bg);border-left:1px solid var(--line);padding:25px 20px;overflow:auto}
+aside p,dialog p,.hint{color:var(--sub);font-size:13px;line-height:1.7;margin:7px 0 16px}
+.panel{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:16px}
+.panel .row{margin-bottom:12px}
+.chart{width:100%;height:66px;display:block;color:var(--blue);margin:12px 0 4px}
+.wide{width:100%;margin-top:10px}
+.privacy{align-items:flex-start;font-size:12px;color:var(--sub);line-height:1.65;margin-top:14px}
+.privacy svg{color:var(--green);margin-top:1px}
+select,input{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 10px;min-width:0}
+select{font-size:13px;width:100%}
+.report{padding:24px 34px;overflow:auto;gap:17px}
+.report h2{font-size:21px}
+.report label,.label{display:block;font-size:13px;font-weight:600;margin-bottom:7px}
+.report .box{flex:1;display:flex;flex-direction:column}
+.report textarea{flex:1;min-height:85px}
+.report .file{padding:14px;margin:0;background:var(--bg)}
+.report footer{margin:0}
+.choice{flex:1;border:1px solid var(--line);padding:11px}
+.choice.active{border-color:var(--blue)}
+input[type=checkbox]{accent-color:#2f6fec;width:17px;height:17px;cursor:pointer}
+dialog{background:var(--card);color:var(--ink);box-shadow:0 18px 72px #101b3340;border:none;border-radius:16px;width:min(470px,94%);padding:22px}
+dialog::backdrop{background:#101a304d;backdrop-filter:blur(3px)}
+dialog .history{max-height:53vh;padding:12px 0}
+dialog footer{justify-content:flex-end;margin-top:19px}
+pre{background:var(--bg);border-radius:9px;padding:14px;font:12px/1.9 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.notes{display:flex;gap:12px;align-items:center;margin:16px 4px 0;color:var(--sub);font-size:13px}
+.notes b{color:var(--ink)}
+#toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--card);border-radius:9px;padding:11px 20px;box-shadow:0 4px 18px #0002;text-align:center;z-index:2}
+@media(max-width:800px){
+.bar{flex-wrap:wrap}.bar nav{order:3;width:100%}nav button{flex:1;padding:7px 2px;gap:5px}#theme{margin-left:auto}
+#stage{flex-direction:column;height:auto}.chat{min-height:525px}.history{max-height:345px}
+aside{border:0;border-top:1px solid var(--line);width:auto;padding:18px}.panel .chart{height:48px}
+.notes{flex-wrap:wrap}.notes .push{margin:0}.report{padding:18px}.head,.history{padding-left:16px;padding-right:16px}
+.compose{margin:12px}.lights{display:none}header{padding:0 14px}
+}
+@media(max-width:540px){
+body{padding:14px 8px}.shortcut,.hide-sm{display:none}.choice{padding:9px 4px;font-size:12px;gap:4px}.choice svg{width:14px}
+.file{flex-wrap:wrap;gap:7px}.report .file .tile{display:none}.report .file button{padding:4px}.msg>div{max-width:84%}
+footer button{padding:8px}.identity{max-width:120px;overflow:hidden}.notes{gap:6px}
+}
+</style>
+<main>
+<div class="bar"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj4KICA8cmVjdCB4PSI0IiB5PSI0IiB3aWR0aD0iOTIiIGhlaWdodD0iOTIiIHJ4PSIyMiIgZmlsbD0iI0YwRUVFOSIvPgogIDxyZWN0IHg9IjQuNSIgeT0iNC41IiB3aWR0aD0iOTEiIGhlaWdodD0iOTEiIHJ4PSIyMS41IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQzFDMUUiIHN0cm9rZS1vcGFjaXR5PSIuMTIiLz4KICA8cGF0aCBkPSJNMzEgNzEgVjMxIEw2OSA2OSBWNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFDMUMxRSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNNTkuNSA0MiBMNjkgMjkuNSBMNzguNSA0MiBaIiBmaWxsPSIjMUMxQzFFIiBzdHJva2U9IiMxQzFDMUUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjMxIiBjeT0iNzIiIHI9IjciIGZpbGw9IiNFNDU3MkUiLz4KPC9zdmc+Cg==" alt=""><b>NextGestures</b><span class="muted">反馈界面提案</span>
+<nav aria-label="选择方案"></nav><button id="theme" title="切换深浅色" onclick="theme()"></button></div>
+<div class="shell">
+<header><div class="lights"><i></i><i></i><i></i></div><span class="muted">帮助</span><span class="muted"> / </span><b>直接联系作者</b><button class="identity push" onclick="nickname()"></button></header>
+<div id="stage"></div>
+</div>
+<div class="notes"><b id="summary"></b><span id="note"></span><span class="push">交互原型 · 仅使用示例数据，不会上传</span></div>
+</main>
+<dialog id="modal" aria-labelledby="title"></dialog><div id="toast" role="status" hidden></div>
+<script>
+const $=s=>document.querySelector(s)
+const paths={
+moon:'M21 12.7A9 9 0 0 1 11.3 3 9 9 0 1 0 21 12.7Z',
+sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+send:'M22 2 9 15m13-13-7 20-6-7-7-6Z',
+file:'M14 2H5v20h14V7l-5-5v5h5M8 12h8m-8 4h6',
+clip:'M21 11 11 21a6 6 0 0 1-8-8L14 2a4 4 0 0 1 6 6L9 19a2 2 0 0 1-3-3L16 6',
+shield:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8.5 12l2.5 2.5 5-5',
+edit:'m15 5 4 4M4 20l5-1L21 7a2.9 2.9 0 0 0-4-4L5 15Z',
+close:'M6 6l12 12M18 6 6 18',
+refresh:'M20 5v6h-6M4 19v-6h6M4 9a8.5 8.5 0 0 1 16 1M20 15a8.5 8.5 0 0 1-16-1',
+pulse:'M2 12h5l3-9 4 18 3-9h5',
+chat:'M4 4h16v13H9l-5 4ZM8 9h8m-8 4h5',
+idea:'M9 18h6c0-4 4-4 4-9a7 7 0 1 0-14 0c0 5 4 5 4 9ZM10 22h4',
+bug:'M12 8v12M7 10Q7 6 12 6T17 10V16a5 5 0 0 1-10 0ZM9 6 7 3m8 3 2-3M3 8l4 3m10 0 4-3M3 14h4m10 0h4M3 20l4-3m10 0 4 3',
+clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2'
+}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
+const logo='<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj4KICA8cmVjdCB4PSI0IiB5PSI0IiB3aWR0aD0iOTIiIGhlaWdodD0iOTIiIHJ4PSIyMiIgZmlsbD0iI0YwRUVFOSIvPgogIDxyZWN0IHg9IjQuNSIgeT0iNC41IiB3aWR0aD0iOTEiIGhlaWdodD0iOTEiIHJ4PSIyMS41IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQzFDMUUiIHN0cm9rZS1vcGFjaXR5PSIuMTIiLz4KICA8cGF0aCBkPSJNMzEgNzEgVjMxIEw2OSA2OSBWNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFDMUMxRSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNNTkuNSA0MiBMNjkgMjkuNSBMNzguNSA0MiBaIiBmaWxsPSIjMUMxQzFFIiBzdHJva2U9IiMxQzFDMUUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjMxIiBjeT0iNzIiIHI9IjciIGZpbGw9IiNFNDU3MkUiLz4KPC9zdmc+Cg==" alt="">'
+const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const plans=[
+ ['聊天附件','延续现有私信体验','输入消息时点「附加日志」，一起发送。'],
+ ['独立日志','适合补发日志','在对话旁选择时间范围，可单独发送日志。'],
+ ['问题报告','适合首次反馈','按类型填写问题，在提交前确认附带内容。']
+]
+const ranges=['最近 15 分钟','最近 1 小时','最近 24 小时'],sizes=[18,46,268]
+const modal=$('#modal'),stage=$('#stage')
+let page=0,user='小林',category=0,timer
+const drafts=plans.map(()=>({text:'',attached:false,range:1}))
+const messages=[
+ {me:true,text:'Mac 上画数字 3，画到一半轨迹就消失了。重启 NG 后能恢复，上个版本也遇到过。',time:'14:06'},
+ {me:false,text:'收到。下次出现时，能在重启前发一下当时的诊断日志吗？最好也告诉我大概是几点发生的。',time:'14:12'}
+]
+function theme(toggle=true){
+ if(toggle)document.body.classList.toggle('dark')
+ $('#theme').innerHTML=icon(document.body.classList.contains('dark')?'sun':'moon')
+}
+function toast(text){
+ clearTimeout(timer);$('#toast').textContent=text;$('#toast').hidden=false
+ timer=setTimeout(()=>$('#toast').hidden=true,2600)
+}
+function show(title,html){
+ modal.innerHTML='<div class="row"><h2 id="title">'+title+'</h2><button class="push icon" aria-label="关闭" onclick="modal.close()">'+icon('close')+'</button></div>'+html
+ modal.showModal()
+}
+function nickname(){
+ show('修改昵称','<p>作者将在对话中看到这个名字。</p><form><input class="wide" aria-label="昵称" maxlength="64" required pattern=".*\\S.*"><footer><button class="primary">保存</button></footer></form>')
+ $('dialog input').value=user
+ $('dialog form').onsubmit=e=>{e.preventDefault();user=$('dialog input').value.trim();modal.close();render()}
+}
+function historyList(){
+ return '<div class="history"><div class="day">今天</div>'+messages.map(m=>`
+ <div class="msg ${m.me?'me':''}">${m.me?'<span class="avatar">'+escapeText(Array.from(m.name||user)[0])+'</span>':logo}
+ <div><time>${m.me?escapeText(m.name||user):'开发者'} · ${m.time}</time>
+ <div class="bubble">${escapeText(m.text)}${m.log?'<div class="row link">'+icon('file')+m.log+'</div>':''}</div></div></div>`).join('')+'</div>'
+}
+function records(){
+ show('对话记录',historyList()+'<footer><button class="primary" onclick="modal.close();choose(0)">继续对话</button></footer>')
+ $('dialog .history').scrollTop=1e6
+}
+function choose(i){
+ page=i;location.hash='ABC'[i];render()
+}
+function rangeMenu(r,action){
+ return '<select aria-label="日志时间范围" onchange="'+action+'">'+ranges.map((v,i)=>'<option value="'+i+'" '+(r===i?'selected':'')+'>'+v+'</option>').join('')+'</select>'
+}
+const privacy='<div class="row privacy">'+icon('shield')+'<span>仅包含系统版本、手势事件和渲染状态。排除键入内容、剪贴板和屏幕图像。</span></div>'
+function attachment(d,report=false){
+ return `<div class="file"><span class="tile">${icon('file')}</span><div><b>诊断日志</b><small>${ranges[d.range]} · ${sizes[d.range]} KB</small></div>
+ <button class="link push" onclick="preview()">预览</button>
+ ${report?'<input type="checkbox" aria-label="附加诊断日志" onchange="attach(this.checked)" '+(d.attached?'checked':'')+'>':'<button class="icon" aria-label="移除日志" onclick="attach(false)">'+icon('close')+'</button>'}</div>`
+}
+function attach(yes){drafts[page].attached=yes;render()}
+function chat(d){
+ return `<section class="chat"><div class="row head">${logo}<div><h2>NextGestures 开发者</h2><div class="row online">已同步</div></div>
+ <button class="icon push muted" title="刷新对话" onclick="toast('已同步至最新消息')">${icon('refresh')}</button></div>
+ ${historyList()}
+ <div class="compose"><div class="box">${d.attached?attachment(d):''}
+ <textarea aria-label="反馈内容" maxlength="4000" placeholder="写下你的问题或建议…"></textarea>
+ <footer>${page===0?'<button class="active" onclick="preview()">'+icon('clip')+(d.attached?'调整日志':'附加日志')+'</button>':'<span class="muted">⌘ Enter 发送</span>'}
+ <span class="push muted shortcut">${page===0?'⌘ Enter':''}</span>
+ <button class="primary" onclick="send()">${icon('send')}${d.attached?'一起发送':'发送'}</button></footer>
+ </div></div></section>`
+}
+function side(d){
+ return `<aside><h3 class="row">${icon('pulse')}诊断日志</h3><p>遇到异常时，可以直接把这段时间的运行记录发给开发者。</p>
+ <div class="panel"><div class="row"><b>运行记录</b><small class="push">${sizes[d.range]} KB</small></div>
+ ${rangeMenu(d.range,'drafts[page].range=+this.value;render()')}
+ <svg class="chart" viewBox="0 0 200 62" preserveAspectRatio="none" aria-label="示例事件分布">${Array.from({length:40},(_,i)=>{const h=5+Math.round(Math.abs(40*Math.sin(i*.29+d.range)*Math.cos(i*1.43)));return '<path stroke-width="3" opacity="'+(i%6===0?.45:.85)+'" d="M'+(3+i*5)+' 57v-'+h+'"/>'}).join('')}</svg>
+ <div class="row"><small>${['14:05','13:20','昨天 14:20'][d.range]}</small><small class="push">14:20</small></div>
+ <div class="row"><small>系统</small><span class="push">macOS 15.6</span></div>
+ <div class="row"><small>应用版本</small><span class="push">v2.0.4</span></div>
+ <button class="outline wide" onclick="preview()">预览日志</button>
+ <button class="primary wide" onclick="preview(true)">${icon('send')}发送日志</button></div>${privacy}</aside>`
+}
+function report(d){
+ return `<section class="report"><div class="row"><h2>提交反馈</h2><button class="outline push" onclick="records()">${icon('clock')}对话记录</button></div>
+ <div class="row">${['遇到问题','功能建议','其他留言'].map((x,i)=>'<button class="choice '+(category===i?'active':'')+'" onclick="category='+i+';render()">'+icon(['bug','idea','chat'][i])+x+'</button>').join('')}</div>
+ <div class="box"><label for="description">${['问题描述','功能建议','留言内容'][category]}</label>
+ <textarea id="description" maxlength="4000" placeholder="${['什么时候发生的？做了什么操作？出现了什么异常？','你希望 NG 增加什么功能？','想和开发者说些什么？'][category]}"></textarea><small class="push" id="count"></small></div>
+ <div><div class="label">附加信息 <small>（可选）</small></div>${attachment(d,true)}${privacy}</div>
+ <footer><span class="muted">${d.attached?'将附加 '+sizes[d.range]+' KB 日志':'仅发送文字'}</span><button class="primary push" onclick="send()">${icon('send')}提交反馈</button></footer></section>`
+}
+function render(){
+ const d=drafts[page]
+ $('nav').innerHTML=plans.map(([x],i)=>'<button aria-pressed="'+(i===page)+'" onclick="choose('+i+')"><strong>'+'ABC'[i]+'</strong>'+x+'</button>').join('')
+ $('#summary').textContent=plans[page][1];$('#note').textContent=plans[page][2]
+ $('.identity').innerHTML=escapeText(user)+icon('edit')
+ stage.innerHTML=page===2?report(d):chat(d)+(page===1?side(d):'')
+ const input=$('textarea');input.value=d.text
+ input.oninput=()=>{d.text=input.value;if($('#count'))$('#count').textContent=d.text.length+' / 4000'}
+ input.oninput()
+ input.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send()}}
+ if($('.history'))$('.history').scrollTop=1e6
+}
+function preview(confirm=false){
+ const d=drafts[page]
+ show(confirm?'发送诊断日志':'诊断日志预览',`<p>选择覆盖异常发生时间的记录。以下是原型示例，未读取本机数据。</p>
+ ${rangeMenu(d.range,'sample(+this.value)')}
+ <pre></pre>${privacy}<footer><button onclick="modal.close()">取消</button>
+ <button id="ok" class="primary">${page===1?(confirm?'确认发送':'使用此范围'):(d.attached?'更新附件':'附加到反馈')}</button></footer>`)
+ sample(d.range)
+ $('#ok').onclick=()=>{
+  d.range=+$('dialog select').value;modal.close()
+  if(confirm)send(true)
+  else if(page===1)render()
+  else attach(true)
+ }
+}
+function sample(r){
+ $('dialog pre').textContent='NextGestures 2.0.4 · macOS 15.6\n'+ranges[r]+' · '+sizes[r]+' KB · 片段\n\n'+['14:05:00','13:20:00','昨天 14:20:00'][r]+'  窗口就绪\n14:16:02  手势开始 · 右键\n14:16:03  绘制延迟 · 412 ms\n14:16:04  手势结束 · 186 个采样点'
+}
+function send(logOnly=false){
+ const d=drafts[page],text=logOnly?'':d.text.trim(),log=logOnly||d.attached
+ if(!text&&(!log||page===2)){toast('请先填写反馈内容');$('textarea').focus();return}
+ messages.push({me:true,name:user,time:new Date().toTimeString().slice(0,5),text:(page===2?'【'+['遇到问题','功能建议','其他留言'][category]+'】':'')+text,log:log?'诊断日志 · '+ranges[d.range]+' · '+sizes[d.range]+' KB':''})
+ if(!logOnly){d.text='';d.attached=false}
+ render()
+ if(page===2)records()
+ else toast('已模拟发送，未上传任何内容')
+}
+function route(){page=Math.max(0,['#A','#B','#C'].indexOf(location.hash));render()}
+window.onhashchange=()=>{if(location.hash!=='#'+'ABC'[page])route()}
+theme(false);route()
+</script>
+</html>

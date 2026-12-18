@@ -180,6 +180,7 @@ function fakeRecording() {
 }
 
 export function installDevMock() {
+  const feedback: import('./api').ChatItem[] = []
   mockWindows('main')
   mockIPC(
     (cmd, args) => {
@@ -286,8 +287,15 @@ export function installDevMock() {
             { id: 'ng', name: 'NextGestures', path: 'C:\\Program Files\\NextGestures\\NextGestures.exe', icon: null, profile_target: null },
             { id: 'yuque', name: '语雀', path: 'C:\\Users\\demo\\AppData\\Local\\Programs\\yuque\\语雀.exe', icon: null, profile_target: 'yuque.exe' },
           ]
+        case 'diagnostic_snapshot':
+          return { os: 'macOS 15.6', arch: 'aarch64', uptime: 7200, version: '2.0.4', events: Array.from({ length: 24 }, (_, i) =>
+            [Date.now() - i * i * 5100, { kind: i % 2 ? 'begin' : 'matched' }]).reverse() }
+        case 'feedback_submit':
+          feedback.push({ type: 'user', id: feedback.length, content: String(a.message), user_name: String(a.name),
+            created_at: new Date().toISOString(), status: '', via: '', is_read: true })
+          return 'ok'
         case 'feedback_chat':
-          return []
+          return [...feedback]
         case 'ai_test_connection': {
           // 按输入模拟几种结论：地址含 offline → 网络，密钥含 bad → 密钥，模型含 bad → 模型
           const base = String(a.baseUrl), key = String(a.apiKey), model = String(a.model)

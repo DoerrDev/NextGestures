@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, Send } from 'lucide-react'
 import { api, type ChatItem } from '../api'
+import { FeedbackLogs } from './FeedbackLogs'
+import { logPrefix } from '../feedbackLog'
+import logo from '../../src-tauri/icons/icon.svg'
 import { t } from '../i18n'
 import { isPageActive, onPageActiveChange } from '../pageActive'
 
@@ -24,6 +27,7 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
   const [status, setStatus] = useState(t('fbSyncing'))
   const [message, setMessage] = useState(initialMessage)
   const [sending, setSending] = useState(false)
+  const [sendingLog, setSendingLog] = useState(false)
   const [error, setError] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -59,6 +63,7 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
   }, [items])
 
   const submit = async () => {
+    if (sending || sendingLog) return
     const name = nickname.trim()
     const text = message.trim()
     if (!name) return setError(t('fbNeedName'))
@@ -79,71 +84,73 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
 
   return (
     <div className="fb">
-      <div className="field">
-        <label htmlFor="fb-name">{t('fbNickname')}</label>
-        <input
-          id="fb-name"
-          type="text"
-          maxLength={64}
-          placeholder={t('fbNicknamePlaceholder')}
-          value={nickname}
-          onChange={(e) => onNickname(e.target.value)}
-        />
-      </div>
-
-      <div className="fb-panel">
-        <div className="fb-panel-head">
-          <span>{t('fbHistory')}</span>
-          <span className="fb-status">{status}</span>
-          <button type="button" className="btn-icon" title={t('fbRefresh')} onClick={() => void load()}>
-            <RefreshCw size={14} strokeWidth={2} />
-          </button>
+      <section className="fb-chat">
+        <div className="field fb-name">
+          <label htmlFor="fb-name">{t('fbNickname')}</label>
+          <input
+            id="fb-name"
+            type="text"
+            maxLength={64}
+            placeholder={t('fbNicknamePlaceholder')}
+            value={nickname}
+            onChange={(e) => onNickname(e.target.value)}
+          />
         </div>
-        <div className="fb-list" ref={listRef}>
-          {loadError && <p className="error">{t('fbLoadFailed') + loadError}</p>}
-          {items && items.length === 0 && !loadError && <p className="fb-empty">{t('fbEmpty')}</p>}
-          {items?.map((m) => {
-            const incoming = m.type !== 'user'
-            return (
-              <div key={`${m.type}-${m.id}`} className={incoming ? 'fb-msg in' : 'fb-msg out'}>
-                <span className="fb-meta">
-                  {incoming ? t('fbDev') : m.user_name || t('fbMe')} · {fmtTime(m.created_at)}
-                </span>
-                <div className="fb-bubble">{m.content}</div>
-              </div>
-            )
-          })}
+
+        <div className="fb-panel">
+          <div className="fb-panel-head">
+            <img src={logo} width="28" height="28" alt="" />
+            <strong>NextGestures {t('fbDev')}</strong>
+            <span className="fb-status">{status}</span>
+            <button type="button" className="btn-icon" title={t('fbRefresh')} onClick={() => void load()}>
+              <RefreshCw size={14} strokeWidth={2} />
+            </button>
+          </div>
+          <div className="fb-list" ref={listRef}>
+            {loadError && <p className="error">{t('fbLoadFailed') + loadError}</p>}
+            {items && items.length === 0 && !loadError && <p className="fb-empty">{t('fbEmpty')}</p>}
+            {items?.map((m) => {
+              const incoming = m.type !== 'user'
+              return (
+                <div key={`${m.type}-${m.id}`} className={incoming ? 'fb-msg in' : 'fb-msg out'}>
+                  <span className="fb-meta">
+                    {incoming ? t('fbDev') : m.user_name || t('fbMe')} · {fmtTime(m.created_at)}
+                  </span>
+                  <div className="fb-bubble">{m.content.startsWith(logPrefix)
+                    ? <details><summary>{t('fbLogs')}</summary><pre>{m.content}</pre></details>
+                    : m.content}</div>
+                </div>
+              )
+            })}
+          </div>
         </div>
-      </div>
 
-      <div className="field">
-        <label htmlFor="fb-msg">{t('fbCompose')}</label>
-        <textarea
-          id="fb-msg"
-          rows={4}
-          maxLength={4000}
-          placeholder={t('fbComposePlaceholder')}
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && e.ctrlKey) {
-              e.preventDefault()
-              void submit()
-            }
-          }}
-        />
-        <p className="field-note" style={{ marginTop: 6 }}>
-          {t('fbComposeHint')}
-        </p>
-      </div>
-
-      <div className="fb-actions">
-        {error && <span className="error">{error}</span>}
-        <button type="button" className="btn-primary" disabled={sending} onClick={() => void submit()}>
-          <Send size={16} strokeWidth={2} />
-          {sending ? t('fbSending') : t('fbSend')}
-        </button>
-      </div>
+        <div className="field fb-compose">
+          <textarea
+            id="fb-msg"
+            aria-label={t('fbCompose')}
+            rows={3}
+            maxLength={4000}
+            placeholder={t('fbComposePlaceholder')}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault()
+                void submit()
+              }
+            }}
+          />
+          <div className="fb-actions">
+            {error ? <span className="error">{error}</span> : <small>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl +'} Enter</small>}
+            <button type="button" className="btn-primary" disabled={sending || sendingLog} onClick={() => void submit()}>
+              <Send size={15} />
+              {sending ? t('fbSending') : t('fbSend')}
+            </button>
+          </div>
+        </div>
+      </section>
+      <FeedbackLogs nickname={nickname} busy={sending || sendingLog} onBusy={setSendingLog} onSent={() => void load()} />
     </div>
   )
 }

@@ -8,6 +8,7 @@ use gesture_core::{
 };
 use gesture_platform::hook::{self, HookEvent};
 use gesture_platform::{input, window};
+use gesture_platform::diagnostics::{record, Event, Reason};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -16,6 +17,7 @@ use crate::state::AppState;
 
 #[derive(Serialize, Clone)]
 struct TrailBegin {
+    id: u32,
     origin: [i32; 2],
     coordinates_in_screen_points: bool,
     hint_placement: Option<overlay::HintPlacement>,
@@ -170,6 +172,8 @@ struct Hover {
 /// 待推送给 overlay 的轨迹点。距上次推送已超过 TRAIL_FLUSH 时立即发出（低速移动零额外延迟），
 /// 否则攒着等到点或下一个事件到来再一起发
 struct TrailBuf {
+    id: u32,
+    sent: usize,
     pts: Vec<[i32; 2]>,
     last: Instant,
 }
@@ -186,9 +190,31 @@ impl TrailBuf {
         if self.pts.is_empty() {
             return;
         }
-        overlay::emit(app, "trail:points", &self.pts);
+        if overlay::emit(app, "trail:points", &self.pts) {
+            self.sent += self.pts.len();
+        }
         self.pts.clear();
         self.last = Instant::now();
+    }
+
+    fn finish(&mut self, id: u32, reason: Reason, s: Option<&Session>, times: &[u32]) {
+        let same = id == self.id;
+        let moves = s
+            .filter(|_| same)
+            .map_or(0, |s| s.raw.len().saturating_sub(1));
+        record(Event::End {
+            id,
+            reason,
+            points: (!times.is_empty()).then_some(times.len()),
+            moves,
+            sent: if same { self.sent } else { 0 },
+            ms: times
+                .last()
+                .zip(times.first())
+                .map(|(end, start)| end.wrapping_sub(*start)),
+        });
+        self.id = 0;
+        self.sent = 0;
     }
 
     /// 有积压时，最迟何时必须发出
@@ -207,6 +233,8 @@ pub fn spawn(app: AppHandle, rx: Receiver<HookEvent>) {
 fn run(app: AppHandle, rx: Receiver<HookEvent>) {
     let mut session: Option<Session> = None;
     let mut trail = TrailBuf {
+        id: 0,
+        sent: 0,
         pts: Vec::new(),
         last: Instant::now(),
     };
@@ -270,10 +298,16 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                 let _ = app.emit("pick:hover", info.map(PickInfo::from));
             }
             HookEvent::Start {
+                id,
                 button,
                 region,
                 point,
             } => {
+                if trail.id != 0 {
+                    trail.finish(trail.id, Reason::Replaced, session.as_ref(), &[]);
+                }
+                trail.id = id;
+                trail.sent = 0;
                 log::debug!("手势开始 {button:?} {region:?} @ {point:?}");
                 let wheel = session.take().map(|s| s.wheel).unwrap_or_default();
                 session = Some(Session {
@@ -287,9 +321,11 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                     live: LiveMatch::default(),
                     fired: false,
                     shown_name: None,
-                    show_trail: begin_trail(&app, point),
+                    show_trail: begin_trail(&app, point, id),
                 });
-                emit_live(&app, session.as_ref().unwrap());
+                let started = session.as_ref().unwrap();
+                record(Event::Begin { id, visible: started.show_trail });
+                emit_live(&app, started);
             }
             HookEvent::Wheel { dir, region, point } => {
                 let s = session.get_or_insert_with(|| Session {
@@ -340,6 +376,7 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                 }
             }
             HookEvent::End {
+                id,
                 button,
                 region,
                 points,
@@ -348,6 +385,12 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                 left_click,
             } => {
                 let s = session.take();
+                if trail.id != 0 && trail.id != id {
+                    trail.finish(trail.id, Reason::Replaced, s.as_ref(), &[]);
+                }
+                if id != 0 {
+                    trail.finish(id, Reason::Release, s.as_ref(), &times);
+                }
                 if recording(&app) {
                     overlay::emit(&app, "trail:end", ());
                     finish_recording(&app, button, region, &points, &times, wheel, left_click);
@@ -363,6 +406,7 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                     .unwrap_or_else(window::foreground_exe);
                 match lookup(&app, &exe, button, region, &wheel, left_click, &points) {
                     Some(hit) => {
+                        record(Event::Matched { id });
                         let show_hint = s
                             .as_ref()
                             .is_none_or(|s| s.shown_name.as_deref() != Some(hit.name.as_str()));
@@ -378,6 +422,7 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                         )
                     }
                     None => {
+                        record(Event::Missed { id });
                         let start = s
                             .as_ref()
                             .map(|s| s.start)
@@ -396,13 +441,16 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
                 overlay::emit(&app, "trail:end", ());
             }
             HookEvent::Cancel => {
+                trail.finish(trail.id, Reason::Interrupted, session.as_ref(), &[]);
                 let s = session.take();
                 overlay::emit(&app, "trail:end", ());
                 if s.is_none_or(|s| s.button.is_some()) {
                     stop_recording(&app);
                 }
             }
-            HookEvent::StrokeLimit => {
+            HookEvent::StrokeLimit { timeout } => {
+                let reason = if timeout { Reason::Timeout } else { Reason::PointLimit };
+                trail.finish(trail.id, reason, session.as_ref(), &[]);
                 let message = i18n::t("a.engine.tooBored");
                 session = None;
                 overlay::emit(&app, "trail:end", ());
@@ -418,7 +466,7 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
 }
 
 /// 返回本次手势是否显示轨迹
-fn begin_trail(app: &AppHandle, point: (i32, i32)) -> bool {
+fn begin_trail(app: &AppHandle, point: (i32, i32), id: u32) -> bool {
     let state = app.state::<AppState>();
     let mut style = {
         let cfg = state.config.read().unwrap();
@@ -426,6 +474,7 @@ fn begin_trail(app: &AppHandle, point: (i32, i32)) -> bool {
             return false;
         }
         TrailBegin {
+            id,
             origin: [0, 0],
             coordinates_in_screen_points: cfg!(target_os = "macos"),
             hint_placement: None,
@@ -572,6 +621,7 @@ fn on_partial(app: &AppHandle, s: &mut Session, movement: bool) {
     if let Some(hit) = hit
         && hit.fire_mode == FireMode::Immediate
     {
+        record(Event::Immediate);
         s.fired = true;
         let exe = s.exe.clone();
         fire(app, &exe, hit, None);

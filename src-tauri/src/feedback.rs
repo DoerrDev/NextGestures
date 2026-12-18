@@ -250,3 +250,82 @@ fn machine_guid() -> Option<String> {
         (!s.is_empty()).then_some(s)
     }
 }
+
+#[derive(Serialize)]
+pub struct Snapshot {
+    os: String,
+    arch: &'static str,
+    uptime: u64,
+    version: &'static str,
+    events: Vec<(u64, gesture_platform::diagnostics::Event)>,
+}
+
+#[tauri::command]
+pub fn diagnostic_snapshot(window: tauri::WebviewWindow) -> Result<Snapshot, String> {
+    if window.label() != crate::settings_window::LABEL {
+        return Err("Invalid window".into());
+    }
+    Ok(Snapshot {
+        os: system_version(),
+        arch: std::env::consts::ARCH,
+        uptime: gesture_platform::diagnostics::uptime_secs(),
+        version: env!("CARGO_PKG_VERSION"),
+        events: gesture_platform::diagnostics::snapshot(),
+    })
+}
+
+#[tauri::command]
+pub fn overlay_diagnostic(window: tauri::WebviewWindow, kind: String, ms: u32) {
+    use gesture_platform::diagnostics::{record, Event};
+    if window.label() != crate::overlay::LABEL {
+        return;
+    }
+    match kind.as_str() {
+        "lost" => record(Event::ContextLost),
+        "restored" => record(Event::ContextRestored),
+        "delay" if ms >= 250 => record(Event::FrameDelay { ms }),
+        _ => {}
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn system_version() -> String {
+    let v = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
+    format!("macOS {}.{}.{}", v.majorVersion, v.minorVersion, v.patchVersion)
+}
+
+#[cfg(windows)]
+fn system_version() -> String {
+    "Windows".into()
+}
+
+#[cfg(target_os = "macos")]
+pub fn watch_system() {
+    use gesture_platform::diagnostics::{record, Event};
+    unsafe extern "C" {
+        fn ng_watch_system(
+            power: extern "C" fn(bool),
+            display: extern "C" fn(u32, u32, u32, u32, u32),
+        );
+    }
+    extern "C" fn power(asleep: bool) {
+        record(if asleep { Event::Sleep } else { Event::Wake });
+    }
+    extern "C" fn display(count: u32, index: u32, width: u32, height: u32, scale: u32) {
+        record(if index == 0 {
+            Event::Displays { count }
+        } else {
+            Event::Screen { index, width, height, scale }
+        });
+    }
+    // AppKit observers are registered on the main thread with static callbacks.
+    unsafe { ng_watch_system(power, display) };
+}
+
+#[tauri::command]
+pub fn trail_summary(window: tauri::WebviewWindow, id: u32, received: u32, drawn: u32, replaced: bool) {
+    use gesture_platform::diagnostics::{record, Event};
+    if window.label() == crate::overlay::LABEL && id != 0 && drawn <= received {
+        record(Event::Render { id, received, drawn, replaced });
+    }
+}

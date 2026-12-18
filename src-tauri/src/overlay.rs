@@ -79,7 +79,8 @@ pub fn prewarm(app: &AppHandle) {
 }
 
 /// 启动事件会按需创建窗口，后续事件只向现有或已排队创建的窗口发送。
-pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clone) {
+/// 返回值表示已提交或进入冷启动队列，前端实际收到的数量独立记录。
+pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clone) -> bool {
     let opens = matches!(
         event,
         "trail:begin" | "gesture:hint-show" | "gesture:toast" | "gesture:hint-preview"
@@ -91,10 +92,10 @@ pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clon
             && !opens
             && state.pending.is_empty()
         {
-            return;
+            return false;
         }
         if event == "gesture:hint-preview:hide" && !state.preview_open {
-            return;
+            return false;
         }
         match event {
             "gesture:hint-preview" => state.preview_open = true,
@@ -103,7 +104,9 @@ pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clon
         }
         if matches!(state.phase, Phase::Ready) {
             // 持锁发送，保证 ready 刷出的冷启动事件先于后续事件。
-            let _ = app.emit_to(LABEL, event, payload);
+            if app.emit_to(LABEL, event, payload).is_err() {
+                return false;
+            }
             (None, opens)
         } else {
             if let Ok(payload) = serde_json::to_value(payload) {
@@ -114,7 +117,7 @@ pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clon
                 }
                 if state.pending.len() >= MAX_PENDING_EVENTS {
                     if event == "trail:points" {
-                        return;
+                        return false;
                     }
                     if let Some(i) = state.pending.iter().position(|p| p.event == "trail:points") {
                         state.pending.remove(i);
@@ -123,6 +126,8 @@ pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clon
                     }
                 }
                 state.pending.push(Pending { event, payload });
+            } else {
+                return false;
             }
             let create = matches!(state.phase, Phase::Absent).then(|| state.start_loading());
             (create, false)
@@ -138,6 +143,7 @@ pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clon
             }
         });
     }
+    true
 }
 
 pub fn show_preview(app: &AppHandle, hint: impl Serialize + Clone) {
@@ -250,6 +256,7 @@ fn show_when_ready(app: &AppHandle, generation: u32) {
         return;
     }
     state.phase = Phase::Ready;
+    gesture_platform::diagnostics::record(gesture_platform::diagnostics::Event::OverlayReady);
     let pending = std::mem::take(&mut state.pending);
     let _ = app.emit_to(LABEL, "overlay:replay", &pending);
 }
@@ -313,6 +320,7 @@ fn destroy_window(app: &AppHandle) {
 
 /// 在 Tauri 清理旧标签之后执行，避免与同名的新 WebView 窗口冲突。
 pub fn on_destroyed(app: &AppHandle) {
+    gesture_platform::diagnostics::record(gesture_platform::diagnostics::Event::OverlayClosed);
     let overlay = app.state::<Overlay>();
     let create = {
         let mut state = overlay.0.lock().unwrap();

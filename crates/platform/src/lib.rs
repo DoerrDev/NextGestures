@@ -1,4 +1,5 @@
 pub mod card_input;
+pub mod diagnostics;
 pub mod capture;
 pub mod input_guard;
 mod types;

@@ -14,6 +14,7 @@ interface HintPlacement {
 }
 
 interface TrailBegin {
+  id: number
   origin: [number, number]
   coordinates_in_screen_points: boolean
   hint_placement: HintPlacement | null
@@ -71,6 +72,8 @@ let trailHintPlacement: HintPlacement | null = null
 
 /** 一笔轨迹：点为 CSS 像素，带到达时间；外观在起笔时定下，消退中换皮肤也不影响已松手的笔画 */
 interface LiveStroke extends Stroke {
+  id: number
+  drawn: number
   style: TrailStyle
   matched: boolean
 }
@@ -127,9 +130,22 @@ function clearDirty() {
   dirty = false
 }
 
+// Report only unusually late scheduled frames, never individual mouse points.
+let scheduledAt = 0
 function schedule() {
-  if (!raf) raf = requestAnimationFrame(repaint)
+  if (!raf) {
+    scheduledAt = performance.now()
+    raf = requestAnimationFrame(repaint)
+  }
 }
+function diagnostic(kind: string, ms = 0) {
+  void invoke('overlay_diagnostic', { kind, ms }).catch(() => {})
+}
+canvas.addEventListener('contextlost', () => diagnostic('lost'))
+canvas.addEventListener('contextrestored', () => {
+  diagnostic('restored')
+  if (trails.active) schedule()
+})
 
 /** 辉光交给 CSS drop-shadow 由合成器出，不会逐段叠加也不吃 CPU */
 function applyGlow(stroke: LiveStroke | undefined) {
@@ -148,6 +164,8 @@ function applyGlow(stroke: LiveStroke | undefined) {
  */
 function repaint(now = performance.now()) {
   raf = 0
+  const delay = performance.now() - scheduledAt
+  if (delay >= 250) diagnostic('delay', Math.round(delay))
   const reduced = reducedMotion.matches
   const strokes = trails.visible(now, reduced)
   clearDirty()
@@ -159,6 +177,7 @@ function repaint(now = performance.now()) {
   for (const s of strokes) {
     if (s.points.length < 2) continue
     drawStroke(ctx, s, now, reduced, s.matched ? undefined : s.style.missColor)
+    s.drawn = s.points.length
     dirty = true
   }
   ctx.resetTransform()
@@ -178,7 +197,18 @@ function toLocal(p: [number, number], t: number): TrailPoint {
   return { x: (p[0] - origin[0]) / scale, y: (p[1] - origin[1]) / scale, t }
 }
 
+// One summary per visible stroke. Drawn counts points passed to Canvas,
+// not a guarantee that the compositor displayed the frame.
+function reportTrail(replaced: boolean) {
+  const s = trails.active
+  if (!s?.id || !baseStyle.showTrail) return
+  void invoke('trail_summary', {
+    id: s.id, received: s.points.length, drawn: s.drawn, replaced,
+  }).catch(() => {})
+}
+
 onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
+  reportTrail(true)
   window.clearTimeout(trailEndTimer)
   if (labelMode !== 'settings') hideLabel(false)
   origin = payload.origin
@@ -193,7 +223,7 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
     missColor: payload.miss_color,
   }
   style = resolveTrail(baseStyle, appearance)
-  trails.begin({ points: [], down: true, end: 0, style, matched: false }, performance.now(), reducedMotion.matches)
+  trails.begin({ id: payload.id, drawn: 0, points: [], down: true, end: 0, style, matched: false }, performance.now(), reducedMotion.matches)
   scriptTrail.begin(canvas, baseStyle.showTrail ? scriptSource : undefined, trails.active!.points)
   if (labelMode !== 'settings') {
     setLabelStyle(
@@ -233,6 +263,7 @@ onOverlayEvent<string | null>('trail:match', (name) => {
 })
 
 function endTrail() {
+  reportTrail(false)
   scriptTrail.end()
   window.clearTimeout(trailEndTimer)
   trails.end(performance.now(), reducedMotion.matches)

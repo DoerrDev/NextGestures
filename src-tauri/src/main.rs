@@ -83,6 +83,7 @@ fn data_dir() -> std::path::PathBuf {
 }
 
 fn main() {
+    gesture_platform::diagnostics::start();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let context = tauri::generate_context!();
     #[cfg(all(target_os = "macos", debug_assertions))]
@@ -228,6 +229,9 @@ fn main() {
             settings_window::release_settings,
             commands::is_autostart_enabled,
             commands::set_autostart_enabled,
+            feedback::diagnostic_snapshot,
+            feedback::overlay_diagnostic,
+            feedback::trail_summary,
             commands::feedback_chat,
             commands::feedback_submit,
             commands::feedback_ack_unread,
@@ -255,6 +259,8 @@ fn main() {
             // 纯托盘应用：不在 Dock 显示图标
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            #[cfg(target_os = "macos")]
+            feedback::watch_system();
             engine::start(app.handle());
             build_tray(app)?;
             app.manage(feedback::Backend::new(

@@ -168,6 +168,7 @@ struct HookState {
     start: (i32, i32),
     /// 是否已经移动超过阈值（画了轨迹）
     moved: bool,
+    stroke_id: u32,
     stroke_started: Option<u32>,
     points: Vec<(i32, i32)>,
     /// 与 points 一一对应的系统时间戳（ms）
@@ -195,6 +196,7 @@ thread_local! {
             region: None,
             start: (0, 0),
             moved: false,
+            stroke_id: 0,
             stroke_started: None,
             points: Vec::new(),
             times: Vec::new(),
@@ -226,11 +228,7 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
 
 fn send(ev: HookEvent) {
     if let Some(tx) = TX.get() {
-        // 给超长手势的取消消息保留一个位置，避免高频移动填满队列后留下一条旧轨迹。
-        let has_room = tx.capacity().is_none_or(|cap| tx.len() < cap.saturating_sub(1));
-        if matches!(ev, HookEvent::StrokeLimit) || has_room {
-            let _ = tx.try_send(ev);
-        }
+        crate::diagnostics::enqueue(tx, ev);
     }
 }
 
@@ -239,6 +237,7 @@ fn reset(st: &mut HookState) {
     st.button = None;
     st.region = None;
     st.moved = false;
+    st.stroke_id = 0;
     st.stroke_started = None;
     st.points.clear();
     st.times.clear();
@@ -249,13 +248,13 @@ fn reset(st: &mut HookState) {
     TICKING.store(false, Relaxed);
 }
 
-fn cancel_long_stroke(st: &mut HookState, trigger_released: bool) {
+fn cancel_long_stroke(st: &mut HookState, trigger_released: bool, timeout: bool) {
     let button = st.button;
     reset(st);
     if !trigger_released {
         st.canceled_button = button;
     }
-    send(HookEvent::StrokeLimit);
+    send(HookEvent::StrokeLimit { timeout });
 }
 
 fn begin(st: &mut HookState, button: Option<TriggerButton>, region: Option<Region>, pt: (i32, i32), time: u32) {
@@ -269,12 +268,13 @@ fn begin(st: &mut HookState, button: Option<TriggerButton>, region: Option<Regio
 }
 
 fn finish(st: &mut HookState) {
+    let id = st.stroke_id;
     let points = if st.moved { std::mem::take(&mut st.points) } else { Vec::new() };
     let times = if st.moved { std::mem::take(&mut st.times) } else { Vec::new() };
     let wheel = std::mem::take(&mut st.wheel);
     let (button, region, left_click) = (st.button, st.region, st.left_click);
     reset(st);
-    send(HookEvent::End { button, region, points, times, wheel, left_click });
+    send(HookEvent::End { id, button, region, points, times, wheel, left_click });
 }
 
 /// 无按键手势：滚轮停止 IDLE_MS 就是会话边界
@@ -348,7 +348,7 @@ fn handle_with_native_input(
 
     if st.stroke_started.is_some_and(|start| ms.time.wrapping_sub(start) >= MAX_STROKE_MS) {
         let trigger_released = button_event.is_some_and(|(button, down)| !down && Some(button) == st.button);
-        cancel_long_stroke(st, trigger_released);
+        cancel_long_stroke(st, trigger_released, true);
         return trigger_released;
     }
 
@@ -470,16 +470,17 @@ fn handle_with_native_input(
             }
         }
         if st.points.len() >= MAX_STROKE_POINTS {
-            cancel_long_stroke(st, false);
+            cancel_long_stroke(st, false, false);
             return false;
         }
         st.points.push(pt);
         st.times.push(ms.time);
         if !st.moved {
             st.moved = true;
+            st.stroke_id = crate::diagnostics::next_id();
             st.stroke_started = Some(ms.time);
             st.phase = Phase::Gesture;
-            send(HookEvent::Start { button: st.button, region: st.region, point: st.start });
+            send(HookEvent::Start { id: st.stroke_id, button: st.button, region: st.region, point: st.start });
         }
         send(HookEvent::Move { point: pt });
         return false;
@@ -493,7 +494,7 @@ fn handle_with_native_input(
             st.swallowed_left_down = true;
             if st.button == Some(TriggerButton::Right) && st.moved && !st.left_click {
                 if st.points.len() >= MAX_STROKE_POINTS {
-                    cancel_long_stroke(st, false);
+                    cancel_long_stroke(st, false, false);
                     return true;
                 }
                 st.points.push(pt);
@@ -575,7 +576,7 @@ mod tests {
             bypass_button: None,
             canceled_button: None,
             phase: Phase::Idle, button: None, region: None, start: (0, 0),
-            moved: false, stroke_started: None, points: vec![], times: vec![], wheel: vec![], wheel_acc: 0,
+            moved: false, stroke_id: 0, stroke_started: None, points: vec![], times: vec![], wheel: vec![], wheel_acc: 0,
             last_wheel: None, left_click: false, swallowed_left_down: false, hover: None,
         };
         begin(&mut st, Some(button), None, (0, 0), 0);

@@ -5,11 +5,12 @@ use gesture_core::{Region, TriggerButton, WheelDir};
 #[derive(Debug)]
 pub enum HookEvent {
     /// 移动超过阈值，正式进入手势态
-    Start { button: Option<TriggerButton>, region: Option<Region>, point: (i32, i32) },
+    Start { id: u32, button: Option<TriggerButton>, region: Option<Region>, point: (i32, i32) },
     Move { point: (i32, i32) },
     Wheel { dir: WheelDir, region: Option<Region>, point: (i32, i32) },
     LeftClick { point: (i32, i32) },
     End {
+        id: u32,
         button: Option<TriggerButton>,
         region: Option<Region>,
         /// 没有画轨迹（纯滚轮）时为空
@@ -19,7 +20,7 @@ pub enum HookEvent {
         left_click: bool,
     },
     Cancel,
-    StrokeLimit,
+    StrokeLimit { timeout: bool },
     /// 候选态直接松手，需要补发一次真实点击
     PassThroughClick { button: TriggerButton },
     /// 鼠标进出屏幕边角（配置了停留手势时才回报）
