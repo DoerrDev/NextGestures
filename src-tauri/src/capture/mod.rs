@@ -16,6 +16,16 @@ use crate::native_window::{self, Level};
 #[cfg(windows)]
 mod shared;
 
+#[cfg(target_os = "macos")]
+pub mod diagnostics;
+
+macro_rules! trace {
+    ($($arg:tt)*) => {
+        #[cfg(target_os = "macos")]
+        diagnostics::write(format_args!($($arg)*))
+    };
+}
+
 #[derive(Clone, Copy)]
 pub struct Area {
     pub monitor: Monitor,
@@ -122,7 +132,8 @@ pub fn prewarm(app: &AppHandle) {
             };
             for label in stale {
                 if let Some(window) = owner.get_webview_window(&label) {
-                    let _ = window.destroy();
+                    let _destroy = window.destroy();
+                    trace!("destroy stale {} ok={}", window.label(), _destroy.is_ok());
                 }
             }
             for (label, monitor) in create {
@@ -178,6 +189,7 @@ fn spawn(app: AppHandle, mode: Mode, released: bool) -> Option<u32> {
             }
             return None;
         }
+        trace!("sid={id} create screenshot={} wait_shortcut={}", mode == Mode::Screenshot, !released);
         *current = Some(Session {
             id,
             mode,
@@ -191,8 +203,9 @@ fn spawn(app: AppHandle, mode: Mode, released: bool) -> Option<u32> {
         input_guard::set_gestures_suspended(true);
     }
     std::thread::spawn(move || {
+        trace!("sid={id} prepare");
         if let Err(error) = prepare(&app, id, mode) {
-            abort(&app, id);
+            abort(&app, id, "prepare_error");
             report(&app, mode, error);
         }
     });
@@ -203,8 +216,9 @@ fn spawn(app: AppHandle, mode: Mode, released: bool) -> Option<u32> {
 pub fn release(app: &AppHandle, id: u32, ok: bool) {
     let owner = app.clone();
     let result = native_window::on_main(app, move || {
+        trace!("sid={id} shortcut_release ok={ok}");
         if !ok {
-            abort(&owner, id);
+            abort(&owner, id, "shortcut_abandoned");
             return Ok(());
         }
         {
@@ -218,7 +232,7 @@ pub fn release(app: &AppHandle, id: u32, ok: bool) {
         try_show(&owner, id)
     });
     if let Err(error) = result {
-        abort(app, id);
+        abort(app, id, "release_error");
         report(app, Mode::Screenshot, error);
     }
 }
@@ -264,10 +278,9 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
     #[cfg(target_os = "macos")]
     if mode == Mode::Screenshot && !gesture_platform::permissions::screen_capture_allowed() {
         let _ = gesture_platform::permissions::request_screen_capture();
-        ensure!(
-            gesture_platform::permissions::screen_capture_allowed(),
-            i18n::t("b.cap.needPerm")
-        );
+        let allowed = gesture_platform::permissions::screen_capture_allowed();
+        trace!("sid={id} screen_capture_permission after_request={allowed}");
+        ensure!(allowed, i18n::t("b.cap.needPerm"));
     }
     let handle = app.clone();
     let (monitors, restore) = native_window::on_main(app, move || {
@@ -284,6 +297,7 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
     if restore.0.is_some() {
         wait_for_composition();
     }
+    trace!("sid={id} monitors={} acquiring_frames", monitors.len());
     let windows = capture::windows();
     let freeze = mode == Mode::Screenshot
         && !app.state::<crate::AppState>().config.read().unwrap().settings.screenshot.live_capture;
@@ -361,9 +375,11 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
             active.windows = windows;
             (reuse, create, stale)
         };
+        trace!("sid={id} prepared reuse={} create={}", reuse.len(), create.len());
         for label in stale {
             if let Some(window) = handle.get_webview_window(&label) {
-                let _ = window.destroy();
+                let _destroy = window.destroy();
+                trace!("destroy stale {} ok={}", window.label(), _destroy.is_ok());
             }
         }
         for (label, monitor) in reuse {
@@ -404,7 +420,8 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
                             .collect::<Vec<_>>(),
                     )
                 };
-                let error = if !ready && started.elapsed() >= Duration::from_secs(10) {
+                let timeout = !ready && started.elapsed() >= Duration::from_secs(10);
+                let error = if timeout {
                     Some(anyhow::anyhow!(i18n::t("b.cap.selTimeout")))
                 } else if capture::monitors().ok().as_ref() != Some(&expected) {
                     Some(anyhow::anyhow!(i18n::t("b.cap.layoutChanged")))
@@ -412,7 +429,7 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
                     None
                 };
                 if let Some(error) = error {
-                    abort(&owner, id);
+                    abort(&owner, id, if timeout { "timeout" } else { "layout" });
                     report(&owner, mode, error);
                     return Ok(false);
                 }
@@ -426,7 +443,8 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
     Ok(())
 }
 
-fn finish(app: &AppHandle, id: u32) -> Option<Mode> {
+fn finish(app: &AppHandle, id: u32, _reason: &str) -> Option<Mode> {
+    trace!("sid={id} finish reason={_reason}");
     let state = app.state::<Capture>();
     let active = {
         let mut current = state.session.lock().unwrap();
@@ -452,7 +470,8 @@ fn finish(app: &AppHandle, id: u32) -> Option<Mode> {
             monitors_changed = true;
             continue;
         };
-        let _ = window.hide();
+        let _hidden = window.hide();
+        trace!("sid={id} hide {} ok={}", display.label, _hidden.is_ok());
         let pooled = {
             let mut pool = state.pool.lock().unwrap();
             match pool.iter_mut().find(|slot| slot.label == display.label) {
@@ -464,24 +483,29 @@ fn finish(app: &AppHandle, id: u32) -> Option<Mode> {
             }
         };
         // Reloading resets the page; it reports back through `capture_attach` when idle again.
-        if !pooled || window.reload().is_err() {
+        let reloaded = pooled && window.reload().is_ok();
+        trace!("sid={id} {} pooled={pooled} reloaded={reloaded}", display.label);
+        if !reloaded {
             state
                 .pool
                 .lock()
                 .unwrap()
                 .retain(|slot| slot.label != display.label);
-            let _ = window.destroy();
+            let _destroy = window.destroy();
+            trace!("destroy {} ok={}", window.label(), _destroy.is_ok());
             monitors_changed = true;
         }
     }
     if monitors_changed {
         prewarm(app);
     }
+    trace!("sid={id} cleanup complete");
     Some(active.mode)
 }
 
-fn abort(app: &AppHandle, id: u32) {
-    if finish(app, id) == Some(Mode::Record) {
+fn abort(app: &AppHandle, id: u32, reason: &str) {
+    trace!("sid={id} abort reason={reason}");
+    if finish(app, id, reason) == Some(Mode::Record) {
         crate::recorder::cancel_selection();
     }
 }
@@ -500,8 +524,9 @@ pub fn on_destroyed(app: &AppHandle, label: &str) {
         .lock()
         .unwrap()
         .retain(|slot| slot.label != label);
+    trace!("on_destroyed {label} active={id:?}");
     if let Some(id) = id {
-        abort(app, id);
+        abort(app, id, "window_destroyed");
     }
 }
 
@@ -541,6 +566,7 @@ pub fn capture_attach(window: WebviewWindow) -> bool {
     let mut pool = state.pool.lock().unwrap();
     if let Some(slot) = pool.iter_mut().find(|slot| slot.label == window.label()) {
         slot.idle = true;
+        trace!("idle {}", window.label());
     }
     false
 }
@@ -705,7 +731,7 @@ fn try_show(owner: &AppHandle, id: u32) -> Result<()> {
     };
     let monitors: Vec<Monitor> = displays.iter().map(|(monitor, _)| *monitor).collect();
     if capture::monitors()? != monitors {
-        abort(owner, id);
+        abort(owner, id, "layout");
         anyhow::bail!(i18n::t("b.cap.layoutChanged"));
     }
     let focused = native_window::near_monitor(&monitors, input::cursor_pos());
@@ -714,6 +740,7 @@ fn try_show(owner: &AppHandle, id: u32) -> Result<()> {
             .get_webview_window(&label)
             .context(i18n::t("b.cap.selWinClosed"))?;
         window.show()?;
+        trace!("sid={id} show {label}");
         native_window::configure(&window, Level::Capture)?;
         if focused == Some(monitor) {
             native_window::foreground(&window)?;
@@ -724,6 +751,7 @@ fn try_show(owner: &AppHandle, id: u32) -> Result<()> {
 
 #[tauri::command]
 pub async fn capture_ready(window: WebviewWindow) -> Result<(), String> {
+    trace!("ready {}", window.label());
     let (id, index) = caller(&window).map_err(|e| e.to_string())?;
     let app = window.app_handle().clone();
     let owner = app.clone();
@@ -745,7 +773,7 @@ pub async fn capture_ready(window: WebviewWindow) -> Result<(), String> {
         try_show(&owner, id)
     })
     .map_err(|e| {
-        abort(&app, id);
+        abort(&app, id, "ready_error");
         e.to_string()
     })
 }
@@ -788,7 +816,8 @@ pub async fn capture_elements(
 #[tauri::command]
 pub fn capture_cancel(window: WebviewWindow) -> Result<(), String> {
     let (id, _) = caller(&window).map_err(|e| e.to_string())?;
-    abort(window.app_handle(), id);
+    trace!("sid={id} capture_cancel {}", window.label());
+    abort(window.app_handle(), id, "capture_cancel");
     Ok(())
 }
 
@@ -858,6 +887,7 @@ pub async fn capture_live_frame(
             .context(i18n::t("b.cap.selClosed"))?;
         ensure!(display.frame.is_none(), i18n::t("b.cap.editStarted"));
         display.frame = Some(Arc::new(frame));
+        trace!("sid={id} live frame display={index}");
         Ok(crate::image_io::url(&format!("frame/{id}/{index}")))
     }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
 }
@@ -867,8 +897,10 @@ pub fn capture_stage(
     window: WebviewWindow,
     rect: crate::image_io::WireRect,
 ) -> Result<bool, String> {
+    trace!("capture_stage enter {}", window.label());
     (|| -> Result<_> {
         let (id, area) = active_area(&window, rect.into(), Mode::Screenshot)?;
+        trace!("sid={id} capture_stage active {}", window.label());
         let state = window.state::<Capture>();
         let mut current = state.session.lock().unwrap();
         let active = current
@@ -887,7 +919,11 @@ pub fn capture_stage(
         }
         Ok(std::mem::take(&mut active.pin_requested))
     })()
-    .map_err(|e| e.to_string())
+    .inspect(|_pin| { trace!("capture_stage {} ok pin={_pin}", window.label()); })
+    .map_err(|e| {
+        trace!("capture_stage {} error", window.label());
+        e.to_string()
+    })
 }
 
 #[tauri::command]
@@ -900,7 +936,7 @@ pub async fn capture_done(
     let owner = app.clone();
     native_window::on_main(&app, move || {
         ensure!(
-            finish(&owner, id) == Some(Mode::Record),
+            finish(&owner, id, "record") == Some(Mode::Record),
             i18n::t("b.cap.recSelClosed")
         );
         Ok(())
@@ -943,28 +979,43 @@ pub async fn capture_export(
     }
     let app = window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<()> {
+        #[cfg(target_os = "macos")]
+        let _action = match upload.meta.action.as_str() {
+            a @ ("copy" | "pin" | "save") => a,
+            _ => "invalid",
+        }.to_owned();
+        trace!("sid={id} export {_action}");
         match upload.meta.action.as_str() {
             "pin" => {
                 crate::pin::from_capture(&app, area, upload)?;
             }
-            "copy" => crate::image_io::copy(&window, &upload)?,
+            "copy" => {
+                crate::image_io::copy(&window, &upload)?;
+                #[cfg(target_os = "macos")]
+                diagnostics::check_copy(id);
+            }
             "save" => {
                 if !crate::image_io::save(&window, &upload)? {
+                    trace!("sid={id} save cancelled");
                     return Ok(());
                 }
             }
             _ => anyhow::bail!("未知截图操作"),
         }
+        trace!("sid={id} export {_action} ok");
         let owner = app.clone();
         native_window::on_main(&app, move || {
-            finish(&owner, id);
+            finish(&owner, id, "export");
             Ok(())
         })?;
         Ok(())
     })
     .await
     .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())
+    .map_err(|e| {
+        trace!("sid={id} export error");
+        e.to_string()
+    })
 }
 
 #[tauri::command]

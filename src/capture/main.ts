@@ -29,11 +29,28 @@ for (const edge of edges) {
   grips.append(grip)
 }
 
+const diagnostic = navigator.userAgent.includes('Macintosh')
+function trace(event: string) {
+  if (diagnostic) void invoke('capture_trace', { event: `t=${performance.now().toFixed(1)} ${event}` }).catch(() => {})
+}
+function targetName(target: EventTarget | null) {
+  if (!(target instanceof Element)) return 'none'
+  return target.closest('button')?.dataset.id ?? target.closest('#tools,#editor,#grips')?.id ?? target.tagName
+}
+if (diagnostic) {
+  window.addEventListener('error', event => trace(`error line=${event.lineno} column=${event.colno}`))
+  window.addEventListener('unhandledrejection', () => trace('unhandledrejection'))
+}
+
 function showError(error: unknown) {
+  trace('showError')
   status.textContent = String(error)
   status.hidden = false
 }
-const cancel = () => invoke('capture_cancel').catch(showError)
+function cancel(source: string) {
+  trace(`capture_cancel source=${source}`)
+  return invoke('capture_cancel').catch(showError)
+}
 
 interface SharedBufferEvent { getBuffer(): ArrayBuffer; additionalData: { w: number; h: number } }
 interface WebView2Bridge {
@@ -117,6 +134,25 @@ async function run() {
   let drag: { start: Point; rect?: Rect; pointerId: number } | undefined
   let adjustment: { start: Point; rect: Rect; edge: Edge; pointerId: number } | undefined
   let drawing: number | undefined
+  let releasePoint: Point | undefined
+  if (diagnostic && mode === 'screenshot') {
+    window.addEventListener('blur', () => trace('window blur'))
+    window.addEventListener('focus', () => trace('window focus'))
+    document.addEventListener('visibilitychange', () => trace(`visibility=${document.visibilityState}`))
+    let lastMove = -Infinity
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
+      document.addEventListener(type, e => {
+        const event = e as MouseEvent
+        if (type === 'pointermove') {
+          if (!event.buttons || event.timeStamp - lastMove < 150) return
+          lastMove = event.timeStamp
+        }
+        if (type === 'pointerup' && event.button === 0) releasePoint = { x: event.clientX, y: event.clientY }
+        const phase = adjustment?.edge ?? (drag ? 'select' : drawing !== undefined ? 'draw' : crop ? 'edit' : 'hover')
+        trace(`${type} ${phase} target=${targetName(event.target)} button=${event.button} buttons=${event.buttons} detail=${event.detail} xy=${event.clientX},${event.clientY}`)
+      }, true)
+    }
+  }
   let refreshing = 0
   let loaded = false
   let initialLayout = ''
@@ -204,6 +240,13 @@ async function run() {
     const y = availableBelow ? box.y + box.h + 8 : clamp(box.y - height - 8, 4, innerHeight - height - 4)
     position(tools, { x, y, w: size.width, h: size.height })
     tools.style.transform = 'scale(' + scale + ')'
+    if (releasePoint) {
+      const point = releasePoint
+      releasePoint = undefined
+      const inside = point.x >= x && point.x < x + width && point.y >= y && point.y < y + height
+      trace(`layout tools=${[x,y,width,height].map(Math.round)} releaseInside=${inside}`)
+      if (inside) requestAnimationFrame(() => trace(`releaseHit=${targetName(document.elementFromPoint(point.x, point.y))}`))
+    }
   }
 
   function updateCrop(rect: Rect) {
@@ -217,8 +260,9 @@ async function run() {
     schedule()
   }
 
-  async function exportImage(action: 'copy' | 'save' | 'pin') {
+  async function exportImage(action: 'copy' | 'save' | 'pin', source: string) {
     if (!crop || !cleanBase || busy || adjustment || drag) return
+    trace(`export=${action} source=${source}`)
     busy = true
     updateToolbar()
     try {
@@ -240,6 +284,7 @@ async function run() {
   }
 
   function command(id: ToolbarCommandId) {
+    trace(`command=${id} busy=${busy}`)
     if (busy) return
     if (id === 'ocr' && cleanBase) {
       ink.settle()
@@ -252,7 +297,7 @@ async function run() {
     } else if (id === 'close') {
       ink.command('close')
     } else if (id === 'copy' || id === 'save' || id === 'pin') {
-      void exportImage(id)
+      void exportImage(id, 'toolbar')
     } else {
       ink.command(id)
     }
@@ -271,7 +316,7 @@ async function run() {
           await freeze(await invoke<string>('capture_live_frame', { rect }))
         } catch (error) {
           showError(error)
-          window.setTimeout(() => void cancel(), 1800)
+          window.setTimeout(() => void cancel('live-frame-error'), 1800)
           return
         }
       }
@@ -282,13 +327,14 @@ async function run() {
       updateCrop(rect)
       ink.on('state', updateToolbar)
       ink.on('change', updateToolbar)
-      ink.on('copy', () => void exportImage('copy'))
-      ink.on('save', () => void exportImage('save'))
-      ink.on('pin', () => void exportImage('pin'))
-      ink.on('close', () => void cancel())
+      ink.on('copy', () => void exportImage('copy', 'ink-shortcut'))
+      ink.on('save', () => void exportImage('save', 'ink-shortcut'))
+      ink.on('pin', () => void exportImage('pin', 'ink-shortcut'))
+      ink.on('close', () => void cancel('ink-close'))
       updateToolbar()
       const pinRequested = await invoke<boolean>('capture_stage', { rect })
-      if (pinRequested || queued) void exportImage('pin')
+      trace(`stage returned pin=${pinRequested} queued=${queued}`)
+      if (pinRequested || queued) void exportImage('pin', 'pending-pin')
     } catch (error) {
       showError(error)
     } finally {
@@ -317,7 +363,7 @@ async function run() {
     const p = point(event)
     if (event.button === 2) {
       if (crop && ink.state().tool) sendInk('right', p, event.shiftKey)
-      else void cancel()
+      else void cancel('right')
       return
     }
     if (event.button !== 0) return
@@ -383,6 +429,7 @@ async function run() {
       const moved = !!drag.rect || Math.max(Math.abs(start.x - p.x), Math.abs(start.y - p.y)) >= 6
       drag = undefined
       const rect = moved ? dragRectangle(start, p, bounds) : crop ? undefined : fallback(p)
+      trace(`selection moved=${moved} valid=${!!rect && rect.w >= 16 && rect.h >= 16}`)
       if (rect && rect.w >= 16 && rect.h >= 16) {
         if (crop) updateCrop(rect)
         else void stage(rect)
@@ -411,7 +458,7 @@ async function run() {
     if (crop) sendInk('leave', point(event), false)
   })
   document.addEventListener('dblclick', event => {
-    if (crop && !ink.state().tool && !inTools(event) && contains(crop, point(event))) void exportImage('copy')
+    if (crop && !ink.state().tool && !inTools(event) && contains(crop, point(event))) void exportImage('copy', 'double-click')
   })
   document.addEventListener('contextmenu', event => event.preventDefault())
   document.addEventListener('wheel', event => {
@@ -429,16 +476,22 @@ async function run() {
   }, { passive: false })
   document.addEventListener('keydown', event => {
     if (busy || event.defaultPrevented || event.target instanceof HTMLInputElement) return
+    if (diagnostic && crop && !textInput(event)) {
+      if (event.key === 'Escape') trace('keydown escape')
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c') {
+        trace(`keydown copy meta=${event.metaKey} ctrl=${event.ctrlKey} repeat=${event.repeat} trusted=${event.isTrusted}`)
+      }
+    }
     if (crop && ink.key(event)) return
-    if (event.key === 'Escape') { event.preventDefault(); void cancel() }
+    if (event.key === 'Escape') { event.preventDefault(); void cancel('escape') }
     if (!crop || textInput(event) || !(event.ctrlKey || event.metaKey)) return
     const action = ({ c: 'copy', s: 'save', t: 'pin' } as const)[event.key.toLowerCase() as 'c' | 's' | 't']
-    if (action) { event.preventDefault(); void exportImage(action) }
+    if (action) { event.preventDefault(); void exportImage(action, 'shortcut') }
   })
 
   await win.listen('capture:pin', () => {
     if (!crop) queued = true
-    else void exportImage('pin')
+    else void exportImage('pin', 'pin-event')
   })
   await win.listen('capture:background', () => {
     background = true
@@ -448,7 +501,7 @@ async function run() {
   })
   const layoutSignature = () => [innerWidth, innerHeight, window.devicePixelRatio].join(':')
   window.addEventListener('resize', () => {
-    if (loaded && initialLayout !== layoutSignature()) void cancel()
+    if (loaded && initialLayout !== layoutSignature()) void cancel('resize')
   })
   window.setInterval(() => {
     if (!crop && !background && pointer) query(pointer)
@@ -467,7 +520,7 @@ async function boot() {
   const start = () => {
     if (running) return
     running = true
-    void run().catch(error => { showError(error); window.setTimeout(() => void cancel(), 1000) })
+    void run().catch(error => { showError(error); window.setTimeout(() => void cancel('startup-error'), 1000) })
   }
   await win.listen('capture:start', start)
   if (await invoke<boolean>('capture_attach')) start()

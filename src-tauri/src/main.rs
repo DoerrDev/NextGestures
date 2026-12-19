@@ -85,6 +85,8 @@ fn data_dir() -> std::path::PathBuf {
 fn main() {
     gesture_platform::diagnostics::start();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    #[cfg(target_os = "macos")]
+    capture::diagnostics::install();
     let context = tauri::generate_context!();
     #[cfg(all(target_os = "macos", debug_assertions))]
     if std::env::args_os()
@@ -157,6 +159,8 @@ fn main() {
             capture::capture_frame_shared,
             capture::capture_ready,
             capture::capture_elements,
+            #[cfg(target_os = "macos")]
+            capture::diagnostics::capture_trace,
             capture::capture_cancel,
             capture::capture_live_frame,
             capture::capture_stage,
