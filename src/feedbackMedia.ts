@@ -9,7 +9,7 @@ export const mediaTypes = {
   audio: ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm'],
 }
 export const accepted = Object.values(mediaTypes).flat()
-export type Attachment = { id: number; name: string; mime: string; size: number }
+export type Attachment = { id: number; name: string; mime: string; size: number; state?: 'pending' | 'ready' | 'blocked' | 'expired' | '' }
 export type Media = File | Attachment
 
 export function validateFiles(files: File[]) {

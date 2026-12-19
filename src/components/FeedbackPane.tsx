@@ -32,7 +32,6 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
   const [sendingLog, setSendingLog] = useState(false)
   const [error, setError] = useState('')
   const [files, setFiles] = useState<File[]>([])
-  const [recent, setRecent] = useState<{ id: number; files: File[] }>()
   const [progress, setProgress] = useState(0)
   const [drag, setDrag] = useState(false)
   const [retry, setRetry] = useState(false)
@@ -105,8 +104,7 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
         const controller = new AbortController()
         abort.current = controller
         uploadId.current ||= retryKey()
-        const id = await uploadFeedback(uploadId.current, name, text, files, setProgress, controller.signal)
-        setRecent({ id, files })
+        await uploadFeedback(uploadId.current, name, text, files, setProgress, controller.signal)
         setFiles([])
       } else {
         await api.feedbackSubmit(name, text)
@@ -188,7 +186,12 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
                   {m.content && <div className="fb-bubble">{m.content.startsWith(logPrefix)
                     ? <details><summary>{t('fbLogs')}</summary><pre>{m.content}</pre></details>
                     : m.content}</div>}
-                  {!incoming && <FeedbackMedia files={recent?.id === m.id ? recent.files : m.attachments ?? []} />}
+                  {!incoming && m.attachments && <>
+                    <FeedbackMedia files={m.attachments.filter(f => !f.state || f.state === 'ready')} />
+                    {m.attachments.some(f => f.state === 'pending') && <small>{t('fbChecking')}</small>}
+                    {m.attachments.some(f => f.state === 'blocked') && <small>{t('fbBlocked')}</small>}
+                    {m.attachments.some(f => f.state === 'expired') && <small>{t('fbExpired')}</small>}
+                  </>}
                 </div>
               )
             })}
@@ -200,6 +203,7 @@ export function FeedbackPane({ nickname, onNickname, initialMessage = '', onSent
             changed()
             setFiles(files.filter((_, j) => i !== j))
           }} />
+          {files.length > 0 && <small>{t('fbMediaPrivacy')}</small>}
           <textarea
             id="fb-msg"
             aria-label={t('fbCompose')}

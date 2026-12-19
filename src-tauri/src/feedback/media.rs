@@ -19,6 +19,8 @@ pub struct Attachment {
     name: String,
     mime: String,
     size: usize,
+    #[serde(default)]
+    state: String,
 }
 
 #[derive(Default)]
@@ -142,7 +144,7 @@ pub async fn feedback_upload(
                 }
             })?;
         match response.status().as_u16() {
-            404 | 405 => return Err("media_unavailable".into()),
+            404 | 405 | 503 => return Err("media_unavailable".into()),
             413 | 415 | 422 => return Err("invalid_media".into()),
             _ => {}
         }
