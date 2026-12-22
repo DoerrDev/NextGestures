@@ -1456,7 +1456,7 @@ dependencies = [
 
 [[package]]
 name = "gesture-core"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "anyhow",
  "log",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "gesture-platform"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "anyhow",
  "cc",
@@ -2549,7 +2549,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "next-gestures"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2566,6 +2566,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-core-graphics",
  "objc2-foundation",
+ "png 0.18.1",
  "reqwest 0.12.28",
  "scraper",
  "semver",
