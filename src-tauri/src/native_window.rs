@@ -61,6 +61,8 @@ mod platform {
                 view,
                 respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)
             ];
+            use gesture_platform::diagnostics::{Event, record};
+            record(Event::OverlayGuard { supported });
             if supported {
                 let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: false];
             } else {

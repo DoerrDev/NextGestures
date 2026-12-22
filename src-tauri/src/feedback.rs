@@ -341,9 +341,19 @@ pub fn watch_system(app: &tauri::AppHandle) {
 }
 
 #[tauri::command]
-pub fn trail_summary(window: tauri::WebviewWindow, id: u32, received: u32, drawn: u32, replaced: bool) {
+#[allow(clippy::too_many_arguments)]
+pub fn trail_summary(
+    window: tauri::WebviewWindow,
+    id: u32,
+    received: u32,
+    drawn: u32,
+    replaced: bool,
+    frames: u32,
+    delay: u32,
+    hidden: bool,
+) {
     use gesture_platform::diagnostics::{record, Event};
     if window.label() == crate::overlay::LABEL && id != 0 && drawn <= received {
-        record(Event::Render { id, received, drawn, replaced });
+        record(Event::Render { id, received, drawn, replaced, frames, delay, hidden });
     }
 }

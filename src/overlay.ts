@@ -74,6 +74,9 @@ let trailHintPlacement: HintPlacement | null = null
 interface LiveStroke extends Stroke {
   id: number
   drawn: number
+  /** 诊断用：本笔执行的帧数和等待一帧的最长时间 */
+  frames: number
+  delay: number
   style: TrailStyle
   matched: boolean
 }
@@ -168,6 +171,10 @@ function repaint(now = performance.now()) {
   raf = 0
   const delay = performance.now() - scheduledAt
   if (delay >= 250) diagnostic('delay', Math.round(delay))
+  if (trails.active) {
+    trails.active.frames++
+    trails.active.delay = Math.max(trails.active.delay, delay)
+  }
   const reduced = reducedMotion.matches
   const strokes = trails.visible(now, reduced)
   clearDirty()
@@ -204,8 +211,10 @@ function toLocal(p: [number, number], t: number): TrailPoint {
 function reportTrail(replaced: boolean) {
   const s = trails.active
   if (!s?.id || !baseStyle.showTrail) return
+  const delay = Math.round(Math.max(s.delay, raf ? performance.now() - scheduledAt : 0))
   void invoke('trail_summary', {
     id: s.id, received: s.points.length, drawn: s.drawn, replaced,
+    frames: s.frames, delay, hidden: document.hidden,
   }).catch(() => {})
 }
 
@@ -225,7 +234,7 @@ onOverlayEvent<TrailBegin>('trail:begin', (payload) => {
     missColor: payload.miss_color,
   }
   style = resolveTrail(baseStyle, appearance)
-  trails.begin({ id: payload.id, drawn: 0, points: [], down: true, end: 0, style, matched: false }, performance.now(), reducedMotion.matches)
+  trails.begin({ id: payload.id, drawn: 0, frames: 0, delay: 0, points: [], down: true, end: 0, style, matched: false }, performance.now(), reducedMotion.matches)
   scriptTrail.begin(canvas, baseStyle.showTrail ? scriptSource : undefined, trails.active!.points)
   if (labelMode !== 'settings') {
     setLabelStyle(

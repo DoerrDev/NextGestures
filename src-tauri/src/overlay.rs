@@ -142,7 +142,9 @@ fn arm_refresh(app: &AppHandle) {
                 Refresh::Done => {}
                 Refresh::Wait => arm_refresh(&app),
                 Refresh::Rebuild => {
+                    use gesture_platform::diagnostics::{Event, record};
                     log::info!("系统唤醒后重建手势轨迹层");
+                    record(Event::OverlayRefresh);
                     destroy_window(&app);
                 }
             }
@@ -225,16 +227,31 @@ pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clon
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
             if let Some(win) = handle.get_webview_window(LABEL) {
+                // 校正位置和层级会改变可见状态，要先记录
                 #[cfg(target_os = "macos")]
-                if crate::native_window::occluded(&win) {
-                    use gesture_platform::diagnostics::{Event, record};
-                    record(Event::OverlayOccluded);
-                }
+                record_occlusion(&win, false);
                 let _ = position(&handle, &win).and_then(|_| apply_z_order(&handle));
             }
         });
     }
+    #[cfg(target_os = "macos")]
+    if event == "trail:end" {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Some(win) = handle.get_webview_window(LABEL) {
+                record_occlusion(&win, true);
+            }
+        });
+    }
     true
+}
+
+#[cfg(target_os = "macos")]
+fn record_occlusion(win: &WebviewWindow, ended: bool) {
+    use gesture_platform::diagnostics::{Event, record};
+    if crate::native_window::occluded(win) {
+        record(Event::OverlayOccluded { ended });
+    }
 }
 
 pub fn show_preview(app: &AppHandle, hint: impl Serialize + Clone) {

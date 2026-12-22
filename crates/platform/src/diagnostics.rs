@@ -45,6 +45,12 @@ pub enum Event {
         received: u32,
         drawn: u32,
         replaced: bool,
+        /// Animation frames that ran during the stroke.
+        frames: u32,
+        /// Longest wait for a frame, including one still pending at the end.
+        delay: u32,
+        /// Page visibility when the stroke ended.
+        hidden: bool,
     },
     QueueDrops {
         moves: u32,
@@ -64,8 +70,16 @@ pub enum Event {
     /// The page's own visibility, as reported by the web view.
     OverlayHidden,
     OverlayVisible,
-    /// The window server considered the overlay hidden when a stroke began.
-    OverlayOccluded,
+    /// The window server considered the overlay hidden when a stroke began or ended.
+    OverlayOccluded {
+        ended: bool,
+    },
+    /// The overlay is being replaced after a wake or unlock.
+    OverlayRefresh,
+    /// Whether WebKit occlusion detection could be turned off.
+    OverlayGuard {
+        supported: bool,
+    },
     ContextLost,
     ContextRestored,
     FrameDelay {
