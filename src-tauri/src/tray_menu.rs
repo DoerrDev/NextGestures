@@ -1,5 +1,5 @@
 //! 自绘托盘菜单（Windows）：系统菜单没法换样式，改用透明 WebView 画（tray.html），配色跟随皮肤的浮层令牌。
-//! 第一次右键时在后台建窗口，之后一直留着隐藏，右键只是重新定位并显示；失去焦点即隐藏。
+//! 第一次右键时在后台建窗口，隐藏后短期复用，右键只是重新定位并显示；失去焦点即隐藏。
 //! macOS 菜单栏仍用系统菜单（见 main.rs）。
 
 use std::sync::Mutex;
@@ -23,6 +23,7 @@ pub struct TrayMenu(Mutex<Inner>);
 #[derive(Default)]
 struct Inner {
     phase: Phase,
+    epoch: u64,
     /// 右键时的光标位置（物理像素）
     anchor: (i32, i32),
 }
@@ -36,6 +37,17 @@ enum Phase {
         pending: bool,
     },
     Ready,
+    Closing { reopen: bool },
+}
+
+impl Inner {
+    fn begin_release(&mut self, epoch: u64) -> bool {
+        if self.epoch != epoch || !matches!(self.phase, Phase::Ready) {
+            return false;
+        }
+        self.phase = Phase::Closing { reopen: false };
+        true
+    }
 }
 
 #[derive(Serialize, Clone)]
@@ -63,8 +75,13 @@ pub fn open(app: &AppHandle, anchor: (i32, i32)) {
         let menu = app.state::<TrayMenu>();
         let mut inner = menu.0.lock().unwrap();
         inner.anchor = anchor;
+        inner.epoch = inner.epoch.wrapping_add(1);
         match inner.phase {
             Phase::Ready => false,
+            Phase::Closing { .. } => {
+                inner.phase = Phase::Closing { reopen: true };
+                return;
+            }
             Phase::Loading { .. } => {
                 inner.phase = Phase::Loading { pending: true };
                 return;
@@ -84,7 +101,32 @@ pub fn open(app: &AppHandle, anchor: (i32, i32)) {
 
 pub fn hide(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(LABEL) {
-        let _ = window.hide();
+        if window.hide().is_err() {
+            return;
+        }
+        let epoch = {
+            let menu = app.state::<TrayMenu>();
+            let mut inner = menu.0.lock().unwrap();
+            if !matches!(inner.phase, Phase::Ready) {
+                return;
+            }
+            inner.epoch = inner.epoch.wrapping_add(1);
+            inner.epoch
+        };
+        crate::after_window_idle(app, move |app| {
+            let Some(window) = app.get_webview_window(LABEL) else {
+                return;
+            };
+            if window.is_visible().unwrap_or(true)
+                || !app.state::<TrayMenu>().0.lock().unwrap().begin_release(epoch)
+            {
+                return;
+            }
+            if let Err(error) = window.destroy() {
+                log::warn!("释放托盘菜单失败: {error}");
+                set_phase(app, Phase::Ready);
+            }
+        });
     }
 }
 
@@ -144,7 +186,18 @@ fn spawn_window(app: &AppHandle) {
         let app = handle.clone();
         window.on_window_event(move |event| match event {
             WindowEvent::Focused(false) => hide(&app),
-            WindowEvent::Destroyed => set_phase(&app, Phase::Absent),
+            WindowEvent::Destroyed => {
+                let reopen = {
+                    let menu = app.state::<TrayMenu>();
+                    let mut inner = menu.0.lock().unwrap();
+                    let reopen = matches!(inner.phase, Phase::Closing { reopen: true });
+                    inner.phase = Phase::Absent;
+                    reopen.then_some(inner.anchor)
+                };
+                if let Some(anchor) = reopen {
+                    open(&app, anchor);
+                }
+            }
             _ => {}
         });
         let _ = handle.run_on_main_thread(move || {
@@ -270,6 +323,14 @@ pub fn tray_menu_pick(app: AppHandle, id: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_latest_idle_timer_can_close_a_ready_menu() {
+        let mut menu = Inner { phase: Phase::Ready, epoch: 3, ..Inner::default() };
+        assert!(!menu.begin_release(1));
+        assert!(menu.begin_release(3));
+        assert!(!menu.begin_release(3));
+    }
 
     const WORK: Rect = Rect {
         x: 0,

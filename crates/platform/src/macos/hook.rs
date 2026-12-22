@@ -674,6 +674,9 @@ fn handle_inner(st: &mut HookState, env: &impl Env, input: &Input) -> bool {
     }
 
     if matches!(kind, Kind::Move(_)) {
+        if st.phase == Phase::Idle && env.enabled() {
+            crate::report_pointer_activity(input.time, TX.get());
+        }
         track_hover(st, env, pt);
         // 边角滚轮手势不记录轨迹
         if st.phase == Phase::Idle || st.button.is_none() || st.left_click {
@@ -761,6 +764,7 @@ fn handle_inner(st: &mut HookState, env: &impl Env, input: &Input) -> bool {
         if env.trigger_mask() & btn.bit() == 0 && click_region.is_none() {
             return false;
         }
+        crate::report_pointer_activity(input.time, TX.get());
         begin(st, Some(btn), click_region, pt, input.time);
         return true;
     }

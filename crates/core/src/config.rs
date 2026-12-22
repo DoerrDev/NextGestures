@@ -325,6 +325,15 @@ pub struct LuaScript {
     pub code: String,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrailMode {
+    #[default]
+    Auto,
+    Resident,
+    Economy,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -338,6 +347,7 @@ pub struct Settings {
     pub match_threshold: f32,
     pub show_trail: bool,
     pub quiet_mode: bool,
+    pub trail_mode: TrailMode,
     pub menu_bar_only: bool,
     pub trail_color: String,
     pub trail_width: f32,
@@ -403,6 +413,7 @@ impl Default for Settings {
             match_threshold: 0.80,
             show_trail: true,
             quiet_mode: false,
+            trail_mode: TrailMode::default(),
             menu_bar_only: false,
             trail_color: "#4d4dff".into(),
             trail_width: 3.0,
@@ -1053,6 +1064,18 @@ fn arc(center: Point, r: f32, from_deg: f32, to_deg: f32, n: usize) -> Vec<Point
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn old_settings_use_auto_and_trail_modes_round_trip() {
+        use super::{Settings, TrailMode};
+        let mut settings: Settings = toml::from_str("").unwrap();
+        assert_eq!(settings.trail_mode, TrailMode::Auto);
+        for mode in [TrailMode::Auto, TrailMode::Resident, TrailMode::Economy] {
+            settings.trail_mode = mode;
+            let saved = toml::to_string(&settings).unwrap();
+            assert_eq!(toml::from_str::<Settings>(&saved).unwrap().trail_mode, mode);
+        }
+    }
+
     #[test]
     fn menu_bar_only_defaults_off_and_round_trips() {
         let mut settings: super::Settings = toml::from_str("").unwrap();

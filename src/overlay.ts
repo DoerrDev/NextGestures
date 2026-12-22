@@ -88,6 +88,7 @@ let raf = 0
  * 局部擦除则要保留并拷贝上一帧，所以仍整张清，只是空画布时跳过
  */
 let dirty = false
+let releaseCanvasTimer = 0
 let appliedFilter = ''
 let trailEndTimer = 0
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -179,7 +180,22 @@ function repaint(now = performance.now()) {
   const strokes = trails.visible(now, reduced)
   clearDirty()
   applyGlow(strokes[strokes.length - 1])
-  if (!strokes.length) return
+  if (!strokes.length) {
+    // 清空像素仍保留虚拟桌面大小的位图。CSS 保持满屏，下一笔由 resize 恢复分辨率。
+    if (!releaseCanvasTimer && canvas.width > 1) {
+      releaseCanvasTimer = window.setTimeout(() => {
+        releaseCanvasTimer = 0
+        if (trails.active || trails.fading.length) return
+        canvas.width = canvas.height = 1
+      }, 30_000)
+    }
+    return
+  }
+  if (releaseCanvasTimer) {
+    window.clearTimeout(releaseCanvasTimer)
+    releaseCanvasTimer = 0
+  }
+  if (!baseStyle.showTrail && !trails.fading.length) return
   resize()
   const dpr = window.devicePixelRatio || 1
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

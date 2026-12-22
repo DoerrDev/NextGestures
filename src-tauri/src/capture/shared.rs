@@ -15,7 +15,7 @@ use wv_core::{HSTRING, Interface, PCWSTR};
 
 thread_local! {
     /// Releasing our reference detaches the script's ArrayBuffer, so each window's buffer
-    /// stays alive (on the main thread, as COM objects are not Send) until its session ends.
+    /// stays alive (on the main thread, as COM objects are not Send) until the page confirms painting or the session ends.
     static LIVE: RefCell<Vec<(String, ICoreWebView2SharedBuffer)>> = const { RefCell::new(Vec::new()) };
 }
 

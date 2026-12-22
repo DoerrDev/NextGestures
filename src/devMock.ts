@@ -87,6 +87,7 @@ const config: Config = hooks?.build?.({ g, hk, edge, btn }) ?? {
     match_threshold: 0.8,
     show_trail: true,
     quiet_mode: false,
+    trail_mode: 'auto',
     menu_bar_only: false,
     trail_color: '#2f6fec',
     trail_width: 4,

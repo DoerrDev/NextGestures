@@ -38,6 +38,16 @@ use tauri::{App, AppHandle, Emitter, Manager, RunEvent, WindowEvent, Wry};
 use gesture_platform::hotkey;
 use state::AppState;
 
+/// Recheck for reuse on the main thread before destroying idle windows.
+fn after_window_idle(app: &AppHandle, cleanup: impl FnOnce(&AppHandle) + Send + 'static) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        let owner = app.clone();
+        let _ = app.run_on_main_thread(move || cleanup(&owner));
+    });
+}
+
 struct TrayToggles {
     open: MenuItem<Wry>,
     quit: MenuItem<Wry>,
@@ -62,6 +72,7 @@ pub fn set_enabled(app: &AppHandle, on: bool) {
             i18n::t("toast.toggleFailed").to_string()
         }
     };
+    overlay::sync_mode(app);
     let paused = state.paused();
     if let Some(toggles) = app.try_state::<TrayToggles>() {
         let _ = toggles.pause.set_checked(paused);
@@ -283,8 +294,7 @@ fn main() {
             let handle = app.handle().clone();
             hotkey::start(move |chord| dispatch_shortcut(&handle, chord));
             app.state::<AppState>().init_shortcuts()?;
-            overlay::prewarm(app.handle());
-            capture::prewarm(app.handle());
+            overlay::sync_mode(app.handle());
             if !tray_only {
                 settings_window::show(app.handle());
             }

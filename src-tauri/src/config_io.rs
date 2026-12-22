@@ -267,6 +267,7 @@ pub fn import_config(
             Ok(())
         })
         .map_err(err)?;
+    crate::overlay::sync_mode(&app);
     let _ = crate::overlay::apply_z_order(&app);
     #[cfg(target_os = "macos")]
     if was_menu_bar_only != state.config.read().unwrap().settings.menu_bar_only {

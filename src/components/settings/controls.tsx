@@ -111,7 +111,7 @@ export function ColorField({ id, value, onChange }: { id: string; value: string;
     }
   }
   return (
-    <div className="sp-color">
+    <div className="sp-color" data-keep-window={draft !== null && draft !== value}>
       <span className="sp-color-box">
         <label className="sp-chip" style={{ background: valid ? value : 'transparent' }} title={value}>
           <input type="color" value={valid ? value : '#6fc2ff'} onChange={(e) => onChange(e.target.value)} />

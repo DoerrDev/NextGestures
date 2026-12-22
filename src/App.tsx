@@ -132,7 +132,7 @@ export function App() {
   const pendingMutations = useRef(0)
   const aiHasDraft = useRef(false)
   const editorOpen = useRef(false)
-  editorOpen.current = !!(editing || profileOpen || page === 'settings' || page === 'help' || confirmRemove || versionOpen || ioTab || tutorial)
+  editorOpen.current = !!(editing || profileOpen || confirmRemove || versionOpen || ioTab || tutorial)
   const protectAiDraft = useCallback((protectedDraft: boolean) => {
     aiHasDraft.current = protectedDraft
   }, [])
@@ -144,13 +144,25 @@ export function App() {
 
   // 托盘关闭时保留打开的编辑面板、未保存的草稿和进行中的保存操作。
   useEffect(() => {
-    const off = listen<number>('settings:release-requested', ({ payload }) => {
-      if (editorOpen.current || aiHasDraft.current || pendingMutations.current || document.querySelector('dialog[open]')) {
+    let timer: number | undefined
+    const release = (token: number, retries = 20) => {
+      if (editorOpen.current || dirtyRef.current || aiHasDraft.current ||
+          document.querySelector('dialog[open], [data-keep-window="true"]')) return
+      // 等待防抖写入和异步保存。重新打开后后端会拒绝旧的关闭令牌。
+      if (pendingMutations.current || document.querySelector('[data-saving="true"]')) {
+        if (retries > 0) timer = window.setTimeout(() => release(token, retries - 1), 500)
         return
       }
-      void api.releaseSettings(payload).catch((error) => console.error('释放设置页面失败', error))
+      void api.releaseSettings(token).catch((error) => console.error('释放设置页面失败', error))
+    }
+    const off = listen<number>('settings:release-requested', ({ payload }) => {
+      window.clearTimeout(timer)
+      release(payload)
     })
-    return () => void off.then((unlisten) => unlisten())
+    return () => {
+      window.clearTimeout(timer)
+      void off.then((unlisten) => unlisten())
+    }
   }, [])
 
   useEffect(() => {
@@ -388,8 +400,10 @@ export function App() {
       try {
         await fn()
         await reload()
+        return true
       } catch (e) {
         flash(String(e))
+        return false
       }
     })
 
@@ -455,7 +469,7 @@ export function App() {
     })
 
   const saveSettings = (settings: Settings) =>
-    void guard(async () => {
+    guard(async () => {
       await api.saveSettings(withPresets(settings))
     })
 

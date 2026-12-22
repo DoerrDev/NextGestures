@@ -66,7 +66,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { id: 'trigger', label: 'tabTrigger', desc: 'setDescTrigger', icon: MousePointer2, group: 'setGroupGesture', keys: ['triggerButtons', 'setMove', 'setMatch'] },
   { id: 'trail', label: 'tabTrail', desc: 'setDescTrail', icon: Spline, group: 'setGroupGesture',
-    keys: ['setQuiet', 'showTrail', 'trailBrush', 'trailAccent', 'waveTitle', 'waveAmplitude', 'waveLength', 'waveSpeed', 'trailLifetime', 'trailColor', 'missColor', 'trailWidth', 'glowColor', 'glowBlur'] },
+    keys: ['setQuiet', 'showTrail', 'trailMode', 'trailAuto', 'trailResident', 'trailEconomy', 'trailBrush', 'trailAccent', 'waveTitle', 'waveAmplitude', 'waveLength', 'waveSpeed', 'trailLifetime', 'trailColor', 'missColor', 'trailWidth', 'glowColor', 'glowBlur'] },
   { id: 'hint', label: 'tabHint', desc: 'setDescHint', icon: MessageSquareText, group: 'setGroupGesture',
     keys: ['setHintTopmost', 'setFontSize', 'hintColor', 'setHintX', 'setHintY'] },
   { id: 'look', label: 'setTabLook', desc: 'setDescLook', icon: Shirt, group: 'setGroupPersonal',
@@ -86,7 +86,7 @@ const sameService = (a: AiService, b: AiService) => a.base_url === b.base_url &&
 const DEFAULTS: Partial<Record<SettingsTab, Partial<Settings>>> = {
   screenshot: { screenshot: defaults },
   trigger: { trigger_buttons: ['Right', 'Middle'], move_threshold: 20, match_threshold: 0.8 },
-  trail: { show_trail: true, quiet_mode: false, trail_color: '#4d4dff', trail_width: 3, glow_color: '#00caf2', glow_blur: 8, miss_color: '#a1a1a1' },
+  trail: { show_trail: true, quiet_mode: false, trail_mode: 'auto', trail_color: '#4d4dff', trail_width: 3, glow_color: '#00caf2', glow_blur: 8, miss_color: '#a1a1a1' },
   hint: { gesture_hint_font_size: 18, gesture_hint_color: '#ffffff', gesture_hint_offset_x: 0, gesture_hint_offset_y: 0, gesture_hint_topmost: true },
   general: { toggle_hotkey: [], ...(isMac ? { menu_bar_only: false } : {}) },
 }
@@ -107,7 +107,7 @@ interface Props {
   configPath: string
   /** 打开时直接显示的页签（从 AI 页或帮助页跳过来时）；不传则用上次停留的页签 */
   initialTab?: SettingsTab
-  onSave: (settings: Settings) => void
+  onSave: (settings: Settings) => Promise<boolean>
   /** AI 模型点保存才提交，失败时抛回由页面内联显示 */
   onSaveAi: (patch: Partial<AiSettings>) => Promise<void>
   /** AI 模型有未保存的修改时为 true，离开设置页前由外层确认 */
@@ -125,6 +125,7 @@ interface Props {
 export function SettingsPage(props: Props) {
   const { initial, onSave, skins, onToast, onDirtyChange } = props
   const [s, setS] = useState<Settings>(initial)
+  const [saveState, setSaveState] = useState<'idle' | 'pending' | 'blocked'>('idle')
   const [tab, setTabState] = useState<SettingsTab>(() => props.initialTab ?? storedTab())
   // AI 模型的草稿放在这里，切换页签不会丢
   const [service, setService] = useState<AiService>(() => serviceOf(initial.ai))
@@ -161,10 +162,15 @@ export function SettingsPage(props: Props) {
       v.trail_width >= 1 && v.trail_width <= 16 &&
       v.glow_blur >= 0 && v.glow_blur <= 40 &&
       v.gesture_hint_font_size >= 12 && v.gesture_hint_font_size <= 48
-    if (!ok) return
+    if (!ok) {
+      setSaveState('blocked')
+      return
+    }
     dirty.current = false
     const { language: _language, api_base: _apiBase, ai: _ai, lua_scripts: _scripts, ...own } = v
-    onSaveRef.current({ ...initialRef.current, ...own })
+    void onSaveRef.current({ ...initialRef.current, ...own }).then(ok => {
+      if (latest.current === v) setSaveState(ok ? 'idle' : 'blocked')
+    })
   }
 
   // 参数变化后自动保存（防抖）
@@ -172,6 +178,7 @@ export function SettingsPage(props: Props) {
     if (latest.current === s) return
     latest.current = s
     dirty.current = true
+    setSaveState('pending')
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(flush, 400)
   }, [s])
@@ -328,6 +335,16 @@ export function SettingsPage(props: Props) {
             </Row>
             <Row icon={Eye} label={t('showTrail')} desc={s.quiet_mode ? t('setShowTrailDesc') : undefined}>
               <Switch on={s.show_trail && !s.quiet_mode} disabled={s.quiet_mode} onChange={(v) => set('show_trail', v)} label={t('showTrail')} />
+            </Row>
+            <Row icon={PlugZap} label={t('trailMode')} htmlFor="s-trail-mode"
+              desc={s.quiet_mode ? t('setShowTrailDesc') : s.trail_mode === 'resident' ? t('trailResidentDesc')
+                : s.trail_mode === 'economy' ? t('trailEconomyDesc') : t('trailAutoDesc')}>
+              <select id="s-trail-mode" className="sp-brush" value={s.trail_mode} disabled={s.quiet_mode}
+                onChange={e => set('trail_mode', e.target.value as Settings['trail_mode'])}>
+                <option value="auto">{t('trailAuto')}</option>
+                <option value="resident">{t('trailResident')}</option>
+                <option value="economy">{t('trailEconomy')}</option>
+              </select>
             </Row>
           </Group>
           <Group title={t('setSecStyle')}>
@@ -571,7 +588,8 @@ export function SettingsPage(props: Props) {
   const canReset = tab === 'look' || !!DEFAULTS[tab]
 
   return (
-    <div className="sp">
+    <div className="sp" data-saving={saveState === 'pending' || latest.current !== s}
+      data-keep-window={saveState === 'blocked' || serviceDirty || serviceBusy || checking}>
       <aside className="sp-tabs">
         <h2>{t('settings')}</h2>
         <label className="sp-search">

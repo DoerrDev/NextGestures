@@ -249,7 +249,7 @@ export function HelpPane({ ai, unread, feedback, nickname, onNickname, onAiServi
   )
 
   return (
-    <section className="ha">
+    <section className="ha" data-keep-window={page === 'author' || busy || !!input || !!attachment || !!draft}>
       <div className="ha-head">
         {page !== 'home' && <button type="button" className="btn-outline" disabled={busy} onClick={() => {
           setPage('home')

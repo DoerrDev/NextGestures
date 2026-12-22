@@ -4,6 +4,8 @@ use gesture_core::{Region, TriggerButton, WheelDir};
 
 #[derive(Debug)]
 pub enum HookEvent {
+    /// A rate-limited wake signal. Never carries cursor positions.
+    PointerActivity,
     /// 移动超过阈值，正式进入手势态
     Start { id: u32, button: Option<TriggerButton>, region: Option<Region>, point: (i32, i32) },
     Move { point: (i32, i32) },

@@ -2,6 +2,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
+use gesture_core::config::TrailMode;
 use gesture_platform::capture::Rect;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
@@ -12,6 +13,7 @@ use crate::i18n;
 use crate::state::AppState;
 
 pub const LABEL: &str = "overlay";
+const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_PENDING_EVENTS: usize = 4096;
 /// 唤醒、亮屏、解锁会接连到来，合并成一次重建
@@ -46,6 +48,7 @@ struct Lifecycle {
     generation: u32,
     pending: Vec<Pending>,
     preview_open: bool,
+    stroke_active: bool,
     timer_running: bool,
     /// 窗口需要在空闲时重建
     stale: bool,
@@ -53,6 +56,9 @@ struct Lifecycle {
     /// 本次销毁后立即重新预热
     reopen: bool,
     last_event: Option<Instant>,
+    mode: TrailMode,
+    // Keep this separate from last_event: pointer movement must not block macOS wake recovery.
+    last_pointer: Option<Instant>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -81,6 +87,43 @@ impl Lifecycle {
         self.generation
     }
 
+    fn warm(&mut self) -> Option<u32> {
+        match self.phase {
+            Phase::Absent => Some(self.start_loading()),
+            Phase::Closing => {
+                self.reopen = true;
+                None
+            }
+            Phase::Loading { .. } | Phase::Ready => None,
+        }
+    }
+
+    fn pointer_activity(&mut self, now: Instant) -> Option<u32> {
+        if self.mode != TrailMode::Auto {
+            return None;
+        }
+        self.last_pointer = Some(now);
+        self.warm()
+    }
+
+    // One timer per ready window. Old callbacks must never retire its replacement.
+    fn idle_step(&mut self, generation: u32, now: Instant) -> Idle {
+        if self.generation != generation || !matches!(self.phase, Phase::Ready) {
+            return Idle::Stop;
+        }
+        if self.mode == TrailMode::Resident || self.preview_open || self.stroke_active {
+            return Idle::Wait(IDLE_TIMEOUT);
+        }
+        if let Some(at) = self.last_event.max(self.last_pointer) {
+            let remaining = IDLE_TIMEOUT.saturating_sub(now.saturating_duration_since(at));
+            if !remaining.is_zero() {
+                return Idle::Wait(remaining);
+            }
+        }
+        self.phase = Phase::Closing;
+        Idle::Release
+    }
+
     fn refresh_step(&mut self, now: Instant) -> Refresh {
         if !self.stale {
             return Refresh::Done;
@@ -94,6 +137,7 @@ impl Lifecycle {
             Phase::Loading { .. } => Refresh::Wait,
             Phase::Ready => {
                 let busy = self.preview_open
+                    || self.stroke_active
                     || self
                         .last_event
                         .is_some_and(|at| now.saturating_duration_since(at) < REFRESH_IDLE);
@@ -152,17 +196,37 @@ fn arm_refresh(app: &AppHandle) {
     });
 }
 
-/// 设置页仍按需创建，轨迹层随后台启动预热，避免第一笔等待 WebView2。
-pub fn prewarm(app: &AppHandle) {
-    let generation = {
-        let overlay = app.state::<Overlay>();
-        let mut state = overlay.0.lock().unwrap();
-        if !matches!(state.phase, Phase::Absent) {
-            return;
+/// Apply changes immediately, including activation after pause and config import.
+pub fn sync_mode(app: &AppHandle) {
+    let app_state = app.state::<AppState>();
+    let mode = {
+        let cfg = app_state.config.read().unwrap();
+        if app_state.paused() || cfg.settings.quiet_mode {
+            TrailMode::Economy
+        } else {
+            cfg.settings.trail_mode
         }
-        state.start_loading()
     };
-    request_create(app, generation);
+    let overlay = app.state::<Overlay>();
+    let generation = {
+        let mut state = overlay.0.lock().unwrap();
+        if state.mode != mode {
+            state.last_pointer = None;
+            state.mode = mode;
+        }
+        if mode != TrailMode::Economy { state.warm() } else { None }
+    };
+    if let Some(generation) = generation {
+        request_create(app, generation);
+    }
+}
+
+pub fn pointer_activity(app: &AppHandle) {
+    let overlay = app.state::<Overlay>();
+    let generation = overlay.0.lock().unwrap().pointer_activity(Instant::now());
+    if let Some(generation) = generation {
+        request_create(app, generation);
+    }
 }
 
 /// 启动事件会按需创建窗口，后续事件只向现有或已排队创建的窗口发送。
@@ -185,6 +249,8 @@ pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clon
             return false;
         }
         match event {
+            "trail:begin" => state.stroke_active = true,
+            "trail:end" => state.stroke_active = false,
             "gesture:hint-preview" => state.preview_open = true,
             "gesture:hint-preview:hide" => state.preview_open = false,
             _ => {}
@@ -367,9 +433,37 @@ fn show_when_ready(app: &AppHandle, generation: u32) {
         return;
     }
     state.phase = Phase::Ready;
+    state.last_event = Some(Instant::now());
     gesture_platform::diagnostics::record(gesture_platform::diagnostics::Event::OverlayReady);
     let pending = std::mem::take(&mut state.pending);
     let _ = app.emit_to(LABEL, "overlay:replay", &pending);
+    drop(state);
+    arm_idle(app, generation, IDLE_TIMEOUT);
+}
+
+#[derive(Debug, PartialEq)]
+enum Idle {
+    Stop,
+    Wait(Duration),
+    Release,
+}
+
+fn arm_idle(app: &AppHandle, generation: u32, delay: Duration) {
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(delay).await;
+        let app = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            let overlay = app.state::<Overlay>();
+            let step = overlay.0.lock().unwrap().idle_step(generation, Instant::now());
+            match step {
+                Idle::Stop => {}
+                Idle::Wait(remaining) => arm_idle(&app, generation, remaining),
+                // New events during destruction are replayed by on_destroyed.
+                Idle::Release => destroy_window(&app),
+            }
+        });
+    });
 }
 
 fn arm_load_timeout(app: &AppHandle) {
@@ -394,6 +488,7 @@ fn arm_load_timeout(app: &AppHandle) {
             let expired = state.deadline().is_some_and(|at| at <= Instant::now());
             if expired {
                 state.phase = Phase::Closing;
+                state.stroke_active = false;
                 state.pending = Vec::new();
                 state.preview_open = false;
             }
@@ -412,6 +507,7 @@ fn close(app: &AppHandle) {
     {
         let mut state = overlay.0.lock().unwrap();
         state.phase = Phase::Closing;
+        state.stroke_active = false;
         state.pending = Vec::new();
         state.preview_open = false;
     }
@@ -438,6 +534,7 @@ pub fn on_destroyed(app: &AppHandle) {
         state.phase = Phase::Absent;
         let reopen = std::mem::take(&mut state.reopen);
         if state.pending.is_empty() && !reopen {
+            state.stroke_active = false;
             state.preview_open = false;
             None
         } else {
@@ -635,6 +732,133 @@ fn raise(_win: &tauri::WebviewWindow, _on_top: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // npm run build, then cargo test -p next-gestures --features tauri/custom-protocol
+    // overlay_idle_smoke -- --ignored --nocapture
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires an interactive Windows desktop and built frontend"]
+    fn overlay_idle_smoke() {
+        let mut context = tauri::generate_context!();
+        context.config_mut().identifier = "com.nextgestures.overlay-smoke".into();
+        context.config_mut().build.dev_url = None;
+        let app = tauri::Builder::default()
+            .any_thread()
+            .manage(Overlay::default())
+            .invoke_handler(tauri::generate_handler![overlay_ready])
+            .setup(|app| {
+                let handle = app.handle().clone();
+                pointer_activity(&handle);
+                std::thread::spawn(move || {
+                    let start = Instant::now();
+                    let mut step = 0;
+                    while start.elapsed() < IDLE_TIMEOUT + Duration::from_secs(50) {
+                        std::thread::sleep(Duration::from_millis(200));
+                        let overlay = handle.state::<Overlay>();
+                        let state = overlay.0.lock().unwrap();
+                        match (step, &state.phase) {
+                            (0, Phase::Ready) => {
+                                eprintln!("ready {:?} pid={}", start.elapsed(), std::process::id());
+                                step = 1;
+                            }
+                            (1, Phase::Absent) => {
+                                drop(state);
+                                eprintln!("released {:?}", start.elapsed());
+                                if start.elapsed() < IDLE_TIMEOUT {
+                                    break;
+                                }
+                                std::thread::sleep(Duration::from_secs(10));
+                                pointer_activity(&handle);
+                                step = 2;
+                            }
+                            (2, Phase::Ready) if state.generation == 2 => {
+                                drop(state);
+                                let gesture = Instant::now();
+                                // Simulate the first gesture after the pointer woke the overlay.
+                                emit(&handle, "trail:begin", serde_json::json!({
+                                    "origin": [0, 0], "show_trail": false, "id": 1,
+                                    "width": 3, "color": "#ffffff", "hint_font_size": 18
+                                }));
+                                emit(&handle, "trail:end", ());
+                                let state = overlay.0.lock().unwrap();
+                                if !state.pending.is_empty() || state.generation != 2 {
+                                    break;
+                                }
+                                drop(state);
+                                eprintln!("reopened {:?}, dispatch {:?}", start.elapsed(), gesture.elapsed());
+                                handle.exit(0);
+                                return;
+                            }
+                            _ => {}
+                        }
+                    }
+                    handle.exit(1);
+                });
+                Ok(())
+            })
+            .build(context)
+            .unwrap();
+        let code = app.run_return(|app, event| match event {
+            tauri::RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+            tauri::RunEvent::WindowEvent {
+                label, event: tauri::WindowEvent::Destroyed, ..
+            } if label == LABEL => on_destroyed(app),
+            _ => {}
+        });
+        assert_eq!(code, 0);
+    }
+
+    #[test]
+    fn auto_wakes_once_and_keeps_active_pointer_warm_without_delaying_refresh() {
+        let mut state = Lifecycle::default();
+        let now = Instant::now();
+        assert_eq!(state.pointer_activity(now), Some(1));
+        assert_eq!(state.pointer_activity(now), None);
+        state.phase = Phase::Ready;
+        state.last_event = Some(now);
+        let later = now + IDLE_TIMEOUT;
+        assert_eq!(state.pointer_activity(later), None);
+        assert_eq!(state.idle_step(1, later), Idle::Wait(IDLE_TIMEOUT));
+        state.stale = true;
+        assert_eq!(state.refresh_step(later), Refresh::Rebuild);
+    }
+
+    #[test]
+    fn modes_control_release_and_wake_during_close() {
+        let now = Instant::now();
+        let mut state = Lifecycle { mode: TrailMode::Resident, phase: Phase::Ready, ..Default::default() };
+        assert_eq!(state.idle_step(0, now), Idle::Wait(IDLE_TIMEOUT));
+        state.mode = TrailMode::Economy;
+        assert_eq!(state.idle_step(0, now), Idle::Release);
+        assert_eq!(state.pointer_activity(now), None);
+        assert!(!state.reopen);
+        state.mode = TrailMode::Auto;
+        assert_eq!(state.pointer_activity(now), None);
+        assert!(state.reopen);
+    }
+
+    #[test]
+    fn idle_timer_respects_new_events_and_replacements() {
+        let now = Instant::now();
+        let mut state = Lifecycle {
+            phase: Phase::Ready,
+            generation: 2,
+            last_event: Some(now),
+            ..Default::default()
+        };
+        assert_eq!(state.idle_step(2, now), Idle::Wait(IDLE_TIMEOUT));
+        let later = now + IDLE_TIMEOUT;
+        assert_eq!(state.idle_step(1, later), Idle::Stop);
+        state.stroke_active = true;
+        assert_eq!(state.idle_step(2, later), Idle::Wait(IDLE_TIMEOUT));
+        state.stroke_active = false;
+        state.preview_open = true;
+        assert_eq!(state.idle_step(2, later), Idle::Wait(IDLE_TIMEOUT));
+        state.preview_open = false;
+        assert_eq!(state.idle_step(2, later), Idle::Release);
+        assert!(!state.reopen && matches!(state.phase, Phase::Closing));
+        assert_eq!(state.idle_step(2, later), Idle::Stop);
+    }
 
     #[test]
     fn refresh_waits_for_idle_then_rebuilds_once() {

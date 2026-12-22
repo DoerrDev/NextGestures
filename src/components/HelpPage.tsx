@@ -44,7 +44,7 @@ export function HelpPage({ settings, onSaveSettings, unread, feedback, onAiServi
   }
 
   return (
-    <div className="help-page">
+    <div className="help-page" data-keep-window={nickname !== settings.feedback_nickname}>
       <div className="help-tutorial">
         <GraduationCap size={20} strokeWidth={1.8} />
         <div>

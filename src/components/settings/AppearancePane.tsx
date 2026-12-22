@@ -307,7 +307,7 @@ export function AppearancePane({ skins, onToast }: { skins: SkinsState; onToast:
         </Row>
       </Group>
 
-      <section className="sp-ai">
+      <section className="sp-ai" data-keep-window={!!style || !!confirmId}>
         <div className="sp-ai-head">
           <Sparkles size={16} strokeWidth={2} />
           <b>{t('setAiTitle')}</b>

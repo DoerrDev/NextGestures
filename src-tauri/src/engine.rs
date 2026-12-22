@@ -270,6 +270,7 @@ fn run(app: AppHandle, rx: Receiver<HookEvent>) {
             trail.flush(&app);
         }
         match ev {
+            HookEvent::PointerActivity => overlay::pointer_activity(&app),
             HookEvent::PassThroughClick { button } => input::click(button),
             HookEvent::PassThroughPress { button } => input::press(button),
             HookEvent::EdgeHover { region } => {
@@ -980,6 +981,7 @@ pub fn spawn_config_watcher(app: AppHandle) {
                 match state.reload_if_changed() {
                     Ok(true) => {
                         log::info!("检测到配置变更，已重新加载");
+                        overlay::sync_mode(&app);
                         let _ = app.emit("config:changed", ());
                     }
                     Ok(false) => {}

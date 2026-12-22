@@ -45,7 +45,20 @@ struct Display {
     /// Label of the selection window serving this display.
     label: String,
     frame: Option<Arc<Frame>>,
+    // The page owns the frozen image after painting it, even after we drop the pixels.
+    painted: bool,
     ready: bool,
+}
+
+impl Display {
+    // Called on the UI thread after putImageData has synchronously copied the frame.
+    fn release_painted_frame(&mut self) {
+        if self.frame.take().is_some() {
+            self.painted = true;
+            #[cfg(windows)]
+            shared::release(&self.label);
+        }
+    }
 }
 
 struct Session {
@@ -73,6 +86,7 @@ struct Slot {
 pub struct Capture {
     session: Mutex<Option<Session>>,
     pool: Mutex<Vec<Slot>>,
+    last_session: AtomicU32,
 }
 
 static NEXT: AtomicU32 = AtomicU32::new(1);
@@ -101,58 +115,24 @@ fn build_window(app: &AppHandle, label: &str, monitor: Monitor) -> Result<Webvie
     Ok(window)
 }
 
-/// Loads one idle selection window per display in the background.
-pub fn prewarm(app: &AppHandle) {
-    let handle = app.clone();
-    std::thread::spawn(move || {
-        let owner = handle.clone();
-        let result = native_window::on_main(&handle, move || {
-            let monitors = capture::monitors()?;
-            let state = owner.state::<Capture>();
-            let (create, stale) = {
-                let mut pool = state.pool.lock().unwrap();
-                let stale: Vec<String> = pool
-                    .iter()
-                    .filter(|slot| slot.idle && !monitors.contains(&slot.monitor))
-                    .map(|slot| slot.label.clone())
-                    .collect();
-                pool.retain(|slot| !stale.contains(&slot.label));
-                let create: Vec<(String, Monitor)> = monitors
-                    .iter()
-                    .filter(|monitor| !pool.iter().any(|slot| slot.monitor == **monitor))
-                    .map(|monitor| (new_label(), *monitor))
-                    .collect();
-                for (label, monitor) in &create {
-                    pool.push(Slot {
-                        label: label.clone(),
-                        monitor: *monitor,
-                        idle: false,
-                    });
-                }
-                (create, stale)
-            };
-            for label in stale {
-                if let Some(window) = owner.get_webview_window(&label) {
-                    let _destroy = window.destroy();
-                    trace!("destroy stale {} ok={}", window.label(), _destroy.is_ok());
-                }
-            }
-            for (label, monitor) in create {
-                if let Err(error) = build_window(&owner, &label, monitor) {
-                    state
-                        .pool
-                        .lock()
-                        .unwrap()
-                        .retain(|slot| slot.label != label);
-                    return Err(error);
-                }
-            }
-            Ok(())
-        });
-        if let Err(error) = result {
-            log::warn!("预热截图窗口失败: {error:#}");
+fn release_pool(app: &AppHandle, id: u32) {
+    let state = app.state::<Capture>();
+    let slots = {
+        let current = state.session.lock().unwrap();
+        // A newer session may already have returned these windows to the pool.
+        if current.is_some() || state.last_session.load(Ordering::Relaxed) != id {
+            return;
         }
-    });
+        std::mem::take(&mut *state.pool.lock().unwrap())
+    };
+    // Destroyed events also acquire the session and pool locks.
+    for slot in slots {
+        if let Some(window) = app.get_webview_window(&slot.label)
+            && let Err(error) = window.destroy()
+        {
+            log::warn!("Could not release capture window: {error}");
+        }
+    }
 }
 
 pub fn screenshot(app: AppHandle) {
@@ -199,6 +179,7 @@ fn spawn(app: AppHandle, mode: Mode, released: bool) -> Option<u32> {
             return None;
         }
         trace!("sid={id} create screenshot={} wait_shortcut={}", mode == Mode::Screenshot, !released);
+        state.last_session.store(id, Ordering::Relaxed);
         *current = Some(Session {
             id,
             mode,
@@ -365,6 +346,7 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
                     monitor: *monitor,
                     label,
                     frame,
+                    painted: false,
                     ready: false,
                 });
             }
@@ -473,10 +455,8 @@ fn finish(app: &AppHandle, id: u32, reason: &str) -> Option<Mode> {
             }
         });
     }
-    let mut monitors_changed = false;
     for display in active.displays {
         let Some(window) = app.get_webview_window(&display.label) else {
-            monitors_changed = true;
             continue;
         };
         let _hidden = window.hide();
@@ -502,12 +482,9 @@ fn finish(app: &AppHandle, id: u32, reason: &str) -> Option<Mode> {
                 .retain(|slot| slot.label != display.label);
             let _destroy = window.destroy();
             trace!("destroy {} ok={}", window.label(), _destroy.is_ok());
-            monitors_changed = true;
         }
     }
-    if monitors_changed {
-        prewarm(app);
-    }
+    crate::after_window_idle(app, move |app| release_pool(app, id));
     trace!("sid={id} cleanup complete");
     match active.mode {
         Mode::Screenshot => grab::ended(app, grab::Kind::Image),
@@ -778,12 +755,13 @@ pub async fn capture_ready(window: WebviewWindow) -> Result<(), String> {
                 .as_mut()
                 .filter(|active| active.id == id)
                 .context(i18n::t("b.cap.selClosed"))?;
-            active
+            let display = active
                 .displays
                 .iter_mut()
                 .find(|d| d.monitor.id == index)
-                .context(i18n::t("b.cap.monitorGone"))?
-                .ready = true;
+                .context(i18n::t("b.cap.monitorGone"))?;
+            display.ready = true;
+            display.release_painted_frame();
         }
         try_show(&owner, id)
     })
@@ -900,7 +878,7 @@ pub async fn capture_live_frame(
             .filter(|s| s.id == id && s.editing.is_none())
             .and_then(|s| s.displays.iter_mut().find(|d| d.monitor == monitor))
             .context(i18n::t("b.cap.selClosed"))?;
-        ensure!(display.frame.is_none(), i18n::t("b.cap.editStarted"));
+        ensure!(!display.painted && display.frame.is_none(), i18n::t("b.cap.editStarted"));
         display.frame = Some(Arc::new(frame));
         trace!("sid={id} live frame display={index}");
         Ok(crate::image_io::url(&format!("frame/{id}/{index}")))
@@ -922,6 +900,10 @@ pub fn capture_stage(
             .as_mut()
             .filter(|s| s.id == id && s.editing.is_none())
             .context(i18n::t("b.cap.editStarted"))?;
+        // Live mode only freezes on selection. The page has painted it before staging.
+        if let Some(display) = active.displays.iter_mut().find(|d| d.monitor.id == area.monitor.id) {
+            display.release_painted_frame();
+        }
         active.editing = Some(area.monitor.id);
         for display in &active.displays {
             if display.monitor.id != area.monitor.id {

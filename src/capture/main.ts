@@ -61,7 +61,7 @@ interface WebView2Bridge {
 
 // WebView2 can hand the frame over through shared memory, which skips the slow
 // custom-protocol copy. Other platforms, or failures, fall back to fetching frame_url.
-async function loadFrame(url: string): Promise<ImageData> {
+async function paintFrame(url: string, paint: (image: ImageData) => void): Promise<void> {
   const bridge = (window as unknown as { chrome?: { webview?: WebView2Bridge } }).chrome?.webview
   if (bridge) {
     type Received = { buffer: ArrayBuffer; w: number; h: number }
@@ -86,10 +86,13 @@ async function loadFrame(url: string): Promise<ImageData> {
         const got = await received
         if (got) {
           const { buffer, w, h } = got
-          // Copy out so the shared mapping can be released right away.
-          const image = new ImageData(new Uint8ClampedArray(buffer).slice(), w, h)
-          bridge.releaseBuffer(buffer)
-          return image
+          // putImageData copies synchronously. Avoid another full-monitor RGBA allocation.
+          try {
+            paint(new ImageData(new Uint8ClampedArray(buffer), w, h))
+          } finally {
+            bridge.releaseBuffer(buffer)
+          }
+          return
         }
       }
     } catch (error) {
@@ -98,7 +101,7 @@ async function loadFrame(url: string): Promise<ImageData> {
       bridge.removeEventListener('sharedbufferreceived', listener!)
     }
   }
-  return fetchImage(url)
+  paint(await fetchImage(url))
 }
 
 async function run() {
@@ -115,11 +118,12 @@ async function run() {
     ctx.setTransform(pixelX, 0, 0, pixelY, 0, 0)
   }
   async function freeze(url: string) {
-    const frozen = await loadFrame(url)
-    setScale(frozen.width, frozen.height)
-    base.width = frozen.width
-    base.height = frozen.height
-    base.getContext('2d')!.putImageData(frozen, 0, 0)
+    await paintFrame(url, frozen => {
+      setScale(frozen.width, frozen.height)
+      base.width = frozen.width
+      base.height = frozen.height
+      base.getContext('2d')!.putImageData(frozen, 0, 0)
+    })
   }
   if (frame_url) await freeze(frame_url)
   else setScale(Math.round(bounds.w * pixelX), Math.round(bounds.h * pixelY))

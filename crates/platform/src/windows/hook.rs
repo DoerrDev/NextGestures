@@ -442,6 +442,9 @@ fn handle_with_native_input(
     }
 
     if msg == WM_MOUSEMOVE {
+        if st.phase == Phase::Idle && ENABLED.load(Relaxed) {
+            crate::report_pointer_activity(ms.time, TX.get());
+        }
         track_hover(st, pt);
         // 边角滚轮手势不记录轨迹
         if st.phase == Phase::Idle || st.button.is_none() || st.left_click {
@@ -523,6 +526,7 @@ fn handle_with_native_input(
         if TRIGGER_MASK.load(Relaxed) & btn.bit() == 0 && click_region.is_none() {
             return false;
         }
+        crate::report_pointer_activity(ms.time, TX.get());
         begin(st, Some(btn), click_region, pt, ms.time);
         return true;
     }

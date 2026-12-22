@@ -96,6 +96,7 @@ pub fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings)
         Ok(())
     })?;
     // 「触发提示置顶」立即生效，不必等下一次手势
+    crate::overlay::sync_mode(&app);
     let _ = crate::overlay::apply_z_order(&app);
     #[cfg(target_os = "macos")]
     if was_menu_bar_only != state.config.read().unwrap().settings.menu_bar_only {

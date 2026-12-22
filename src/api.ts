@@ -78,6 +78,7 @@ export interface Settings {
   match_threshold: number
   show_trail: boolean
   quiet_mode: boolean
+  trail_mode: 'auto' | 'resident' | 'economy'
   menu_bar_only: boolean
   trail_color: string
   trail_width: number
