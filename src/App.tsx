@@ -35,6 +35,7 @@ import { GesturePane, type PaneConflict } from './components/GesturePane'
 import { ProfileDialog } from './components/ProfileDialog'
 import { PermissionBanner } from './components/PermissionBanner'
 import { HelpPage } from './components/HelpPage'
+import { ReplyNotice } from './components/ReplyNotice'
 import { CoachTour } from './components/onboarding/CoachTour'
 import { parseProgress, type ObProgress } from './components/onboarding/common'
 import { SettingsPage, type SettingsTab } from './components/settings/SettingsPage'
@@ -300,6 +301,22 @@ export function App() {
     if (dirtyRef.current) setPendingNav(() => fn)
     else fn()
   }, [])
+
+  /** 每次要求打开「直接联系作者」时加一 */
+  const [feedbackOpen, setFeedbackOpen] = useState(0)
+  const openFeedback = useCallback(() => guardNav(() => {
+    setFeedbackOpen((n) => n + 1)
+    setEditing(null)
+    setPage('help')
+  }), [guardNav])
+  useEffect(() => { if (page !== 'help') setFeedbackOpen(0) }, [page])
+  // 点系统通知进来：窗口已打开时收事件，刚创建时主动取一次
+  useEffect(() => {
+    const take = () => void api.feedbackTakeOpen().then((open) => { if (open) openFeedback() })
+    take()
+    const off = listen('feedback:open', take)
+    return () => void off.then((unlisten) => unlisten())
+  }, [openFeedback])
 
   const select = useCallback(
     (g: Gesture) => {
@@ -586,7 +603,7 @@ export function App() {
           />
         )}
         {page === 'help' && (
-          <HelpPage settings={config.settings} onSaveSettings={saveSettings} unread={unread}
+          <HelpPage settings={config.settings} onSaveSettings={saveSettings} unread={unread} feedback={feedbackOpen}
             onAiService={openAiSettings} onDocs={openDocs} onTutorial={openTutorial} />
         )}
         {page === 'lua' && config.settings.lua_enabled && (
@@ -889,6 +906,7 @@ export function App() {
           </div>
         </div>
       )}
+      <ReplyNotice unread={unread} onOpen={openFeedback} />
       {toast && (
         <div className="toast" role="status">
           <span>{toast.msg}</span>

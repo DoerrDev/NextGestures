@@ -29,6 +29,7 @@ use tauri::{
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use crate::capture::Area;
+use crate::feedback::grab;
 use crate::i18n;
 use crate::native_window::{self, Level};
 use common::{
@@ -321,6 +322,7 @@ fn close(app: &AppHandle, id: u32) {
     }
     input_guard::set_recording_input_rect(None);
     clear(id);
+    grab::ended(app, grab::Kind::Video);
 }
 
 /// 取走并丢弃按键监听器（丢弃即停止监听）。
@@ -726,6 +728,16 @@ fn finish(app: &AppHandle, id: u32, result: Result<tempfile::TempDir>) {
     hide(app, TOOLBAR, id);
     let name = chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string();
     let ui = app.clone();
+    if grab::waiting(app, grab::Kind::Video) {
+        let ext = if gif { "gif" } else { "mp4" };
+        // 太大时留给下面的保存框，录好的内容不会丢
+        if std::fs::read(video.path().join(format!("recording.{ext}")))
+            .is_ok_and(|data| grab::deliver(app, grab::Kind::Video, ext, data))
+        {
+            close(app, id);
+            return;
+        }
+    }
     let (ext, filter) = if gif {
         ("gif", "b.rec.gifFilter")
     } else {

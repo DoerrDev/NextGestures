@@ -1,5 +1,5 @@
 //! Binary IPC avoids expanding recordings into JSON arrays or base64 strings.
-use super::Backend;
+use super::{Backend, checked, network, notify};
 use reqwest::blocking::Body;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Cursor, Read};
@@ -10,7 +10,7 @@ use std::sync::{
 use std::time::Duration;
 use tauri::{Emitter, Manager, WebviewWindow, ipc};
 
-const MAX_BYTES: usize = 30 * 1024 * 1024;
+pub(super) const MAX_BYTES: usize = 30 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(180);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,7 +26,7 @@ pub struct Attachment {
 #[derive(Default)]
 pub struct Upload(Mutex<Option<(String, Arc<AtomicBool>)>>);
 
-fn check_window(window: &WebviewWindow) -> Result<(), String> {
+pub(super) fn check_window(window: &WebviewWindow) -> Result<(), String> {
     if window.label() != crate::settings_window::LABEL {
         return Err("Invalid window".into());
     }
@@ -128,7 +128,7 @@ pub async fn feedback_upload(
     let handle = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let backend = handle.state::<Backend>();
-        let url = format!("{}/api/feedback/media", Backend::base(&handle));
+        let url = format!("{}/api/feedback/media", Backend::base(&handle)?);
         let response = backend
             .headers(backend.client.post(url))
             .header("Content-Type", content_type)
@@ -140,7 +140,7 @@ pub async fn feedback_upload(
                 if flag.load(Ordering::Relaxed) {
                     "cancelled".into()
                 } else {
-                    e.to_string()
+                    network(e)
                 }
             })?;
         match response.status().as_u16() {
@@ -152,14 +152,11 @@ pub async fn feedback_upload(
         struct Receipt {
             id: i64,
         }
-        let receipt = response
-            .error_for_status()
-            .map_err(|e| e.to_string())?
-            .json::<Receipt>()
-            .map_err(|e| e.to_string())?;
+        let receipt = checked(response)?.json::<Receipt>().map_err(network)?;
         if receipt.id <= 0 {
-            return Err("invalid_receipt".to_string());
+            return Err("invalid_response".to_string());
         }
+        notify::authorize();
         Ok(receipt.id)
     })
     .await;
@@ -168,26 +165,29 @@ pub async fn feedback_upload(
 }
 
 #[tauri::command]
-pub async fn feedback_attachment(window: WebviewWindow, id: i64) -> Result<ipc::Response, String> {
+pub async fn feedback_attachment(
+    window: WebviewWindow,
+    id: i64,
+    size: usize,
+    mime: String,
+) -> Result<ipc::Response, String> {
     check_window(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         let backend = window.state::<Backend>();
-        let url = format!(
-            "{}/api/feedback/media/{id}",
-            Backend::base(window.app_handle())
-        );
+        let base = Backend::base(window.app_handle())?;
+        let url = format!("{base}/api/feedback/media/{id}");
         let response = backend
             .headers(backend.client.get(url))
             .timeout(TIMEOUT)
             .send()
-            .and_then(|r| r.error_for_status())
-            .map_err(|e| e.to_string())?;
+            .map_err(network)?;
+        let response = checked(response)?;
         let mut data = Vec::new();
         response
             .take(MAX_BYTES as u64 + 1)
             .read_to_end(&mut data)
             .map_err(|e| e.to_string())?;
-        if data.is_empty() || data.len() > MAX_BYTES {
+        if data.len() > MAX_BYTES || data.len() != size || !matches_type(&data, &mime) {
             return Err("invalid_media".into());
         }
         Ok(ipc::Response::new(data))
@@ -196,9 +196,27 @@ pub async fn feedback_attachment(window: WebviewWindow, id: i64) -> Result<ipc::
     .map_err(|e| e.to_string())?
 }
 
+/// 服务端只提供重新编码的 JPEG、MP4 和 M4A，其它内容一律不显示
+fn matches_type(data: &[u8], mime: &str) -> bool {
+    match mime.split('/').next().unwrap_or("") {
+        "image" => data.starts_with(b"\xff\xd8\xff"),
+        "video" | "audio" => data.get(4..8) == Some(b"ftyp"),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shows_only_processed_copies() {
+        assert!(matches_type(b"\xff\xd8\xff\xe0", "image/jpeg"));
+        assert!(matches_type(b"\0\0\0\x20ftypisom", "video/mp4"));
+        assert!(!matches_type(b"\x89PNG", "image/png"));
+        assert!(!matches_type(b"\xff\xd8\xff\xe0", "video/mp4"));
+        assert!(!matches_type(b"<html>", "image/jpeg"));
+        assert!(!matches_type(b"", "audio/mp4"));
+    }
     #[test]
     fn accepts_webkit_forms_only_with_valid_retry_keys() {
         let id = "0123456789abcdef0123456789abcdef";

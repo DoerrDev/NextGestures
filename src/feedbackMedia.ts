@@ -3,12 +3,11 @@ import { listen } from '@tauri-apps/api/event'
 import { t } from './i18n'
 
 export const maxMediaBytes = 30 * 1024 * 1024
-export const mediaTypes = {
-  image: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
-  video: ['video/mp4', 'video/quicktime', 'video/webm'],
-  audio: ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm'],
-}
-export const accepted = Object.values(mediaTypes).flat()
+export const accepted = [
+  'image/png', 'image/jpeg', 'image/gif', 'image/webp',
+  'video/mp4', 'video/quicktime', 'video/webm',
+  'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm',
+]
 export type Attachment = { id: number; name: string; mime: string; size: number; state?: 'pending' | 'ready' | 'blocked' | 'expired' | '' }
 export type Media = File | Attachment
 
@@ -16,6 +15,30 @@ export function validateFiles(files: File[]) {
   if (files.length > 6 || files.reduce((sum, file) => sum + file.size, 0) > maxMediaBytes) return t('fbLimits')
   if (files.some(f => !f.size || !accepted.includes(f.type))) return t('fbInvalidMedia')
   return ''
+}
+
+const copies: Record<string, string> = { image: 'image/jpeg', video: 'video/mp4', audio: 'audio/mp4' }
+
+/** 本地能读出时长时提前拦下超过 5 分钟的音视频；读不出的交给服务端判断 */
+export function isTooLong(file: File): Promise<boolean> {
+  const kind = file.type.split('/')[0]
+  if (kind !== 'video' && kind !== 'audio') return Promise.resolve(false)
+  return new Promise(resolve => {
+    const media = document.createElement(kind)
+    const url = URL.createObjectURL(file)
+    const done = () => {
+      window.clearTimeout(timer)
+      media.onloadedmetadata = media.onerror = null
+      const { duration } = media
+      media.removeAttribute('src')
+      URL.revokeObjectURL(url)
+      resolve(Number.isFinite(duration) && duration > 300.5)
+    }
+    const timer = window.setTimeout(done, 3000)
+    media.onloadedmetadata = media.onerror = done
+    media.preload = 'metadata'
+    media.src = url
+  })
 }
 
 export function fileSize(n: number) {
@@ -56,8 +79,9 @@ export async function uploadFeedback(id: string, name: string, message: string, 
 
 export async function readMedia(item: Media) {
   if (item instanceof File) return item
-  if (!accepted.includes(item.mime) || item.size > maxMediaBytes) throw new Error('invalid_media')
-  const bytes = await invoke<ArrayBuffer>('feedback_attachment', { id: item.id })
-  if (bytes.byteLength !== item.size) throw new Error('invalid_media')
-  return new Blob([bytes], { type: item.mime })
+  // 服务端给的是重新编码的副本，大小和格式由后端核对
+  const { id, size, mime } = item
+  const type = copies[mime.split('/')[0]]
+  if (!type) throw new Error('invalid_media')
+  return new Blob([await invoke<ArrayBuffer>('feedback_attachment', { id, size, mime })], { type })
 }

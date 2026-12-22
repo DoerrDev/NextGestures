@@ -150,6 +150,11 @@ fn main() {
         .manage(settings_window::Lifecycle::load(dir.join("settings-window.json")))
         .manage(overlay::Overlay::default())
         .manage(feedback::media::Upload::default())
+        .manage(feedback::grab::Grab::default())
+        .manage(feedback::Backend::new(
+            context.package_info().version.to_string(),
+            dir.join("feedback-state.json"),
+        ))
         .manage(tray_menu::TrayMenu::default())
         .invoke_handler(tauri::generate_handler![
             update_sources::check_release,
@@ -240,9 +245,12 @@ fn main() {
             feedback::media::feedback_upload,
             feedback::media::feedback_cancel,
             feedback::media::feedback_attachment,
-            commands::feedback_chat,
-            commands::feedback_submit,
-            commands::feedback_ack_unread,
+            feedback::feedback_chat,
+            feedback::feedback_submit,
+            feedback::feedback_ack,
+            feedback::notify::feedback_take_open,
+            feedback::grab::feedback_grab,
+            feedback::grab::feedback_take_grab,
             help_agent::help_answer,
             ai_check::ai_test_connection,
             help_agent::help_open_source,
@@ -271,9 +279,6 @@ fn main() {
             feedback::watch_system(app.handle());
             engine::start(app.handle());
             build_tray(app)?;
-            app.manage(feedback::Backend::new(
-                app.package_info().version.to_string(),
-            ));
             feedback::start(app.handle());
             let handle = app.handle().clone();
             hotkey::start(move |chord| dispatch_shortcut(&handle, chord));
@@ -295,8 +300,11 @@ fn main() {
             match event {
                 WindowEvent::Focused(false) => gesture_platform::keyrec::sequence::cancel(None),
                 // 从被遮挡状态切回前台时立即恢复动画，不等下一轮遮挡检查
-                #[cfg(windows)]
-                WindowEvent::Focused(true) => settings_window::recheck_visibility(win.app_handle()),
+                WindowEvent::Focused(true) => {
+                    #[cfg(windows)]
+                    settings_window::recheck_visibility(win.app_handle());
+                    feedback::focused(win.app_handle());
+                }
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
                     settings_window::hide(win.app_handle());

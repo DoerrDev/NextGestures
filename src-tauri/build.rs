@@ -12,6 +12,13 @@ fn main() {
             .flag("-fobjc-arc")
             .flag("-fblocks")
             .compile("ng_diagnostics");
+        println!("cargo:rerun-if-changed=src/notify.m");
+        cc::Build::new()
+            .file("src/notify.m")
+            .flag("-fobjc-arc")
+            .flag("-fblocks")
+            .compile("ng_notify");
+        println!("cargo:rustc-link-lib=framework=UserNotifications");
         println!("cargo:rerun-if-changed=src/ocr.m");
         cc::Build::new().file("src/ocr.m").flag("-fobjc-arc").compile("ng_ocr");
         println!("cargo:rustc-link-lib=framework=Vision");

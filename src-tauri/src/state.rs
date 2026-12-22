@@ -93,13 +93,6 @@ impl AppState {
         self.config_revision.load(Relaxed)
     }
 
-    pub fn save(&self) -> Result<()> {
-        self.config.read().unwrap().save(&self.path)?;
-        *self.mtime.write().unwrap() = mtime_of(&self.path);
-        self.push_to_hook();
-        Ok(())
-    }
-
     /// 外部编辑了 toml 就重新加载
     pub fn reload_if_changed(&self) -> Result<bool> {
         let current = mtime_of(&self.path);

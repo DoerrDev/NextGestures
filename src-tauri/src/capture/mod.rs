@@ -10,6 +10,7 @@ use gesture_platform::{input, input_guard};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
+use crate::feedback::grab;
 use crate::i18n;
 use crate::native_window::{self, Level};
 
@@ -165,14 +166,22 @@ pub fn screenshot_on_release(app: AppHandle) -> Option<u32> {
 }
 
 pub fn record(app: AppHandle) {
+    start(app, true);
+}
+
+/// 返回 false 表示没能开始，不会再有结束回调
+pub fn start(app: AppHandle, video: bool) -> bool {
+    if !video {
+        return spawn(app, Mode::Screenshot, true).is_some();
+    }
     if let Err(error) = crate::recorder::begin_selection(&app) {
         crate::engine::toast(
             &app,
             &i18n::t_with("b.cap.recFailed", &[("error", &error.to_string())]),
         );
-        return;
+        return false;
     }
-    spawn(app, Mode::Record, true);
+    spawn(app, Mode::Record, true).is_some()
 }
 
 fn spawn(app: AppHandle, mode: Mode, released: bool) -> Option<u32> {
@@ -443,8 +452,8 @@ fn prepare(app: &AppHandle, id: u32, mode: Mode) -> Result<()> {
     Ok(())
 }
 
-fn finish(app: &AppHandle, id: u32, _reason: &str) -> Option<Mode> {
-    trace!("sid={id} finish reason={_reason}");
+fn finish(app: &AppHandle, id: u32, reason: &str) -> Option<Mode> {
+    trace!("sid={id} finish reason={reason}");
     let state = app.state::<Capture>();
     let active = {
         let mut current = state.session.lock().unwrap();
@@ -500,6 +509,12 @@ fn finish(app: &AppHandle, id: u32, _reason: &str) -> Option<Mode> {
         prewarm(app);
     }
     trace!("sid={id} cleanup complete");
+    match active.mode {
+        Mode::Screenshot => grab::ended(app, grab::Kind::Image),
+        // 选好录屏区域后由录屏流程接着处理
+        Mode::Record if reason != "record" => grab::ended(app, grab::Kind::Video),
+        Mode::Record => {}
+    }
     Some(active.mode)
 }
 
@@ -944,9 +959,23 @@ pub async fn capture_done(
     .map_err(|e| e.to_string())?;
     if let Err(e) = crate::recorder::spawn(app.clone(), area) {
         crate::recorder::cancel_selection();
+        grab::ended(&app, grab::Kind::Video);
         report(&app, Mode::Record, e);
     }
     Ok(())
+}
+
+/// 从反馈页发起的截图直接成为附件，不进剪贴板，也不弹保存框
+fn attach(app: &AppHandle, upload: &crate::image_io::Upload) -> Result<bool> {
+    if !grab::waiting(app, grab::Kind::Image) {
+        return Ok(false);
+    }
+    let png = if upload.meta.action == "copy" {
+        grab::encode_png(upload.rgba()?, upload.meta.w, upload.meta.h)?
+    } else {
+        upload.bytes.clone()
+    };
+    Ok(grab::deliver(app, grab::Kind::Image, "png", png))
 }
 
 #[tauri::command]
@@ -986,6 +1015,7 @@ pub async fn capture_export(
         }.to_owned();
         trace!("sid={id} export {_action}");
         match upload.meta.action.as_str() {
+            "copy" | "save" if attach(&app, &upload)? => {}
             "pin" => {
                 crate::pin::from_capture(&app, area, upload)?;
             }

@@ -23,22 +23,23 @@ function format(at: number, e: Entry) {
   return [new Date(at).toISOString().slice(0, 23), e.kind, ...detail].join(' ')
 }
 
-// Keep the exact preview within the existing 4000-character chat limit.
+// The report shares the 4000-character chat limit with the message it is attached to.
 // Reserve part of the budget for older wake, display and error events.
-export function buildReport(data: Snapshot, minutes: number, now: number) {
+export function buildReport(data: Snapshot, minutes: number, now: number, budget = 4000) {
   const span = minutes * 60000
   const start = now - span
   const bars = Array<number>(32).fill(0)
   const events = data.events.filter(([at]) => at >= start && at <= now)
   for (const [at] of events) bars[Math.min(31, Math.floor((at - start) * 32 / span))]++
   const selected = new Map<number, string>()
-  let remaining = 3800
+  let remaining = budget - 200
+  const recent = remaining * 0.74
   for (const priority of [true, false]) {
     for (let i = events.length - 1; i >= 0; i--) {
       const [at, e] = events[i]
       if (selected.has(i) || (priority && !important.has(e.kind))) continue
       const line = format(at, e)
-      if (remaining < line.length + 1 || (priority && remaining - line.length < 2800)) break
+      if (remaining < line.length + 1 || (priority && remaining - line.length < recent)) break
       selected.set(i, line)
       remaining -= line.length + 1
     }

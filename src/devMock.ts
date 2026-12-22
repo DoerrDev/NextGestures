@@ -75,6 +75,7 @@ const global: Profile = {
 type MockHooks = {
   build?: (h: { g: typeof g; hk: typeof hk; edge: typeof edge; btn: typeof btn }) => Config
   apps?: unknown[]
+  feedbackError?: string
 }
 const hooks = (window as { __NG_MOCK__?: MockHooks }).__NG_MOCK__
 
@@ -182,6 +183,20 @@ function fakeRecording() {
 export function installDevMock() {
   const feedback: import('./api').ChatItem[] = []
   const media = new Map<number, File>()
+  let messageId = 0
+  /** 内容含 fail 模拟服务端出错；含 reply 时稍后收到一条回复 */
+  const post = (name: string, content: string, attachments: import('./feedbackMedia').Attachment[] = []) => {
+    if (content.includes('fail')) throw 'server_error'
+    const row = (type: 'user' | 'admin', content: string) => feedback.push({ type, id: ++messageId, content, user_name: type === 'user' ? name : '',
+      attachments: type === 'user' ? attachments : [], created_at: new Date().toISOString().replace('Z', ''), status: '', via: '', is_read: type === 'user' })
+    row('user', content)
+    if (content.includes('reply')) setTimeout(() => {
+      row('admin', '已收到，新版本会修复。')
+      void emit('feedback:unread', 1)
+      void emit('feedback:reply', [1, '已收到，新版本会修复。'])
+    }, 1500)
+    return messageId
+  }
   mockWindows('main')
   mockIPC(
     (cmd, args) => {
@@ -304,20 +319,29 @@ export function installDevMock() {
               const f = file as File
               const id = media.size + 1
               media.set(id, f)
-              return { id, name: f.name, size: f.size, mime: f.type }
+              return { id, name: f.name, size: f.size, mime: f.type, state: 'pending' as 'pending' | 'ready' | 'blocked' }
             })
-            const id = feedback.length + 1
-            feedback.push({ type: 'user', id, attachments, content: String(form.get('message')), user_name: String(form.get('name')),
-              created_at: new Date().toISOString(), status: '', via: '', is_read: true })
-            return id
+            // 文件名含 bad 模拟未通过检查
+            setTimeout(() => attachments.forEach(f => { f.state = f.name.includes('bad') ? 'blocked' : 'ready' }), 4000)
+            return post(String(form.get('name')), String(form.get('message')), attachments)
           })
         }
         case 'feedback_submit':
-          feedback.push({ type: 'user', id: feedback.length + 1, content: String(a.message), user_name: String(a.name),
-            created_at: new Date().toISOString(), status: '', via: '', is_read: true })
-          return 'ok'
+          post(String(a.name), String(a.message))
+          return
         case 'feedback_chat':
-          return [...feedback]
+          return hooks?.feedbackError ? Promise.reject(hooks.feedbackError) : structuredClone(feedback)
+        case 'feedback_ack':
+          for (const m of feedback) if (m.type === 'admin' && (a.ids as number[]).includes(m.id)) m.is_read = true
+          void emit('feedback:unread', feedback.filter(m => m.type === 'admin' && !m.is_read).length)
+          return
+        case 'feedback_take_open':
+          return false
+        case 'feedback_grab':
+          setTimeout(() => void emit('feedback:grabbed', ['2026-01-01 10-00-00.png', 'image/png']), 300)
+          return
+        case 'feedback_take_grab':
+          return Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), c => c.charCodeAt(0)).buffer
         case 'ai_test_connection': {
           // 按输入模拟几种结论：地址含 offline → 网络，密钥含 bad → 密钥，模型含 bad → 模型
           const base = String(a.baseUrl), key = String(a.apiKey), model = String(a.model)

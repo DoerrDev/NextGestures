@@ -8,13 +8,15 @@ interface Props {
   settings: Settings
   onSaveSettings: (settings: Settings) => void
   unread: number
+  /** 变化时打开与作者的对话 */
+  feedback: number
   onAiService: () => void
   onDocs: () => void
   onTutorial: () => void
 }
 
 /** 侧栏「帮助」页：AI 帮助、给作者留言和文档入口；留言昵称输入后防抖保存 */
-export function HelpPage({ settings, onSaveSettings, unread, onAiService, onDocs, onTutorial }: Props) {
+export function HelpPage({ settings, onSaveSettings, unread, feedback, onAiService, onDocs, onTutorial }: Props) {
   const [nickname, setNickname] = useState(settings.feedback_nickname)
   const pending = useRef<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
@@ -51,7 +53,7 @@ export function HelpPage({ settings, onSaveSettings, unread, onAiService, onDocs
         </div>
         <button type="button" className="btn-outline btn-sm" onClick={onTutorial}>{t('tourHelpOpen')}</button>
       </div>
-      <HelpPane ai={settings.ai} unread={unread} nickname={nickname} onNickname={change} onAiService={onAiService} onDocs={onDocs} />
+      <HelpPane ai={settings.ai} unread={unread} feedback={feedback} nickname={nickname} onNickname={change} onAiService={onAiService} onDocs={onDocs} />
     </div>
   )
 }

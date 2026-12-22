@@ -6,7 +6,7 @@ use gesture_core::{Action, Config, Gesture, KeySequenceEvent, Profile, Settings}
 use gesture_platform::keyrec::{self, KeyRecEvent};
 use gesture_platform::{hook, hotkey, shell, window};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::state::AppState;
 
@@ -57,11 +57,6 @@ pub async fn list_installed_apps() -> R<Vec<InstalledApp>> {
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
-}
-
-/// 改完配置统一落盘并通知前端
-fn commit(app: &AppHandle) -> R<()> {
-    app.state::<AppState>().save().map_err(err)
 }
 
 #[tauri::command]
@@ -411,34 +406,4 @@ pub fn is_autostart_enabled() -> bool {
 #[tauri::command]
 pub fn set_autostart_enabled(enabled: bool) -> R<()> {
     crate::autostart::set_enabled(enabled)
-}
-
-#[tauri::command]
-pub fn feedback_chat(
-    app: AppHandle,
-    backend: State<crate::feedback::Backend>,
-) -> R<Vec<crate::feedback::ChatItem>> {
-    backend.chat(&app)
-}
-
-/// 提交反馈并把昵称写进配置，返回服务端 ack 文案
-#[tauri::command]
-pub fn feedback_submit(
-    app: AppHandle,
-    state: State<AppState>,
-    backend: State<crate::feedback::Backend>,
-    name: String,
-    message: String,
-) -> R<String> {
-    let ack = backend.submit(&app, &name, &message)?;
-    if state.config.read().unwrap().settings.feedback_nickname != name {
-        state.config.write().unwrap().settings.feedback_nickname = name;
-        commit(&app)?;
-    }
-    Ok(ack)
-}
-
-#[tauri::command]
-pub fn feedback_ack_unread(app: AppHandle, backend: State<crate::feedback::Backend>) -> R<()> {
-    backend.ack_unread(&app)
 }

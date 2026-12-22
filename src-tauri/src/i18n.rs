@@ -99,6 +99,22 @@ const TABLE: &[(&str, [&str; 3])] = &[
             "Failed to update hotkeys while toggling pause",
         ],
     ),
+    (
+        "feedback.reply",
+        ["开发者回复了你", "開發者回覆了你", "The developer replied"],
+    ),
+    (
+        "feedback.replies",
+        ["开发者回复了 {} 条留言", "開發者回覆了 {} 則留言", "{} new replies from the developer"],
+    ),
+    (
+        "feedback.tooLarge",
+        [
+            "超过 30 MB，没有附加到反馈",
+            "超過 30 MB，沒有附加到意見",
+            "Larger than 30 MB, so it was not attached",
+        ],
+    ),
     ("listSep", ["、", "、", ", "]),
 ];
 

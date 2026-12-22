@@ -223,10 +223,15 @@ export const api = {
   setAutostartEnabled: (enabled: boolean) => invoke<void>('set_autostart_enabled', { enabled }),
   diagnosticSnapshot: () => invoke<import('./feedbackLog').Snapshot>('diagnostic_snapshot'),
   feedbackChat: () => invoke<ChatItem[]>('feedback_chat'),
-  /** 返回服务端 ack 文案 */
-  feedbackSubmit: (name: string, message: string) =>
-    invoke<string>('feedback_submit', { name, message }),
-  feedbackAckUnread: () => invoke<void>('feedback_ack_unread'),
+  /** after：提交前最后一条自己的反馈；retry：上次结果不明，先查历史再决定是否重发 */
+  feedbackSubmit: (name: string, message: string, after: number, retry: boolean) =>
+    invoke<void>('feedback_submit', { name, message, after, retry }),
+  /** 只传用户真正看过的回复 */
+  feedbackAck: (ids: number[]) => invoke<void>('feedback_ack', { ids }),
+  /** 是否因为点了回复通知才打开设置窗口（只返回一次 true） */
+  feedbackTakeOpen: () => invoke<boolean>('feedback_take_open'),
+  feedbackGrab: (video: boolean) => invoke<void>('feedback_grab', { video }),
+  feedbackTakeGrab: () => invoke<ArrayBuffer>('feedback_take_grab'),
   /** 弹出保存窗口并写入导出文件；用户取消时返回 null */
   exportConfig: (profileIds: string[], includeAi: boolean, includeSettings: boolean) =>
     invoke<string | null>('export_config', { profileIds, includeAi, includeSettings }),

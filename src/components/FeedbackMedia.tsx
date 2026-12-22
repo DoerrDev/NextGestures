@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, FileAudio, Image, Play, Plus, Video, X } from 'lucide-react'
-import { fileSize, readMedia, type Media } from '../feedbackMedia'
+import { ChevronLeft, ChevronRight, FileAudio, Image, Play, Video, X } from 'lucide-react'
+import { fileSize, readMedia, type Attachment, type Media } from '../feedbackMedia'
 import { t } from '../i18n'
 import './FeedbackMedia.css'
 
@@ -55,21 +55,26 @@ function Player({ item, compact = false }: { item: Media; compact?: boolean }) {
 
 interface Props {
   files: Media[]
-  add?: () => void
   remove?: (index: number) => void
   busy?: boolean
 }
 
-export function FeedbackMedia({ files, add, remove, busy }: Props) {
+const unavailable = { pending: 'fbChecking', blocked: 'fbBlocked', expired: 'fbExpired' } as const
+/** 只有处理完成的副本可以打开，其余只显示状态 */
+const ready = (f: Media) => f instanceof File || f.state === 'ready'
+
+export function FeedbackMedia({ files: all, remove, busy }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [index, setIndex] = useState(-1)
+  const files = all.filter(ready)
+  const waiting = all.filter((f): f is Attachment => !ready(f))
   const current = files[index]
   const step = (by: number) => setIndex(i => (i + by + files.length) % files.length)
   const key = (f: Media, i: number) => f instanceof File ? [f.name, f.size, f.lastModified, i].join(':') : f.id
   useEffect(() => {
     if (!files.length) setIndex(-1)
   }, [files.length])
-  if (!files.length) return null
+  if (!all.length) return null
   return <>
     <div className={'fb-media' + (remove ? ' draft' : '')}>
       {files.map((file, i) => <div key={key(file, i)} className="fb-tile">
@@ -80,7 +85,11 @@ export function FeedbackMedia({ files, add, remove, busy }: Props) {
         {remove && <button type="button" className="fb-remove" title={t('fbRemove')} disabled={busy}
           onClick={() => remove(i)}><X size={13} /></button>}
       </div>)}
-      {add && files.length < 6 && <button className="fb-add" title={t('fbAdd')} disabled={busy} onClick={add}><Plus size={20} /></button>}
+      {waiting.map(f => <div key={f.id} className="fb-tile">
+        <button type="button" className="fb-thumb" title={f.name} disabled>
+          <small>{t(unavailable[f.state as keyof typeof unavailable] ?? 'fbBlocked')}</small>
+        </button>
+      </div>)}
     </div>
     <dialog className="fb-viewer" ref={dialog} onClose={() => setIndex(-1)} aria-label={t('fbMediaPreview')}
       onKeyDown={e => {

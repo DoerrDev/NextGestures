@@ -100,6 +100,8 @@ function Checked({ steps, working = false }: { steps: Step[]; working?: boolean 
 interface Props {
   ai: AiSettings
   unread: number
+  /** 变化时打开与作者的对话 */
+  feedback: number
   nickname: string
   onNickname: (name: string) => void
   /** 打开 设置 › AI 模型 */
@@ -108,7 +110,7 @@ interface Props {
   onDocs: () => void
 }
 
-export function HelpPane({ ai, unread, nickname, onNickname, onAiService, onDocs }: Props) {
+export function HelpPane({ ai, unread, feedback, nickname, onNickname, onAiService, onDocs }: Props) {
   const [chats, setChats] = useState(loadChats)
   const [chat, setChat] = useState<Conversation | null>(null)
   const [page, setPage] = useState<'home' | 'chat' | 'author'>('home')
@@ -200,6 +202,7 @@ export function HelpPane({ ai, unread, nickname, onNickname, onAiService, onDocs
     setHistory(false)
     setPage('author')
   }
+  useEffect(() => { if (feedback) openAuthor() }, [feedback])
 
   const choose = async (file: File | undefined) => {
     if (!file) return
