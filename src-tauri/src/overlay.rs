@@ -14,6 +14,10 @@ use crate::state::AppState;
 pub const LABEL: &str = "overlay";
 const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_PENDING_EVENTS: usize = 4096;
+/// 唤醒、亮屏、解锁会接连到来，合并成一次重建
+const REFRESH_DELAY: Duration = Duration::from_secs(2);
+/// 最近还有手势或提示时推迟重建，留出笔迹和提示淡出的时间
+const REFRESH_IDLE: Duration = Duration::from_secs(4);
 
 #[derive(Default)]
 pub struct Overlay(Mutex<Lifecycle>);
@@ -43,6 +47,19 @@ struct Lifecycle {
     pending: Vec<Pending>,
     preview_open: bool,
     timer_running: bool,
+    /// 窗口需要在空闲时重建
+    stale: bool,
+    refresh_running: bool,
+    /// 本次销毁后立即重新预热
+    reopen: bool,
+    last_event: Option<Instant>,
+}
+
+#[derive(Debug, PartialEq)]
+enum Refresh {
+    Done,
+    Wait,
+    Rebuild,
 }
 
 impl Lifecycle {
@@ -63,6 +80,74 @@ impl Lifecycle {
         };
         self.generation
     }
+
+    fn refresh_step(&mut self, now: Instant) -> Refresh {
+        if !self.stale {
+            return Refresh::Done;
+        }
+        match self.phase {
+            // 下次创建的本来就是新窗口
+            Phase::Absent | Phase::Closing => {
+                self.stale = false;
+                Refresh::Done
+            }
+            Phase::Loading { .. } => Refresh::Wait,
+            Phase::Ready => {
+                let busy = self.preview_open
+                    || self
+                        .last_event
+                        .is_some_and(|at| now.saturating_duration_since(at) < REFRESH_IDLE);
+                if busy {
+                    return Refresh::Wait;
+                }
+                self.stale = false;
+                self.reopen = true;
+                self.phase = Phase::Closing;
+                Refresh::Rebuild
+            }
+        }
+    }
+}
+
+/// 长时间睡眠后 macOS 可能一直把轨迹层当作不可见，轨迹只在起笔时闪一下，重启应用才恢复。
+/// 唤醒、亮屏、解锁后换一个新窗口；正在使用时等空闲再换。
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn refresh(app: &AppHandle) {
+    {
+        let overlay = app.state::<Overlay>();
+        let mut state = overlay.0.lock().unwrap();
+        state.stale = true;
+        if state.refresh_running {
+            return;
+        }
+        state.refresh_running = true;
+    }
+    arm_refresh(app);
+}
+
+fn arm_refresh(app: &AppHandle) {
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(REFRESH_DELAY);
+        let app = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            let step = {
+                let overlay = app.state::<Overlay>();
+                let mut state = overlay.0.lock().unwrap();
+                let step = state.refresh_step(Instant::now());
+                state.refresh_running = step == Refresh::Wait;
+                step
+            };
+            match step {
+                Refresh::Done => {}
+                Refresh::Wait => arm_refresh(&app),
+                Refresh::Rebuild => {
+                    log::info!("系统唤醒后重建手势轨迹层");
+                    destroy_window(&app);
+                }
+            }
+        });
+    });
 }
 
 /// 设置页仍按需创建，轨迹层随后台启动预热，避免第一笔等待 WebView2。
@@ -102,6 +187,7 @@ pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clon
             "gesture:hint-preview:hide" => state.preview_open = false,
             _ => {}
         }
+        state.last_event = Some(Instant::now());
         if matches!(state.phase, Phase::Ready) {
             // 持锁发送，保证 ready 刷出的冷启动事件先于后续事件。
             if app.emit_to(LABEL, event, payload).is_err() {
@@ -139,6 +225,11 @@ pub fn emit(app: &AppHandle, event: &'static str, payload: impl Serialize + Clon
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
             if let Some(win) = handle.get_webview_window(LABEL) {
+                #[cfg(target_os = "macos")]
+                if crate::native_window::occluded(&win) {
+                    use gesture_platform::diagnostics::{Event, record};
+                    record(Event::OverlayOccluded);
+                }
                 let _ = position(&handle, &win).and_then(|_| apply_z_order(&handle));
             }
         });
@@ -165,6 +256,9 @@ fn request_create(app: &AppHandle, generation: u32) {
             let initialized = built.and_then(|win| {
                 position(&app, &win)?;
                 win.set_ignore_cursor_events(true)?;
+                // 必须在窗口显示前关闭，页面一旦被判为不可见再关就晚了
+                #[cfg(target_os = "macos")]
+                crate::native_window::disable_occlusion_detection(&win)?;
                 no_activate(&win)
             });
             if let Err(error) = initialized {
@@ -325,7 +419,8 @@ pub fn on_destroyed(app: &AppHandle) {
     let create = {
         let mut state = overlay.0.lock().unwrap();
         state.phase = Phase::Absent;
-        if state.pending.is_empty() {
+        let reopen = std::mem::take(&mut state.reopen);
+        if state.pending.is_empty() && !reopen {
             state.preview_open = false;
             None
         } else {
@@ -518,4 +613,39 @@ fn no_activate(_win: &tauri::WebviewWindow) -> Result<()> {
 #[cfg(not(windows))]
 fn raise(_win: &tauri::WebviewWindow, _on_top: bool) -> Result<()> {
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refresh_waits_for_idle_then_rebuilds_once() {
+        let now = Instant::now();
+        let mut state = Lifecycle {
+            phase: Phase::Ready,
+            stale: true,
+            last_event: Some(now),
+            ..Default::default()
+        };
+        assert_eq!(state.refresh_step(now), Refresh::Wait);
+        state.preview_open = true;
+        assert_eq!(state.refresh_step(now + REFRESH_IDLE), Refresh::Wait);
+        state.preview_open = false;
+        assert_eq!(state.refresh_step(now + REFRESH_IDLE), Refresh::Rebuild);
+        assert!(state.reopen && matches!(state.phase, Phase::Closing));
+        assert_eq!(state.refresh_step(now + REFRESH_IDLE), Refresh::Done);
+    }
+
+    #[test]
+    fn refresh_waits_for_loading_and_skips_missing_window() {
+        let now = Instant::now();
+        let mut state = Lifecycle { stale: true, ..Default::default() };
+        state.start_loading();
+        assert_eq!(state.refresh_step(now), Refresh::Wait);
+        assert!(state.stale);
+        state.phase = Phase::Absent;
+        assert_eq!(state.refresh_step(now), Refresh::Done);
+        assert!(!state.stale && !state.reopen);
+    }
 }

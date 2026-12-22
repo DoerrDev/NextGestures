@@ -268,7 +268,7 @@ fn main() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             #[cfg(target_os = "macos")]
-            feedback::watch_system();
+            feedback::watch_system(app.handle());
             engine::start(app.handle());
             build_tray(app)?;
             app.manage(feedback::Backend::new(

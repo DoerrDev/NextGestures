@@ -287,6 +287,8 @@ pub fn overlay_diagnostic(window: tauri::WebviewWindow, kind: String, ms: u32) {
     match kind.as_str() {
         "lost" => record(Event::ContextLost),
         "restored" => record(Event::ContextRestored),
+        "hidden" => record(Event::OverlayHidden),
+        "visible" => record(Event::OverlayVisible),
         "delay" if ms >= 250 => record(Event::FrameDelay { ms }),
         _ => {}
     }
@@ -304,16 +306,28 @@ fn system_version() -> String {
 }
 
 #[cfg(target_os = "macos")]
-pub fn watch_system() {
+pub fn watch_system(app: &tauri::AppHandle) {
     use gesture_platform::diagnostics::{record, Event};
     unsafe extern "C" {
         fn ng_watch_system(
-            power: extern "C" fn(bool),
+            power: extern "C" fn(u32),
             display: extern "C" fn(u32, u32, u32, u32, u32),
         );
     }
-    extern "C" fn power(asleep: bool) {
-        record(if asleep { Event::Sleep } else { Event::Wake });
+    static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+    let _ = APP.set(app.clone());
+    extern "C" fn power(event: u32) {
+        let (event, woke) = match event {
+            0 => (Event::Sleep, false),
+            1 => (Event::Wake, true),
+            2 => (Event::ScreenSleep, false),
+            3 => (Event::ScreenWake, true),
+            _ => (Event::Unlock, true),
+        };
+        record(event);
+        if woke && let Some(app) = APP.get() {
+            crate::overlay::refresh(app);
+        }
     }
     extern "C" fn display(count: u32, index: u32, width: u32, height: u32, scale: u32) {
         record(if index == 0 {

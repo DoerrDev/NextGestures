@@ -12,6 +12,9 @@ pub enum Event {
     Started,
     Sleep,
     Wake,
+    ScreenSleep,
+    ScreenWake,
+    Unlock,
     Displays {
         count: u32,
     },
@@ -58,6 +61,11 @@ pub enum Event {
     Immediate,
     OverlayReady,
     OverlayClosed,
+    /// The page's own visibility, as reported by the web view.
+    OverlayHidden,
+    OverlayVisible,
+    /// The window server considered the overlay hidden when a stroke began.
+    OverlayOccluded,
     ContextLost,
     ContextRestored,
     FrameDelay {

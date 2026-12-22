@@ -147,6 +147,8 @@ canvas.addEventListener('contextrestored', () => {
   if (trails.active) schedule()
 })
 
+document.addEventListener('visibilitychange', () => diagnostic(document.hidden ? 'hidden' : 'visible'))
+
 /** 辉光交给 CSS drop-shadow 由合成器出，不会逐段叠加也不吃 CPU */
 function applyGlow(stroke: LiveStroke | undefined) {
   const glow = stroke?.matched && stroke.style.glowBlur > 0 ? stroke.style : null

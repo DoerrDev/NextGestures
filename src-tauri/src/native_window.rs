@@ -34,13 +34,40 @@ mod platform {
     use super::*;
     use anyhow::Context;
     use objc2::MainThreadMarker;
-    use objc2_app_kit::{NSApplication, NSWindow, NSWindowCollectionBehavior};
+    use objc2_app_kit::{
+        NSApplication, NSWindow, NSWindowCollectionBehavior, NSWindowOcclusionState,
+    };
     use objc2_core_graphics::{CGDisplayBounds, CGMainDisplayID};
     use objc2_foundation::{NSPoint, NSRect, NSSize};
 
     fn native(window: &WebviewWindow) -> Result<&NSWindow> {
         MainThreadMarker::new().context("原生窗口操作需要主线程")?;
         Ok(unsafe { &*window.ns_window()?.cast::<NSWindow>() })
+    }
+
+    /// 系统当前是否认为窗口不可见，仅用于诊断
+    pub fn occluded(window: &WebviewWindow) -> bool {
+        native(window)
+            .is_ok_and(|w| !w.occlusionState().contains(NSWindowOcclusionState::Visible))
+    }
+
+    /// WebKit 会暂停它认为被遮挡的页面，透明的轨迹层可能被误判。
+    /// 没有公开接口可以关闭，系统不支持这个私有方法时跳过。
+    pub fn disable_occlusion_detection(window: &WebviewWindow) -> Result<()> {
+        use objc2::{msg_send, runtime::AnyObject, sel};
+        window.with_webview(|webview| unsafe {
+            let view: &AnyObject = &*webview.inner().cast();
+            let supported: bool = msg_send![
+                view,
+                respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)
+            ];
+            if supported {
+                let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: false];
+            } else {
+                log::warn!("系统不支持关闭轨迹层遮挡检测");
+            }
+        })?;
+        Ok(())
     }
 
     pub fn window_number(window: &WebviewWindow) -> Result<u32> {
@@ -182,5 +209,5 @@ mod platform {
 }
 
 #[cfg(target_os = "macos")]
-pub use platform::window_number;
+pub use platform::{disable_occlusion_detection, occluded, window_number};
 pub use platform::{configure, foreground, frame, set_frame};

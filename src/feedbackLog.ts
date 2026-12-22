@@ -14,7 +14,7 @@ export interface Snapshot {
 
 export const logPrefix = '[NG diagnostics]'
 const important = new Set(['sleep', 'wake', 'displays', 'screen', 'tap_reset', 'queue_drops',
-  'overlay_closed', 'context_lost', 'context_restored', 'frame_delay'])
+  'screen_sleep', 'screen_wake', 'unlock', 'overlay_hidden', 'overlay_visible', 'overlay_closed', 'context_lost', 'context_restored', 'frame_delay'])
 
 function format(at: number, e: Entry) {
   const detail = fields.filter(k => e[k] != null).map(k => `${k}=${e[k]}`)
