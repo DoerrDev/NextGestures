@@ -28,6 +28,7 @@ import {
   Settings2,
   CodeXml,
   Shirt,
+  SlidersHorizontal,
   Sparkles,
   Spline,
   Sun,
@@ -38,7 +39,7 @@ import {
 import appIcon from '../../../src-tauri/icons/128x128.png'
 import { api, TRIGGERS, type AiCheck, type AiSettings, type Settings, type TriggerButton, type VirtualScreenSize } from '../../api'
 import { TRIGGER_SHORT } from '../../gestureMeta'
-import { isMac } from '../../keyLabels'
+import { isMac, keyLabel } from '../../keyLabels'
 import { t, type Key } from '../../i18n'
 import { resolveTrail, WAVE_BOUNDS } from '../../skins/appearance'
 import { BRUSH_IDS, isBrush, WAVE_DEFAULTS } from '../../skins/brushes'
@@ -73,7 +74,7 @@ const TABS: TabDef[] = [
     keys: ['setModeTitle', 'darkMode', 'setSkinsPreset', 'setSkinsMine', 'setSkinDir', 'setAiTitle'] },
   { id: 'ai', label: 'setTabAi', desc: 'setDescAi', icon: Sparkles, group: 'setGroupAi', keys: ['aiBaseUrl', 'aiApiKey', 'aiModel'] },
   { id: 'screenshot', label: 'tileScreenshot', desc: 'shotDesc', icon: ScanLine, group: 'setGroupApp', keys: ['shotMethod', 'shotFrozen', 'shotLive', 'tbNumber', 'tbOcr', 'shotFormat'] },
-  { id: 'general', label: 'setTabGeneral', desc: 'setDescGeneral', icon: Settings2, group: 'setGroupApp', keys: ['autostart', 'toggleHotkey', 'configPath', 'luaTitle', ...(isMac ? ['menuBarOnly', 'menuBarOnlyDesc'] as const : [])] },
+  { id: 'general', label: 'setTabGeneral', desc: 'setDescGeneral', icon: Settings2, group: 'setGroupApp', keys: ['autostart', 'toggleHotkey', 'pauseMode', 'pauseHold', 'pauseToggle', 'configPath', 'luaTitle', ...(isMac ? ['menuBarOnly', 'menuBarOnlyDesc'] as const : [])] },
   { id: 'about', label: 'tabAbout', desc: 'setDescAbout', icon: Info, group: 'setGroupApp', keys: ['setAboutCheck', 'setAboutNotes', 'setAboutDocs'] },
 ]
 const GROUPS: Key[] = ['setGroupGesture', 'setGroupPersonal', 'setGroupAi', 'setGroupApp']
@@ -88,7 +89,7 @@ const DEFAULTS: Partial<Record<SettingsTab, Partial<Settings>>> = {
   trigger: { trigger_buttons: ['Right', 'Middle'], move_threshold: 20, match_threshold: 0.8 },
   trail: { show_trail: true, quiet_mode: false, trail_mode: 'auto', trail_color: '#4d4dff', trail_width: 3, glow_color: '#00caf2', glow_blur: 8, miss_color: '#a1a1a1' },
   hint: { gesture_hint_font_size: 18, gesture_hint_color: '#ffffff', gesture_hint_offset_x: 0, gesture_hint_offset_y: 0, gesture_hint_topmost: true },
-  general: { toggle_hotkey: [], ...(isMac ? { menu_bar_only: false } : {}) },
+  general: { toggle_hotkey: [], pause_mode: 'toggle', ...(isMac ? { menu_bar_only: false } : {}) },
 }
 
 const TAB_KEY = 'settingsTab'
@@ -461,7 +462,11 @@ export function SettingsPage(props: Props) {
       preview = <ScreenshotPreview value={value} tab={shotTab} />
       break
     }
-    case 'general':
+    case 'general': {
+      const hold = s.pause_mode === 'hold'
+      const pauseKeys = s.toggle_hotkey.map(k => k.charAt(0).toUpperCase() + k.slice(1))
+      const shortcut = pauseKeys.map(keyLabel).join(' + ')
+      const warnWin = !isMac && !hold && /^(win|lwin|rwin|meta|super)$/i.test(shortcut)
       body = (
         <>
           <Group title={t('setSecStartup')}>
@@ -478,8 +483,21 @@ export function SettingsPage(props: Props) {
             </Row>
           </Group>
           <Group title={t('setSecHotkey')}>
-            <Row icon={Keyboard} label={t('toggleHotkey')} desc={t('setHotkeyDesc')}>
-              <HotkeyRecorder keys={s.toggle_hotkey} onChange={(keys) => set('toggle_hotkey', keys)} />
+            <Row icon={Keyboard} label={t('toggleHotkey')} desc={t(isMac ? 'setHotkeyDescMac' : 'setHotkeyDesc')}>
+              <HotkeyRecorder allowModifier keys={pauseKeys} onChange={(keys) => set('toggle_hotkey', keys)} />
+            </Row>
+            <Row icon={SlidersHorizontal} label={t('pauseMode')} desc={<>
+              {t(hold ? 'pauseHoldDesc' : 'pauseToggleDesc', { key: shortcut || t('pauseKey') })}
+              {warnWin && <span className="sp-win-warning">{t('pauseWinWarning')}</span>}
+            </>}>
+              <div className="seg" role="group" aria-label={t('pauseMode')}>
+                {(['hold', 'toggle'] as const).map(mode => (
+                  <button key={mode} type="button" className={s.pause_mode === mode ? 'on' : ''}
+                    aria-pressed={s.pause_mode === mode} onClick={() => set('pause_mode', mode)}>
+                    {t(mode === 'hold' ? 'pauseHold' : 'pauseToggle')}
+                  </button>
+                ))}
+              </div>
             </Row>
           </Group>
           <Group title={t('setSecData')}>
@@ -490,6 +508,7 @@ export function SettingsPage(props: Props) {
         </>
       )
       break
+    }
     case 'ai': {
       const edit = (k: keyof AiService, v: string) => {
         setServiceError('')

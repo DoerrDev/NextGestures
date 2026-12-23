@@ -2,6 +2,7 @@ pub mod card_input;
 pub mod diagnostics;
 pub mod capture;
 pub mod input_guard;
+pub mod pause;
 mod types;
 pub use types::{Chord, HookEvent, InstalledApp, KeyRecEvent, PinContent, WindowInfo};
 

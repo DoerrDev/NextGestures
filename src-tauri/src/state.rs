@@ -6,6 +6,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, bail};
 use gesture_core::Config;
+use gesture_core::config::PauseMode;
 use gesture_platform::{hook, hotkey};
 
 pub struct AppState {
@@ -125,6 +126,12 @@ impl AppState {
         }
         hook::set_hover(cfg.has_dwell());
         hook::set_move_threshold(cfg.settings.move_threshold);
+        // Only publish the new hold key after a successful save/reload.
+        let hold = match cfg.settings.pause_mode {
+            PauseMode::Hold => hotkey::Chord::parse_pause(&cfg.settings.toggle_hotkey).ok(),
+            PauseMode::Toggle => None,
+        };
+        gesture_platform::pause::set_hold(hold);
     }
 
     pub fn init_shortcuts(&self) -> Result<()> {
@@ -186,7 +193,7 @@ impl AppState {
 }
 
 /// 决定快捷键注册结果的全部配置：总开关 + 各非直通配置组里启用手势的快捷键
-fn hotkey_spec(config: &Config) -> (&[String], Vec<(&str, &[String])>) {
+fn hotkey_spec(config: &Config) -> (PauseMode, &[String], Vec<(&str, &[String])>) {
     let gestures = config
         .profiles
         .iter()
@@ -198,7 +205,7 @@ fn hotkey_spec(config: &Config) -> (&[String], Vec<(&str, &[String])>) {
                 .map(|g| (p.id.as_str(), g.hotkey.as_slice()))
         })
         .collect();
-    (&config.settings.toggle_hotkey, gestures)
+    (config.settings.pause_mode, &config.settings.toggle_hotkey, gestures)
 }
 
 /// 总开关 + 所有手势快捷键去重后的注册表。同一组合键可以出现在不同配置组里（按前台程序分派），
@@ -209,17 +216,21 @@ fn shortcut_bindings(config: &Config, strict: bool, paused: bool) -> Result<Vec<
     let toggle = &config.settings.toggle_hotkey;
     if !toggle.is_empty() {
         let label = toggle.join(" + ");
-        match hotkey::Chord::parse(toggle)
+        match hotkey::Chord::parse_pause(toggle)
             .with_context(|| i18n::t_with("a.hotkey.toggleCtx", &[("label", &label)]))
         {
             Ok(chord) => {
                 toggle_chord = Some(chord);
-                bindings.push((chord, label));
+                // Hold is a mouse passthrough condition, not a global registration.
+                if config.settings.pause_mode == PauseMode::Toggle {
+                    bindings.push((chord, label));
+                }
             }
             Err(error) if strict => bail!("{error:#}"),
             Err(error) => log::warn!("{error:#}"),
         }
     }
+    let keep_when_paused = bindings.len();
     for profile in config.profiles.iter().filter(|p| !p.passthrough) {
         let mut seen = Vec::new();
         for gesture in profile
@@ -252,7 +263,7 @@ fn shortcut_bindings(config: &Config, strict: bool, paused: bool) -> Result<Vec<
         }
     }
     if paused {
-        bindings.truncate(usize::from(toggle_chord.is_some()));
+        bindings.truncate(keep_when_paused);
     }
     Ok(bindings)
 }
@@ -320,6 +331,25 @@ mod tests {
     }
 
     #[test]
+    fn pause_modes_share_one_key_but_only_toggle_is_registered() {
+        let mut cfg = Config::default();
+        cfg.settings.toggle_hotkey = vec!["win".into()];
+        add_hotkey_gesture(&mut cfg).hotkey = vec!["f22".into()];
+        let mut hold = cfg.clone();
+        hold.settings.pause_mode = PauseMode::Hold;
+        assert_ne!(hotkey_spec(&cfg), hotkey_spec(&hold));
+        assert_eq!(shortcut_bindings(&cfg, true, true).unwrap().len(), 1);
+        assert!(shortcut_bindings(&hold, true, true).unwrap().is_empty());
+        let active = shortcut_bindings(&hold, true, false).unwrap();
+        assert!(active.iter().any(|(_, name)| name == "f22"));
+        assert!(!active.iter().any(|(_, name)| name == "win"));
+        hold.settings.toggle_hotkey = vec!["f22".into()];
+        assert!(shortcut_bindings(&hold, true, false).is_err());
+        hold.settings.toggle_hotkey = vec!["ctrl".into(), "alt".into()];
+        assert!(shortcut_bindings(&hold, true, false).is_err());
+    }
+
+    #[test]
     #[ignore = "checks temporary global hotkey registrations on the Windows desktop"]
     fn pause_releases_gesture_hotkeys_keeps_toggle_and_resumes_with_latest_config() {
         let dir = tempfile::tempdir().unwrap();
@@ -351,7 +381,7 @@ mod tests {
         assert!(
             state
                 .update(|cfg| {
-                    cfg.settings.toggle_hotkey = vec!["ctrl".into()];
+                    cfg.settings.toggle_hotkey = vec!["ctrl".into(), "alt".into()];
                     Ok(())
                 })
                 .is_err()

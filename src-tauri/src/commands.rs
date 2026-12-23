@@ -299,8 +299,8 @@ pub fn cancel_pick() {
 /// 录制快捷键：由原生键盘钩子抢在系统和其它软件的热键之前截获按键，
 /// 按住的修饰键通过 `hotkey:mods` 实时回报，录到的组合键通过 `hotkey:recorded` 回报
 #[tauri::command]
-pub fn begin_key_recording(app: AppHandle) {
-    keyrec::begin(move |ev| {
+pub fn begin_key_recording(app: AppHandle, allow_modifier: Option<bool>) {
+    keyrec::begin(allow_modifier.unwrap_or(false), move |ev| {
         let _ = match ev {
             KeyRecEvent::Mods(mods) => app.emit("hotkey:mods", mods),
             KeyRecEvent::Done(keys) => app.emit("hotkey:recorded", keys),

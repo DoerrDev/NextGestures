@@ -707,6 +707,9 @@ fn dwell_gesture<'a>(
 }
 
 fn fire_dwell(app: &AppHandle, h: Hover) {
+    if !hook::is_enabled() || gesture_platform::pause::held() {
+        return;
+    }
     let hit = {
         let state = app.state::<AppState>();
         let cfg = state.config.read().unwrap();

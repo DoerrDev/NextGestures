@@ -369,7 +369,9 @@ fn dispatch_shortcut(app: &AppHandle, chord: hotkey::Chord) {
         return;
     };
     // 暂停期间只有总开关快捷键保持注册，用来恢复
-    if hotkey::Chord::parse(&config.settings.toggle_hotkey).ok() == Some(chord) {
+    if config.settings.pause_mode == gesture_core::config::PauseMode::Toggle
+        && hotkey::Chord::parse_pause(&config.settings.toggle_hotkey).ok() == Some(chord)
+    {
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
             let paused = handle.state::<AppState>().paused();

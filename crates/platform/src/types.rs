@@ -41,8 +41,33 @@ pub enum HookEvent {
 pub enum KeyRecEvent {
     /// 当前按住的修饰键，用于实时显示
     Mods(Vec<String>),
-    /// 录到一个完整组合键（修饰键 + 主键）
+    /// 录到一个完整组合键，或暂停设置允许的单个修饰键
     Done(Vec<String>),
+}
+
+/// 等到全部松开才确认单个修饰键，不能把 Win+D 或 Ctrl+Alt 误录为单键。
+#[derive(Default)]
+pub(crate) struct ModifierRecorder(u32);
+
+impl ModifierRecorder {
+    pub fn update(&mut self, mods: u32) -> Option<u32> {
+        if mods != 0 {
+            self.0 |= mods;
+            return None;
+        }
+        let seen = std::mem::take(&mut self.0);
+        seen.is_power_of_two().then_some(seen)
+    }
+}
+
+#[test]
+fn modifier_recording_requires_a_single_modifier_and_release() {
+    let mut rec = ModifierRecorder::default();
+    for mask in [1, 3, 2, 0, 8] {
+        assert_eq!(rec.update(mask), None);
+    }
+    assert_eq!(rec.update(0), Some(8));
+    assert_eq!(rec.update(0), None);
 }
 
 /// 拾取到的窗口信息，供前端在拾取弹窗里做确认展示

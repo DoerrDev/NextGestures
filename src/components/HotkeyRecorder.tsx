@@ -13,11 +13,13 @@ interface Props {
   variant?: 'inline' | 'stage'
   /** 其他录制进行中时禁止开始录制 */
   disabled?: boolean
+  /** 仅暂停快捷键支持松开单个修饰键完成录制。 */
+  allowModifier?: boolean
 }
 
 const CHIPS = ['ctrl', 'alt', 'shift', 'win']
 
-export function HotkeyRecorder({ keys, onChange, onRecordingChange, variant = 'inline', disabled = false }: Props) {
+export function HotkeyRecorder({ keys, onChange, onRecordingChange, variant = 'inline', disabled = false, allowModifier = false }: Props) {
   const [recording, setRecording] = useState(false)
   const [mods, setMods] = useState<string[]>([])
   // 父组件每次渲染都会传新的 onChange，不能让它重启原生录制
@@ -42,7 +44,7 @@ export function HotkeyRecorder({ keys, onChange, onRecordingChange, variant = 'i
     ])
     // 监听就绪后再装钩子，避免漏掉结果
     void listeners.then(() => {
-      if (alive) void api.beginKeyRecording()
+      if (alive) void api.beginKeyRecording(allowModifier)
     })
 
     const stop = () => setRecording(false)
@@ -54,7 +56,7 @@ export function HotkeyRecorder({ keys, onChange, onRecordingChange, variant = 'i
       void listeners.then((fns) => fns.forEach((off) => off()))
       void api.cancelKeyRecording()
     }
-  }, [recording])
+  }, [recording, allowModifier])
 
   const startRecording = () => {
     setMods([])
@@ -120,7 +122,7 @@ export function HotkeyRecorder({ keys, onChange, onRecordingChange, variant = 'i
                 {keyLabel(m)}
               </span>
             ))}
-            <span className="hotkey-hint">{t('pressKeys')}</span>
+            <span className="hotkey-hint">{t(allowModifier ? 'pressPauseKeys' : 'pressKeys')}</span>
           </>
         ) : keys.length > 0 ? (
           keys.map((k, i) => (

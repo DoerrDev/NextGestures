@@ -91,6 +91,7 @@ export interface Settings {
   gesture_hint_offset_y: number
   gesture_hint_topmost: boolean
   toggle_hotkey: string[]
+  pause_mode: 'toggle' | 'hold'
   language: string
   api_base: string
   feedback_nickname: string
@@ -201,7 +202,7 @@ export const api = {
   beginPick: () => invoke<void>('begin_pick'),
   cancelPick: () => invoke<void>('cancel_pick'),
   /** 结果通过 `hotkey:mods` / `hotkey:recorded` 事件回报 */
-  beginKeyRecording: () => invoke<void>('begin_key_recording'),
+  beginKeyRecording: (allowModifier = false) => invoke<void>('begin_key_recording', { allowModifier }),
   cancelKeyRecording: () => invoke<void>('cancel_key_recording'),
   beginKeySequence: (id: string) => invoke<void>('begin_key_sequence', { id }),
   stopKeySequence: (id: string) => invoke<KeySequenceEvent[]>('stop_key_sequence', { id }),

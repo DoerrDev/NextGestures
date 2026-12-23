@@ -255,6 +255,9 @@ unsafe extern "C-unwind" fn tap_callback(
         return event.as_ptr();
     }
     let Some(input) = parse(ty, ev) else { return event.as_ptr() };
+    if !matches!(input.kind, Kind::Move(Drag::None)) {
+        crate::pause::cancel_tap();
+    }
     let swallow = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         STATE.with(|s| handle(&mut s.borrow_mut(), &RealEnv, &input))
     }))
@@ -381,8 +384,8 @@ impl Env for RealEnv {
         crate::input_guard::gestures_suspended()
     }
     fn blacklisted(&self, input: &Input) -> bool {
-        // 普通滚动、未启用的触发键和总开关关闭时不需要查询目标窗口。
-        if crate::input_guard::native_input_at(input.pt) {
+        // 和贴图一样，按住暂停键开始的拖动全程放行，直到鼠标抬起。
+        if crate::pause::held() || crate::input_guard::native_input_at(input.pt) {
             return true;
         }
         self.enabled()
@@ -806,7 +809,7 @@ fn accumulate_wheel(st: &mut HookState, env: &impl Env, delta: i32) {
 
 /// 鼠标进出边角时回报；按键手势进行中不提示
 fn track_hover(st: &mut HookState, env: &impl Env, pt: (i32, i32)) {
-    let want = env.hover_on() && env.enabled() && st.button.is_none();
+    let want = env.hover_on() && env.enabled() && st.button.is_none() && !crate::pause::held();
     let region = if want { env.hover_region(pt) } else { None };
     if region != st.hover {
         st.hover = region;

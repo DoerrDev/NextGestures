@@ -44,12 +44,12 @@ static ACTIVE: Mutex<(u64, u32)> = Mutex::new((0, 0));
 
 /// 开始录制，回调在钩子线程的消息循环里执行（不在钩子回调内）。
 /// 录到组合键后会话自行结束；同一时刻只有一个会话，重复调用会顶掉上一个。
-pub fn begin(cb: impl Fn(KeyRecEvent) + Send + 'static) {
+pub fn begin(allow_modifier: bool, cb: impl Fn(KeyRecEvent) + Send + 'static) {
     cancel();
     let generation = ACTIVE.lock().unwrap().0;
     std::thread::Builder::new()
         .name("key-recorder".into())
-        .spawn(move || unsafe { run(generation, cb) })
+        .spawn(move || unsafe { run(generation, allow_modifier, cb) })
         .expect("spawn key-recorder thread");
 }
 
@@ -73,7 +73,8 @@ fn detach(tid: u32) {
     }
 }
 
-unsafe fn run(generation: u64, cb: impl Fn(KeyRecEvent)) {
+unsafe fn run(generation: u64, allow_modifier: bool, cb: impl Fn(KeyRecEvent)) {
+    let mut single = crate::types::ModifierRecorder::default();
     unsafe {
         let mut msg = MSG::default();
         // 先建好消息队列，cancel 的 PostThreadMessage 才投得进来
@@ -97,7 +98,15 @@ unsafe fn run(generation: u64, cb: impl Fn(KeyRecEvent)) {
         STATE.with(|s| *s.borrow_mut() = State::new());
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             match msg.message {
-                WM_MODS => cb(KeyRecEvent::Mods(mod_names(msg.wParam.0 as u8))),
+                WM_MODS => {
+                    let mods = msg.wParam.0 as u8;
+                    if allow_modifier && let Some(bit) = single.update(mods.into()) {
+                        detach(tid);
+                        cb(KeyRecEvent::Done(mod_names(bit as u8)));
+                        break;
+                    }
+                    cb(KeyRecEvent::Mods(mod_names(mods)));
+                }
                 WM_DONE => {
                     if let Some(key) = key_name(VIRTUAL_KEY(msg.lParam.0 as u16)) {
                         let mut keys = mod_names(msg.wParam.0 as u8);
@@ -246,6 +255,21 @@ mod tests {
     }
 
     #[test]
+    fn single_win_finishes_only_after_both_sides_are_up() {
+        let mut st = State::new();
+        let mut single = crate::types::ModifierRecorder::default();
+        let mut record = |key, down| match on_key(&mut st, vk(key), down) {
+            (true, Some(Out::Mods(mods))) => single.update(mods.into()).map(|bit| mod_names(bit as u8)),
+            (true, None) => None,
+            other => panic!("unexpected recording result {other:?}"),
+        };
+        assert!(record(VK_LWIN, true).is_none());
+        assert!(record(VK_RWIN, true).is_none());
+        assert!(record(VK_LWIN, false).is_none());
+        assert_eq!(record(VK_RWIN, false).unwrap(), ["win"]);
+    }
+
+    #[test]
     fn records_win_arrow_and_swallows_until_released() {
         let mut st = State::new();
         assert_eq!(on_key(&mut st, vk(VK_LWIN), true), (true, Some(Out::Mods(WIN))));
@@ -342,7 +366,7 @@ mod tests {
         assert!(hotkey_fired(), "baseline: the hotkey should fire without the recorder");
 
         let (tx, rx) = std::sync::mpsc::channel();
-        begin(move |ev| {
+        begin(false, move |ev| {
             let _ = tx.send(ev);
         });
         std::thread::sleep(Duration::from_millis(300));

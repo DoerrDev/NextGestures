@@ -1,4 +1,5 @@
-//! 全局快捷键：Carbon RegisterEventHotKey。
+//! 全局快捷键：Carbon RegisterEventHotKey。单个修饰键例外，仅在用户选用它作为
+//! 暂停切换键时，临时通过辅助功能事件 tap 判断是否单独按下，原样放行所有键。
 //!
 //! 选它而不是 CGEventTap：不需要辅助功能/输入监控权限，按键由系统吞掉，
 //! 重复注册同一组合会返回错误码，可以填进 failures()。
@@ -12,15 +13,64 @@
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-use std::sync::{Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use objc2_core_graphics::{CGEventSource, CGEventSourceStateID};
+use objc2_core_graphics::{CGEvent, CGEventSource, CGEventSourceStateID, CGMouseButton};
 
 use super::keys::{self, ALT, CTRL, META, SHIFT};
 
 pub use crate::types::Chord;
+
+pub(crate) fn single_modifier(name: &str) -> Option<u32> {
+    keys::modifier(keys::parse_key(name)?).map(|m| m.bit)
+}
+
+pub(crate) fn held(chord: Chord) -> bool {
+    let state = CGEventSourceStateID::CombinedSessionState;
+    (chord.1 == crate::pause::NO_MAIN || CGEventSource::key_state(state, chord.1 as u16))
+        && keys::bits_for_flags(CGEventSource::flags_state(state).0) & chord.0 == chord.0
+}
+
+pub(crate) struct ModifierWatch(Arc<super::keyrec::Stopper>);
+
+impl ModifierWatch {
+    pub fn new() -> Result<Self> {
+        use super::keyrec;
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new().name("pause-modifier".into()).spawn(move || {
+            keyrec::run_tap(&mut |kind, event, _| {
+                let Some((code, down)) = keyrec::key_of(kind, event) else {
+                    crate::pause::cancel_tap();
+                    return false;
+                };
+                let bit = keys::modifier(code).map_or(0, |m| m.bit);
+                let alone = || {
+                    let flags = CGEvent::flags(Some(event)).0;
+                    keys::bits_for_flags(flags) == bit
+                        && !keys::MODIFIERS.iter().any(|m| m.code != code && flags & m.device != 0)
+                        && !(0..5).any(|n| CGEventSource::button_state(
+                            CGEventSourceStateID::CombinedSessionState, CGMouseButton(n)))
+                };
+                if REPLAYS.load(Relaxed) == 0
+                    && let Some(chord) = crate::pause::key(bit, down, alone)
+                    && let Some(events) = EVENTS.get()
+                {
+                    let _ = events.lock().unwrap().send(chord);
+                }
+                false
+            }, |result| { let _ = tx.send(result); });
+        })?;
+        Ok(Self(rx.recv()??))
+    }
+}
+
+impl Drop for ModifierWatch {
+    fn drop(&mut self) {
+        self.0.stop();
+    }
+}
 
 impl Chord {
     pub fn parse(keys: &[String]) -> Result<Self> {
@@ -248,7 +298,12 @@ pub fn set(bindings: Vec<Binding>, strict: bool) -> Result<()> {
     if STARTED.get().is_none() {
         bail!("快捷键服务尚未启动");
     }
-    on_main(move || apply(ACTIVE.lock().unwrap().get_or_insert_with(Active::default), bindings, strict))
+    on_main(move || {
+        let mut watch = MODIFIER_WATCH.lock().unwrap();
+        crate::pause::apply(&mut watch, bindings, strict, |keys| {
+            apply(ACTIVE.lock().unwrap().get_or_insert_with(Active::default), keys, strict)
+        })
+    })
         .context("快捷键服务无响应")?
 }
 
@@ -262,6 +317,7 @@ struct Active {
 }
 
 static ACTIVE: Mutex<Option<Active>> = Mutex::new(None);
+static MODIFIER_WATCH: Mutex<Option<ModifierWatch>> = Mutex::new(None);
 
 fn apply(active: &mut Active, bindings: Vec<Binding>, strict: bool) -> Result<()> {
     let mut added = Vec::new();

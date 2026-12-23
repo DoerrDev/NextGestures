@@ -4847,6 +4847,29 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
   line-height: 1.5;
 }
 
+.sp-lbl .sp-win-warning {
+  display: block;
+  color: var(--warn);
+}
+
+/* 长组合键和录制中的修饰键提示换行，不把左侧标题挤成竖排。 */
+.sp-row:has(.hotkey) {
+  flex-wrap: wrap;
+}
+
+.sp-row:has(.hotkey) .sp-row-head {
+  flex-basis: 180px;
+}
+
+.sp-ctl:has(.hotkey) {
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.sp-ctl .hotkey {
+  min-width: 0;
+}
+
 .sp-ctl {
   flex: none;
   min-width: 0;

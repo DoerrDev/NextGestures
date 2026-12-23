@@ -100,6 +100,7 @@ const config: Config = hooks?.build?.({ g, hk, edge, btn }) ?? {
     gesture_hint_offset_y: 24,
     gesture_hint_topmost: true,
     toggle_hotkey: ['Ctrl', 'Alt', 'P'],
+    pause_mode: 'toggle',
     language: 'auto',
     api_base: '',
     feedback_nickname: '',
@@ -294,7 +295,7 @@ export function installDevMock() {
         case 'virtual_screen_size':
           return { width: 2560, height: 1440 }
         case 'begin_key_recording':
-          setTimeout(() => void emit('hotkey:recorded', ['Ctrl', 'Alt', 'K']), 600)
+          setTimeout(() => void emit('hotkey:recorded', a.allowModifier ? ['win'] : ['Ctrl', 'Alt', 'K']), 600)
           return
         case 'permission_status':
           return { required: false, accessibility: true, screen_capture: true, input_monitoring: true }

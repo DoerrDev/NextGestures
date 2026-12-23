@@ -218,6 +218,9 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
     }
     let ms = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
     if ms.dwExtraInfo != MAGIC {
+        if wparam.0 as u32 != WM_MOUSEMOVE {
+            crate::pause::cancel_tap();
+        }
         let swallow = STATE.with(|s| handle(&mut s.borrow_mut(), wparam.0 as u32, ms));
         if swallow {
             return LRESULT(1);
@@ -295,8 +298,8 @@ fn on_idle(st: &mut HookState) {
 fn handle(st: &mut HookState, msg: u32, ms: &MSLLHOOKSTRUCT) -> bool {
     let pt = (ms.pt.x, ms.pt.y);
     handle_with_native_input(st, msg, ms, |button| {
-        // 贴图上的按键、滚轮交给原生窗口，右键关闭不会被全局手势吞掉。
-        if crate::input_guard::native_input_at(pt) {
+        // 在按下时决定整段放行。即使先松开暂停键，拖动也不会被接管。
+        if crate::pause::held() || crate::input_guard::native_input_at(pt) {
             return true;
         }
         if !ENABLED.load(Relaxed) {
@@ -829,7 +832,8 @@ fn edge_click_region(pt: (i32, i32), btn: TriggerButton) -> Option<Region> {
 
 /// 鼠标进出边角时回报；按键手势进行中不提示
 fn track_hover(st: &mut HookState, pt: (i32, i32)) {
-    let want = HOVER.load(Relaxed) && ENABLED.load(Relaxed) && st.button.is_none();
+    let want = HOVER.load(Relaxed) && ENABLED.load(Relaxed) && st.button.is_none()
+        && !crate::pause::held();
     let region = if want { region_at(pt) } else { None };
     if region != st.hover {
         st.hover = region;

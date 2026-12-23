@@ -334,6 +334,16 @@ pub enum TrailMode {
     Economy,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PauseMode {
+    /// 兼容原有总开关：按一次暂停全部手势和快捷键，再按一次恢复。
+    #[default]
+    Toggle,
+    /// 只在按住期间让出鼠标输入，不改变总开关。
+    Hold,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -369,6 +379,7 @@ pub struct Settings {
     pub gesture_hint_topmost: bool,
     /// 开关手势的全局快捷键，如 ["ctrl", "alt", "g"]；空表示未设置
     pub toggle_hotkey: Vec<String>,
+    pub pause_mode: PauseMode,
     /// 界面语言：具体语言码（zh-CN / zh-TW / en）或 "auto"（跟随系统）
     pub language: String,
     /// 统计 / 用户反馈后端地址
@@ -426,6 +437,7 @@ impl Default for Settings {
             gesture_hint_offset_y: 0,
             gesture_hint_topmost: true,
             toggle_hotkey: vec![],
+            pause_mode: PauseMode::default(),
             language: "auto".into(),
             api_base: "https://software.sayhey.top".into(),
             feedback_nickname: String::new(),
@@ -1064,6 +1076,19 @@ fn arc(center: Point, r: f32, from_deg: f32, to_deg: f32, n: usize) -> Vec<Point
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pause_mode_defaults_to_toggle_and_round_trips() {
+        use super::{PauseMode, Settings};
+        let mut settings: Settings = toml::from_str("toggle_hotkey = ['ctrl', 'p']").unwrap();
+        assert_eq!(settings.pause_mode, PauseMode::Toggle);
+        settings.pause_mode = PauseMode::Hold;
+        settings.toggle_hotkey = vec!["win".into()];
+        let saved = toml::to_string(&settings).unwrap();
+        let restored: Settings = toml::from_str(&saved).unwrap();
+        assert_eq!(restored.pause_mode, PauseMode::Hold);
+        assert_eq!(restored.toggle_hotkey, ["win"]);
+    }
+
     #[test]
     fn old_settings_use_auto_and_trail_modes_round_trip() {
         use super::{Settings, TrailMode};

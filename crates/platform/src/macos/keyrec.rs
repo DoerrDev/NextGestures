@@ -157,12 +157,12 @@ static ACTIVE: Mutex<Active> = Mutex::new(Active { generation: 0, running: None 
 
 /// 开始录制，回调在事件 tap 线程里执行。
 /// 录到组合键后会话自行结束；同一时刻只有一个会话，重复调用会顶掉上一个。
-pub fn begin(cb: impl Fn(KeyRecEvent) + Send + 'static) {
+pub fn begin(allow_modifier: bool, cb: impl Fn(KeyRecEvent) + Send + 'static) {
     cancel();
     let generation = ACTIVE.lock().unwrap().generation;
     std::thread::Builder::new()
         .name("key-recorder".into())
-        .spawn(move || run(generation, cb))
+        .spawn(move || run(generation, allow_modifier, cb))
         .expect("spawn key-recorder thread");
 }
 
@@ -183,7 +183,8 @@ fn detach(generation: u64) {
     }
 }
 
-fn run(generation: u64, cb: impl Fn(KeyRecEvent)) {
+fn run(generation: u64, allow_modifier: bool, cb: impl Fn(KeyRecEvent)) {
+    let mut single = crate::types::ModifierRecorder::default();
     let mut state = State::new();
     let mut handler = |kind: CGEventType, ev: &CGEvent, stopper: &Stopper| {
         let Some((code, down)) = key_of(kind, ev) else {
@@ -191,7 +192,16 @@ fn run(generation: u64, cb: impl Fn(KeyRecEvent)) {
         };
         let (swallow, out) = on_key(&mut state, code, down);
         match out {
-            Some(Out::Mods(mods)) => cb(KeyRecEvent::Mods(mod_names(mods))),
+            Some(Out::Mods(mods)) => {
+                if allow_modifier && let Some(bit) = single.update(mods) {
+                    detach(generation);
+                    cb(KeyRecEvent::Done(mod_names(bit)));
+                    stopper.stop();
+                } else {
+                    cb(KeyRecEvent::Mods(mod_names(mods)));
+                }
+            }
+
             Some(Out::Done(mods, code)) => {
                 // 前端收到结果后会调 cancel，不能让它在按键松开前把 tap 拆掉，
                 // 否则长按产生的重复按键会漏给占用这个快捷键的程序
@@ -315,6 +325,19 @@ mod tests {
     const LEFT: u32 = 0x7B;
     const F1: u32 = 0x7A;
     const KP0: u32 = 0x52;
+
+    #[test]
+    fn single_command_finishes_on_release() {
+        let mut st = State::new();
+        let mut single = crate::types::ModifierRecorder::default();
+        for down in [true, false] {
+            let (true, Some(Out::Mods(mods))) = on_key(&mut st, LCMD, down) else {
+                panic!("expected a modifier event");
+            };
+            assert_eq!(single.update(mods), (!down).then_some(META));
+        }
+        assert_eq!(mod_names(META), ["win"]);
+    }
 
     #[test]
     fn records_cmd_arrow_and_swallows_until_released() {
