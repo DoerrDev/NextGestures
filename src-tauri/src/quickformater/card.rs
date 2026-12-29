@@ -125,6 +125,7 @@ struct Open<'a> {
     /// 把回复里的 `<option>` 显示成可单独粘贴的版本（仅气泡模式）
     choices: bool,
     translation: bool,
+    polish: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -330,7 +331,8 @@ impl Card {
         if interactive {
             let work = open.work;
             let w = ((480.0 * open.scale) as i32).min(work.right - work.left);
-            let h = ((360.0 * open.scale) as i32).min(work.bottom - work.top);
+            let height = if open.polish { 460.0 } else { 360.0 };
+            let h = ((height * open.scale) as i32).min(work.bottom - work.top);
             let left = work.left + (work.right - work.left - w) / 2;
             let top = work.top + (work.bottom - work.top - h) / 2;
             ensure!(card.frame(Bounds { left, top, right: left + w, bottom: top + h })?,
@@ -627,6 +629,7 @@ impl Placement {
             auto_close,
             choices: false,
             translation: false,
+            polish: false,
         }
     }
 }
@@ -638,9 +641,11 @@ fn manual(
 ) -> Result<()> {
     mode.replace = false;
     mode.notes = false;
+    let polish = config.actions[mode.index].id == gesture_core::ai_presets::POLISH_ID;
     let title = config.actions[mode.index].name.trim();
     let open = Open {
         translation: config.actions[mode.index].id == gesture_core::ai_presets::TRANSLATE_ID,
+        polish,
         ..position.open(Kind::Input, title, "", None, 0)
     };
     let (mut card, sender) = Card::create(app, open, owner, 0)?;
@@ -664,7 +669,18 @@ fn manual(
                     let result = request(&config, url, mode, &source, |delta| {
                         window.emit_to(LABEL, "card:append", delta)?;
                         Ok(())
-                    }).await.and_then(|output| complete(mode, &source, &output, |_| false));
+                    }).await.and_then(|output| {
+                        let (body, notes) = if polish {
+                            super::split_notes(&output)
+                        } else {
+                            (output.as_str(), "")
+                        };
+                        let result = complete(mode, &source, body, |_| false)?;
+                        if !notes.is_empty() {
+                            window.emit_to(LABEL, "card:notes", notes)?;
+                        }
+                        Ok(result)
+                    });
                     let _ = sender.send(Event::Done(result));
                 }));
             }
