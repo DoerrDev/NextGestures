@@ -310,6 +310,8 @@
   "fbRateLimited": "請求太頻繁，請稍後再試。",
   "fbServerError": "意見服務暫時出錯，請稍後重試。",
   "fbTimeout": "等待意見服務逾時。重試前會先確認是否已收到，不會重複提交。",
+  "fbUploadConnect": "連線至上傳服務失敗，請檢查網路或代理後重試。",
+  "fbUploadInterrupted": "上傳連線中斷，請在網路穩定後重試，附件已保留。",
   "fbOffline": "無法連線到意見服務，請檢查網路。",
   "fbRejected": "意見服務沒有接受這則內容，請修改後再傳送。",
   "fbUnknownError": "出錯了，請重試。",

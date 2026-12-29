@@ -310,6 +310,8 @@
   "fbRateLimited": "Too many requests. Try again later.",
   "fbServerError": "The feedback service has a problem. Try again later.",
   "fbTimeout": "The feedback service took too long. Retrying first checks whether your message arrived, so it won’t be sent twice.",
+  "fbUploadConnect": "Could not connect to the upload service. Check your network or proxy and retry.",
+  "fbUploadInterrupted": "Upload interrupted. Your attachments are still here. Retry when your connection is stable.",
   "fbOffline": "Can’t reach the feedback service. Check your network.",
   "fbRejected": "The feedback service did not accept this message. Edit it and try again.",
   "fbUnknownError": "Something went wrong. Try again.",

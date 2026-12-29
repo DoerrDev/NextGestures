@@ -28,6 +28,8 @@ describe('feedback chat', () => {
 
   it('has a message for unexpected errors', () => {
     expect(errorKey('timeout')).toBe('fbTimeout')
+    expect(errorKey('upload_connect')).toBe('fbUploadConnect')
+    expect(errorKey('upload_interrupted')).toBe('fbUploadInterrupted')
     expect(errorKey('???')).toBe('fbUnknownError')
   })
 })
