@@ -501,11 +501,11 @@ fn capture_inner(
             ensure!(target.is_current(), "取词过程中窗口已切换");
             return text
                 .filter(|text| !text.trim().is_empty())
-                .context("没有选中可复制的文字");
+                .context(crate::card_input::EmptySelection);
         }
         sleep(Duration::from_millis(10));
     }
-    anyhow::bail!("没有选中可复制的文字")
+    anyhow::bail!(crate::card_input::EmptySelection)
 }
 
 pub fn replace(

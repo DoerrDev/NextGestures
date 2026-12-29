@@ -181,7 +181,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
                 <span className="ai-ico"><Icon size={18} strokeWidth={2} /></span>
                 <span className="ai-item-text">
                   <b>{a.name || t('aiNewAction')}</b>
-                  <small>{t('aiItemMeta', { mode: a.mode === 'replace' ? t('aiModeReplace') : t('aiModeBubble'), binding: n ? t('aiGestureCount', { n }) : t('aiUnbound') })}</small>
+                  <small>{t('aiItemMeta', { mode: a.input !== 'manual' && a.mode === 'replace' ? t('aiModeReplace') : t('aiModeBubble'), binding: n ? t('aiGestureCount', { n }) : t('aiUnbound') })}</small>
                 </span>
               </button>
             )
@@ -215,13 +215,26 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
                   <div className="side-label">{t('aiFinalPrompt')}</div>
                   <pre className="ai-bubble">{action.prompt.split(SELECTION).join(sample)}</pre>
                   <p className="field-note">
-                    {action.mode === 'replace' ? t('aiResultReplace') : t('aiResultBubble')}
-                    {action.mode === 'replace' && action.notes ? t('aiNotesSeparate') : ''}
+                    {action.input !== 'manual' && action.mode === 'replace' ? t('aiResultReplace') : t('aiResultBubble')}
+                    {action.input !== 'manual' && action.mode === 'replace' && action.notes ? t('aiNotesSeparate') : ''}
                   </p>
                 </div>
               </div>
 
               <div className="ai-options">
+                <div className="field"><label id="ai-input-label">{t('aiInputMode')}</label>
+                  <div className="ai-seg" role="radiogroup" aria-labelledby="ai-input-label">
+                    {(['selection', 'manual', 'auto'] as const).map(input => {
+                      const active = (action.input ?? 'selection') === input
+                      return <button key={input} type="button" role="radio" aria-checked={active}
+                        className={active ? 'on' : ''} onClick={() => update({ input })}>
+                        {t(input === 'selection' ? 'aiSelected' : input === 'manual' ? 'aiManual' : 'aiAuto')}
+                      </button>
+                    })}
+                  </div>
+                  {action.input === 'auto' && <p className="field-note">{t('aiAutoHint')}</p>}
+                </div>
+                {action.input !== 'manual' && <>
                 <div className="field"><label>{t('aiResultHandling')}</label>
                   <div className="ai-seg" role="radiogroup">
                     {(['bubble', 'replace'] as const).map((m) => (
@@ -240,6 +253,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
                     <p className="field-note">{t('aiNotesHint')}</p>
                   </div>
                 )}
+                </>}
               </div>
               {error && <p className="error">{error}</p>}
             </div>

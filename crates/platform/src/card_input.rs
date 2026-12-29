@@ -1,5 +1,16 @@
 //! Native selection geometry and passive input observation for the floating card.
 
+#[derive(Debug)]
+pub struct EmptySelection;
+
+impl std::fmt::Display for EmptySelection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("没有选中可复制的文字")
+    }
+}
+
+impl std::error::Error for EmptySelection {}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Dismiss {
     Escape,

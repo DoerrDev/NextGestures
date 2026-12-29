@@ -46,6 +46,23 @@ html, body { margin: 0; overflow: hidden; background: transparent; }
   overflow: hidden;
 }
 #card.bare { padding-block: 10px; }
+#card.manual { inset: 16px; gap: 10px; }
+.manual header, .manual footer { display: flex; align-items: center; gap: 8px; }
+.manual strong { pointer-events: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manual header button { margin-left: auto; font-size: 18px; }
+.manual button { color: var(--text); background: var(--hover); border: none; border-radius: 6px; padding: 5px 12px; font: inherit; cursor: pointer; }
+.manual button:disabled { opacity: .5; cursor: default; }
+.manual .composer { background: var(--hover); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 8px; }
+.manual .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent); }
+.manual footer, .manual .result-bar { display: flex; justify-content: space-between; align-items: center; }
+.manual small, .manual .result-bar { color: var(--faint); font-size: 12px; }
+.manual .result-bar button { color: var(--accent); background: transparent; padding: 3px 6px; }
+.manual button:enabled:hover { filter: brightness(.92); }
+.manual .result-bar button:enabled:hover { background: var(--hover); }
+.manual footer button:last-child { background: var(--accent); color: var(--surface); }
+.manual textarea { display: block; width: 100%; resize: none; background: transparent; color: inherit; border: none; padding: 0; font: inherit; outline: none; height: 72px; margin-bottom: 6px; }
+.manual section { white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; user-select: text; flex: 1; font-size: 15px; line-height: 1.55; }
+.manual section.error { color: var(--error); }
 #card.actionable { cursor: pointer; }
 #heading {
   display: flex;

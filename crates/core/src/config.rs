@@ -452,11 +452,22 @@ impl Default for Settings {
 #[serde(rename_all = "snake_case")]
 pub enum ResultMode { Bubble, Replace }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AiInputMode {
+    #[default]
+    Selection,
+    Manual,
+    Auto,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AiAction {
     pub id: String,
     pub name: String,
     pub prompt: String,
+    #[serde(default)]
+    pub input: AiInputMode,
     pub mode: ResultMode,
     /// lucide 图标名（PascalCase），空串表示使用默认图标
     #[serde(default)]

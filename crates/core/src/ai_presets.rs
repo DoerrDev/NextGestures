@@ -24,6 +24,7 @@ fn polish_prompt(notes: bool) -> String {
 pub fn ai_presets(polish_notes: bool) -> Vec<AiAction> {
     vec![
         AiAction {
+            input: Default::default(),
             id: TRANSLATE_ID.into(),
             name: "AI 翻译".into(),
             prompt: template(include_str!("../presets/translate.txt")),
@@ -32,6 +33,7 @@ pub fn ai_presets(polish_notes: bool) -> Vec<AiAction> {
             notes: false,
         },
         AiAction {
+            input: Default::default(),
             id: POLISH_ID.into(),
             name: "AI 润色".into(),
             prompt: polish_prompt(polish_notes),
@@ -40,6 +42,7 @@ pub fn ai_presets(polish_notes: bool) -> Vec<AiAction> {
             notes: polish_notes,
         },
         AiAction {
+            input: Default::default(),
             id: JYUTPING_ID.into(),
             name: "粤拼".into(),
             prompt: template(include_str!("../presets/jyutping.txt")),
@@ -63,6 +66,23 @@ pub fn legacy_kind_to_preset(kind: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn input_mode_defaults_to_selection_and_round_trips() {
+        use crate::AiInputMode;
+        let mut action: AiAction = toml::from_str(r#"
+            id = "legacy"
+            name = "Translate"
+            prompt = "{{selection}}"
+            mode = "bubble"
+        "#).unwrap();
+        assert_eq!(action.input, AiInputMode::Selection);
+        for input in [AiInputMode::Manual, AiInputMode::Auto] {
+            action.input = input;
+            let saved = toml::to_string(&action).unwrap();
+            assert_eq!(toml::from_str::<AiAction>(&saved).unwrap(), action);
+        }
+    }
 
     #[test]
     fn presets_are_valid_templates() {

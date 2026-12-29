@@ -89,6 +89,7 @@ impl Bounds {
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum Kind {
+    Input,
     Result,
     Tutor,
     Info,
@@ -110,6 +111,7 @@ struct Open<'a> {
     auto_close: u32,
     /// 把回复里的 `<option>` 显示成可单独粘贴的版本（仅气泡模式）
     choices: bool,
+    translation: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -121,6 +123,7 @@ struct Finish {
 }
 
 enum Event {
+    Submit(String),
     Ready,
     Frame(Bounds),
     Copy(String),
@@ -147,6 +150,11 @@ fn command(window: &WebviewWindow, session: u32, event: Event) {
     {
         let _ = sender.send(event);
     }
+}
+
+#[tauri::command]
+pub fn card_submit(window: WebviewWindow, session: u32, text: String) {
+    command(&window, session, Event::Submit(text));
 }
 
 #[tauri::command]
@@ -207,6 +215,7 @@ impl Card {
         *ACTIVE.lock().unwrap() = Some((id, send.clone()));
         let app_handle = app.clone();
         let destroyed = send.clone();
+        let interactive = matches!(open.kind, Kind::Input);
         let window = on_main(app, move || {
             let window =
                 WebviewWindowBuilder::new(&app_handle, LABEL, WebviewUrl::App("card.html".into()))
@@ -217,13 +226,13 @@ impl Card {
                     .decorations(false)
                     .visible(false)
                     .focused(false)
-                    .focusable(false)
+                    .focusable(interactive)
                     .always_on_top(true)
                     .skip_taskbar(true)
                     .shadow(false)
                     .resizable(false)
                     .build()?;
-            if let Err(error) = native_window::configure(&window, Level::NonActivating) {
+            if !interactive && let Err(error) = native_window::configure(&window, Level::NonActivating) {
                 let _ = window.destroy();
                 return Err(error);
             }
@@ -263,6 +272,17 @@ impl Card {
             i18n::t("c.card.loadFailed")
         );
         card.window.emit_to(LABEL, "card:open", &open)?;
+        if interactive {
+            let work = open.work;
+            let w = ((480.0 * open.scale) as i32).min(work.right - work.left);
+            let h = ((360.0 * open.scale) as i32).min(work.bottom - work.top);
+            let left = work.left + (work.right - work.left - w) / 2;
+            let top = work.top + (work.bottom - work.top - h) / 2;
+            ensure!(card.frame(Bounds { left, top, right: left + w, bottom: top + h })?,
+                i18n::t("c.card.layoutFailed"));
+            card.window.set_focus()?;
+            return Ok((card, send));
+        }
         ensure!(
             matches!(card.events.recv_timeout(Duration::from_secs(5)), Ok(Event::Frame(rect)) if card.frame(rect)?),
             i18n::t("c.card.layoutFailed")
@@ -545,15 +565,67 @@ impl Placement {
             cursor: self.cursor,
             auto_close,
             choices: false,
+            translation: false,
         }
     }
+}
+
+// Interactive cards own keyboard focus: the passive foreground watcher would dismiss them.
+fn manual(
+    app: &AppHandle, position: Placement, owner: usize, mut mode: Mode,
+    config: AiSettings, url: reqwest::Url,
+) -> Result<()> {
+    mode.replace = false;
+    let title = config.actions[mode.index].name.trim();
+    let open = Open {
+        translation: config.actions[mode.index].id == gesture_core::ai_presets::TRANSLATE_ID,
+        ..position.open(Kind::Input, title, "", None, 0)
+    };
+    let (mut card, sender) = Card::create(app, open, owner, 0)?;
+    let config = Arc::new(config);
+    while let Ok(event) = card.events.recv() {
+        match event {
+            Event::Close => break,
+            Event::Submit(source) if card.worker.is_none() && !source.trim().is_empty() => {
+                let config = config.clone();
+                let url = url.clone();
+                let sender = sender.clone();
+                let window = card.window.clone();
+                card.worker = Some(tauri::async_runtime::spawn(async move {
+                    let result = request(&config, url, mode, &source, |delta| {
+                        window.emit_to(LABEL, "card:append", delta)?;
+                        Ok(())
+                    }).await.and_then(|output| complete(mode, &source, &output, |_| false));
+                    let _ = sender.send(Event::Done(result));
+                }));
+            }
+            Event::Done(result) => {
+                card.worker = None;
+                match result {
+                    Ok(Completion::Card(kind, text, auto_close)) => card.window.emit_to(
+                        LABEL, "card:finish", Finish { kind, text, auto_close },
+                    )?,
+                    Err(error) => card.window.emit_to(LABEL, "card:fail", error.to_string())?,
+                    Ok(Completion::Silent) => break,
+                }
+            }
+            Event::Copy(text) if !text.trim().is_empty() => {
+                let event = if selection::copy_result(owner, &text).is_ok() {
+                    "card:copied"
+                } else { "card:copy-error" };
+                card.window.emit_to(LABEL, event, ())?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn run(
     app: &AppHandle,
     mode: Mode,
     config: AiSettings,
-    target: selection::Target,
+    target: Option<selection::Target>,
     cursor: (i32, i32),
     foreground: u64,
     progress: Arc<InProgress>,
@@ -582,6 +654,9 @@ pub(super) fn run(
         }
     };
 
+    let Some(target) = target else {
+        return manual(app, Placement::new(app, None, cursor)?, owner, mode, config, url);
+    };
     let (send_anchor, receive_anchor) = mpsc::sync_channel(1);
     let anchor_start = Instant::now();
     let _anchor_worker = thread::Builder::new()
@@ -602,6 +677,10 @@ pub(super) fn run(
     let position = Placement::new(app, anchor, cursor)?;
     let source = match captured {
         Ok(text) => text,
+        Err(error) if config.actions[mode.index].input == gesture_core::AiInputMode::Auto
+            && error.is::<gesture_platform::card_input::EmptySelection>() => {
+            return manual(app, position, owner, mode, config, url);
+        }
         Err(error) => {
             return show_notice(
                 app,
