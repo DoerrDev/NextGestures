@@ -107,6 +107,7 @@ export interface Config {
 }
 
 export interface AiAction {
+  input?: 'selection' | 'manual' | 'auto'
   id: string
   name: string
   prompt: string

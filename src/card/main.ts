@@ -12,7 +12,7 @@ declare global {
   }
 }
 
-type Kind = "result" | "tutor" | "info" | "error";
+type Kind = "result" | "tutor" | "info" | "error" | "input";
 
 interface InitialState {
   kind: Kind;
@@ -26,6 +26,7 @@ interface InitialState {
   cursor: [number, number];
   /** 把 `<option>` 显示成可单独粘贴的版本（仅气泡模式） */
   choices?: boolean;
+  translation: boolean;
 }
 
 interface Completion {
@@ -91,6 +92,7 @@ function updateTitle() {
   hint.textContent = " · " + t(!hasChoices() ? "cardClickCopy" : digitKeys ? "cardClickPasteKeys" : "cardClickPaste");
   title.textContent = copied ? notice ?? t("cardCopied") : failed ? t("cardError") : {
     info: "",
+    input: state.title,
     error: state.title && !state.estimate ? state.title : t("cardError"),
     result: state.title || t("cardResult"),
     tutor: t("cardTutor"),
@@ -253,17 +255,92 @@ function flash(message: string | undefined, ms: number) {
   }, ms);
 }
 
+function inputCard(name: string, translation: boolean) {
+  card.className = "manual";
+  card.hidden = false;
+  card.innerHTML = `<header data-tauri-drag-region><strong></strong><button>×</button></header>
+    <div class="composer"><textarea></textarea><footer><small></small><button></button></footer></div>
+    <div class="result-bar"><span></span><button></button></div>
+    <section role="status"></section>`;
+  const input = card.querySelector("textarea")!;
+  const result = card.querySelector("section")!;
+  const [close, send, copy] = Array.from(card.querySelectorAll("button"));
+  const copyLabel = t(translation ? "aiCopyTranslation" : "aiCopyResult");
+  const submitLabel = t(translation ? "aiTranslateNow" : "aiSubmit");
+  card.querySelector("small")!.textContent = t("aiInputKeys");
+  card.querySelector(".result-bar span")!.textContent = t(translation ? "aiTranslated" : "cardResult");
+  card.querySelector("strong")!.textContent = name;
+  close.title = t("close");
+  close.onclick = () => void invoke("card_close", { session });
+  input.placeholder = t("aiInputHint");
+  input.setAttribute("aria-label", name);
+  input.focus();
+  send.textContent = submitLabel;
+  copy.textContent = copyLabel;
+  copy.disabled = send.disabled = true;
+  let pending = false;
+  let raw = "";
+  function finish(text: string, error = false) {
+    pending = false;
+    input.readOnly = false;
+    send.disabled = !input.value.trim();
+    send.textContent = submitLabel;
+    const parsed = error ? null : parseChoices(text, false);
+    result.textContent = parsed ? plainText(parsed, label) : text;
+    result.classList.toggle("error", error);
+    copy.disabled = error || !result.textContent.trim();
+    input.focus();
+  }
+  input.oninput = () => { send.disabled = pending || !input.value.trim(); };
+  send.onclick = () => {
+    if (pending || !input.value.trim()) return;
+    pending = input.readOnly = send.disabled = copy.disabled = true;
+    send.textContent = "…";
+    window.clearTimeout(copiedTimer);
+    copy.textContent = copyLabel;
+    result.classList.remove("error");
+    raw = result.textContent = "";
+    void invoke("card_submit", { session, text: input.value }).catch(e => finish(String(e), true));
+  };
+  input.onkeydown = e => {
+    if (e.isComposing || e.keyCode === 229 || e.key !== "Enter" || e.shiftKey) return;
+    e.preventDefault();
+    if (!e.repeat) send.click();
+  };
+  copy.onclick = () => void invoke("card_copy", { session, text: result.textContent });
+  return {
+    finish,
+    append(delta: string) {
+      raw += delta;
+      const parsed = parseChoices(raw, true);
+      result.textContent = parsed ? plainText(parsed, label) : raw;
+    },
+    copied(ok: boolean) {
+      copy.textContent = t(ok ? "cardCopied" : "cardPasteError");
+      window.clearTimeout(copiedTimer);
+      copiedTimer = window.setTimeout(() => { copy.textContent = copyLabel; }, 1600);
+    },
+  };
+}
+
 async function start() {
+  let manual: ReturnType<typeof inputCard> | undefined;
   await Promise.all([
     native.listen<InitialState>("card:open", ({ payload }) => {
+      if (payload.kind === "input") {
+        manual = inputCard(payload.title, payload.translation);
+        return;
+      }
       state = payload;
       render();
     }),
     native.listen<string>("card:append", ({ payload }) => {
+      if (manual) return manual.append(payload);
       state.text += payload;
       queueRender();
     }),
     native.listen<Completion>("card:finish", ({ payload }) => {
+      if (manual) return manual.finish(payload.text);
       state = { ...state, ...payload, streaming: false };
       const finished = parse(normalize(state.text));
       const choices = finished ? options(finished).map((option) => option.text).filter(Boolean) : [];
@@ -271,6 +348,7 @@ async function start() {
       queueRender();
     }),
     native.listen<string>("card:fail", ({ payload }) => {
+      if (manual) return manual.finish(payload, true);
       failed = true;
       state.streaming = false;
       state.text = state.text.trim() ? state.text + "\n\n⚠ " + payload : payload;
@@ -279,7 +357,8 @@ async function start() {
     native.listen<number>("card:wheel", ({ payload }) => {
       viewport.scrollTop -= payload * LINE_HEIGHT * 3 / 120;
     }),
-    native.listen("card:copied", () => flash(undefined, 1400)),
+    native.listen("card:copied", () => manual ? manual.copied(true) : flash(undefined, 1400)),
+    native.listen("card:copy-error", () => manual?.copied(false)),
     native.listen<boolean>("card:paste-failed", ({ payload }) =>
       flash(t(payload ? "cardPasteFailed" : "cardPasteError"), 2500)),
   ]);
@@ -287,9 +366,9 @@ async function start() {
     scrollFollowing = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 2;
     scrollbar();
   });
-  card.addEventListener("click", click);
+  card.addEventListener("click", event => { if (!manual) click(event); });
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") void invoke("card_close", { session }).catch(console.error);
+    if (event.key === "Escape" && !event.isComposing) void invoke("card_close", { session }).catch(console.error);
   });
   await invoke("card_ready", { session });
 }

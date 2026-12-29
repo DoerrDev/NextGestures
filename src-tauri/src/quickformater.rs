@@ -350,7 +350,13 @@ impl Drop for InProgress {
 
 pub fn spawn(app: &AppHandle, action: &Action, ai: &AiSettings) -> Result<()> {
     let mode = Mode::for_action(action, ai)?;
-    let target = selection::Target::current().context(i18n::t("c.ai.noWindow"))?;
+    let target = match ai.actions[mode.index].input {
+        gesture_core::AiInputMode::Manual => None,
+        gesture_core::AiInputMode::Auto => selection::Target::current(),
+        gesture_core::AiInputMode::Selection => {
+            Some(selection::Target::current().context(i18n::t("c.ai.noWindow"))?)
+        }
+    };
     ensure!(
         !IN_PROGRESS.swap(true, Ordering::AcqRel),
         i18n::t("c.ai.busy")
@@ -453,6 +459,7 @@ mod tests {
             let action = Action::AiCustom { id: id.into() };
             let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
             let mut actions = vec![gesture_core::AiAction {
+                input: Default::default(),
                 id: "fixture".into(),
                 name: "测试".into(),
                 prompt: "前{{selection}}后".into(),

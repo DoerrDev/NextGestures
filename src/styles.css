@@ -4106,7 +4106,12 @@ button.ai-ico.on { background: var(--accent-soft); box-shadow: var(--shadow-hard
 .ai-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
 .ai-seg button { border: 0; border-radius: 0; background: var(--color-frost-white); color: var(--color-charcoal-ink); padding: 6px 16px; box-shadow: none; white-space: nowrap; }
 .ai-seg button + button { border-left: 1px solid var(--line); }
-.ai-seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.ai-seg button.on {
+  background: var(--accent-soft);
+  color: color-mix(in srgb, var(--accent) 75%, var(--text));
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--accent);
+}
 .ai-foot { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-8); padding: var(--spacing-12) clamp(12px, 2.5cqi, 24px); border-top: 1px solid var(--line); background: var(--surface-2); }
 .ai-foot button { white-space: nowrap; flex: none; }
 .ai-foot .ai-bound { flex: 1; min-width: 0; margin: 0 var(--spacing-8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

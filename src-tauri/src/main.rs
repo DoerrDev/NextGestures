@@ -192,6 +192,7 @@ fn main() {
             pin::toolbar_ready,
             pin::toolbar_command,
             quickformater::card::card_ready,
+            quickformater::card::card_submit,
             quickformater::card::card_set_rect,
             quickformater::card::card_copy,
             quickformater::card::card_paste,

@@ -134,7 +134,7 @@ pub mod selection {
             "选区所在窗口已切换或修饰键仍按下"
         );
         let text = clipboard::read_selection_while(|| target.is_current())?;
-        ensure!(!text.trim().is_empty(), "没有选中可复制的文字");
+        ensure!(!text.trim().is_empty(), crate::card_input::EmptySelection);
         Ok(text)
     }
 
