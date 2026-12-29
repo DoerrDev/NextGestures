@@ -12,8 +12,8 @@ use objc2_app_kit::{
     NSPasteboardType, NSPasteboardTypePNG, NSPasteboardTypeRTF, NSPasteboardTypeString,
     NSPasteboardTypeTIFF, NSPasteboardWriting,
 };
-use objc2_application_services::{AXError, AXUIElement};
-use objc2_core_foundation::{CFRetained, CFString, CFType};
+use objc2_application_services::{AXError, AXUIElement, AXValue, AXValueType};
+use objc2_core_foundation::{CFRange, CFRetained, CFString, CFType};
 use objc2_core_graphics::{
     CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation,
 };
@@ -227,24 +227,57 @@ fn post_cmd_key(key: u16) -> Result<()> {
     Ok(())
 }
 
-/// 辅助功能 API 读当前焦点元素的选中文字；无权限或取不到返回 None
-pub(crate) fn ax_selected_text() -> Option<String> {
+// Some editors copy the whole line at a caret. In auto mode, keep an
+// explicit empty selection distinct from an unavailable AX attribute.
+fn selection_or_copy(
+    text: Option<String>,
+    range_length: impl FnOnce() -> Option<isize>,
+    copy: impl FnOnce() -> Option<String>,
+) -> Option<String> {
+    if text.as_ref().is_some_and(|s| !s.is_empty()) {
+        return text;
+    }
+    // A non-empty range takes precedence over an empty AXSelectedText.
+    match range_length() {
+        Some(0) => None,
+        None if text.is_some() => None,
+        _ => copy(),
+    }
+}
+
+fn ax_attribute(el: &AXUIElement, name: &str) -> Option<CFRetained<CFType>> {
+    let mut out = std::ptr::null();
+    let err = unsafe { el.copy_attribute_value(&CFString::from_str(name), NonNull::from(&mut out)) };
+    (err == AXError::Success).then_some(())?;
+    NonNull::new(out.cast_mut()).map(|p| unsafe { CFRetained::from_raw(p) })
+}
+
+fn focused_element() -> Option<CFRetained<AXUIElement>> {
     if !super::permissions::accessibility_trusted() {
         return None;
     }
-    fn attr(el: &AXUIElement, name: &str) -> Option<CFRetained<CFType>> {
-        let mut out: *const CFType = std::ptr::null();
-        let err = unsafe { el.copy_attribute_value(&CFString::from_str(name), NonNull::from(&mut out)) };
-        if err != AXError::Success {
-            return None;
-        }
-        NonNull::new(out.cast_mut()).map(|p| unsafe { CFRetained::from_raw(p) })
-    }
     let system = unsafe { AXUIElement::new_system_wide() };
-    let focused = attr(&system, "AXFocusedUIElement")?;
-    let focused = focused.downcast::<AXUIElement>().ok()?;
-    let text = attr(&focused, "AXSelectedText")?.downcast::<CFString>().ok()?.to_string();
-    (!text.is_empty()).then_some(text)
+    ax_attribute(&system, "AXFocusedUIElement")?.downcast().ok()
+}
+
+fn ax_selected_text(focused: &AXUIElement) -> Option<String> {
+    Some(ax_attribute(focused, "AXSelectedText")?.downcast::<CFString>().ok()?.to_string())
+}
+
+fn ax_selection_length(focused: &AXUIElement) -> Option<isize> {
+    let range = ax_attribute(focused, "AXSelectedTextRange")?.downcast::<AXValue>().ok()?;
+    let mut span = CFRange { location: 0, length: 0 };
+    let valid = unsafe { range.value(AXValueType::CFRange, NonNull::from(&mut span).cast()) };
+    (valid && span.location >= 0 && span.length >= 0).then_some(span.length)
+}
+
+pub(crate) fn auto_selection(copy: impl FnOnce() -> Option<String>) -> Option<String> {
+    let focused = focused_element();
+    selection_or_copy(
+        focused.as_deref().and_then(ax_selected_text),
+        || focused.as_deref().and_then(ax_selection_length),
+        copy,
+    )
 }
 
 /// 取当前选中文本：先走辅助功能，取不到再「备份剪贴板 → Cmd+C → 等变化 → 读 → 还原」
@@ -256,11 +289,19 @@ static SELECTION_CLIPBOARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub(crate) fn read_selection_while(active: impl Fn() -> bool) -> Result<String> {
     ensure!(active(), "取词过程中窗口已切换");
-    if let Some(text) = ax_selected_text() {
+    if let Some(text) = focused_element()
+        .as_deref()
+        .and_then(ax_selected_text)
+        .filter(|text| !text.is_empty())
+    {
         ensure!(active(), "取词过程中窗口已切换");
         return Ok(text);
     }
 
+    copy_selection_while(active)
+}
+
+pub(crate) fn copy_selection_while(active: impl Fn() -> bool) -> Result<String> {
     let _access = SELECTION_CLIPBOARD.lock().unwrap_or_else(|error| error.into_inner());
     let before = sequence_number();
     let backup = snapshot()?;
@@ -359,8 +400,32 @@ mod tests {
     }
 
     #[test]
+    fn auto_selection_avoids_copy_for_known_text_or_caret() {
+        let no_copy = || panic!("unexpected Cmd+C");
+        for text in ["selected", "  "] {
+            assert_eq!(
+                selection_or_copy(Some(text.into()), || panic!("unexpected range query"), no_copy),
+                Some(text.into())
+            );
+        }
+        for text in [None, Some(String::new())] {
+            assert_eq!(selection_or_copy(text, || Some(0), no_copy), None);
+        }
+        assert_eq!(selection_or_copy(Some(String::new()), || None, no_copy), None);
+    }
+
+    #[test]
+    fn auto_selection_copies_when_ax_cannot_read_selection() {
+        let copy = || Some("copied".to_owned());
+        assert_eq!(selection_or_copy(None, || None, copy), copy());
+        assert_eq!(selection_or_copy(None, || Some(3), copy), copy());
+        assert_eq!(selection_or_copy(Some(String::new()), || Some(3), copy), copy());
+        assert_eq!(selection_or_copy(None, || None, || None), None);
+    }
+
+    #[test]
     fn ax_probe_does_not_crash() {
-        println!("ax selected = {:?}", ax_selected_text());
+        let _ = auto_selection(|| None);
     }
 
     #[test]
