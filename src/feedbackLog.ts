@@ -1,7 +1,7 @@
 // Only explicitly listed diagnostic values can enter an outgoing message.
 const fields = ['id', 'visible', 'reason', 'timeout', 'points', 'moves', 'sent', 'received', 'drawn',
   'replaced', 'ms', 'starts', 'ends', 'other', 'count', 'index', 'width', 'height', 'scale',
-  'frames', 'delay', 'hidden', 'supported', 'ended'] as const
+  'frames', 'delay', 'hidden', 'supported', 'ended', 'ai', 'bytes', 'status'] as const
 
 type Entry = { kind: string } & Partial<Record<typeof fields[number], number | string | boolean | null>>
 
@@ -14,7 +14,7 @@ export interface Snapshot {
 }
 
 export const logPrefix = '[NG diagnostics]'
-const important = new Set(['sleep', 'wake', 'displays', 'screen', 'tap_reset', 'queue_drops',
+const important = new Set(['shortcut', 'card', 'upload', 'sleep', 'wake', 'displays', 'screen', 'tap_reset', 'queue_drops',
   'screen_sleep', 'screen_wake', 'unlock', 'overlay_hidden', 'overlay_visible',
   'overlay_refresh', 'overlay_guard', 'overlay_closed', 'context_lost', 'context_restored', 'frame_delay'])
 

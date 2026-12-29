@@ -310,6 +310,8 @@
   "fbRateLimited": "请求太频繁，请稍后再试。",
   "fbServerError": "反馈服务暂时出错，请稍后重试。",
   "fbTimeout": "等待反馈服务超时。重试前会先确认是否已收到，不会重复提交。",
+  "fbUploadConnect": "连接上传服务失败，请检查网络或代理后重试。",
+  "fbUploadInterrupted": "上传连接中断，请在网络稳定后重试，附件已保留。",
   "fbOffline": "连不上反馈服务，请检查网络。",
   "fbRejected": "反馈服务没有接受这条内容，请修改后再发。",
   "fbUnknownError": "出错了，请重试。",

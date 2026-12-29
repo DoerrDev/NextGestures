@@ -179,6 +179,47 @@ pub fn card_close(window: WebviewWindow, session: u32) {
     command(&window, session, Event::Close);
 }
 
+fn trace_card(reason: &'static str) {
+    log::info!("AI card: {reason}");
+    gesture_platform::diagnostics::record(gesture_platform::diagnostics::Event::Card { reason });
+}
+
+// A transient layer-0 window on macOS can briefly outrank the selected window.
+// Debounce display dismissal only; selection and paste still check the exact target.
+fn dismiss_on_change(original: u64, current: u64, tolerate: bool, misses: &mut u8) -> bool {
+    if original == current {
+        *misses = 0;
+        return false;
+    }
+    if !tolerate || (current >> 32 != 0 && current >> 32 != original >> 32) {
+        return true;
+    }
+    *misses = misses.saturating_add(1);
+    *misses >= 3
+}
+
+#[cfg(test)]
+mod foreground_tests {
+    use super::dismiss_on_change;
+
+    #[test]
+    fn temporary_window_recovers_but_persistent_switch_closes() {
+        let mut n = 0;
+        let app = 7_u64 << 32;
+        for current in [0, app + 2, app + 1, app + 2, app + 2] {
+            assert!(!dismiss_on_change(app + 1, current, true, &mut n));
+        }
+        assert!(dismiss_on_change(app + 1, app + 2, true, &mut n));
+    }
+
+    #[test]
+    fn different_app_and_strict_mode_close_immediately() {
+        let app = 7_u64 << 32;
+        assert!(dismiss_on_change(app, 8_u64 << 32, true, &mut 0));
+        assert!(dismiss_on_change(app, app + 1, false, &mut 0));
+    }
+}
+
 struct Card {
     window: WebviewWindow,
     events: mpsc::Receiver<Event>,
@@ -324,17 +365,21 @@ impl Card {
             false
         })
         .ok();
+        trace_card(if pending { "request_started" } else { "notice" });
+        let tolerate = cfg!(target_os = "macos") && pending && !replace;
+        let mut misses = 0;
         let mut poll_at = Instant::now() + FOREGROUND_INTERVAL;
         let mut deadline = close_at(auto_close);
         loop {
             let now = Instant::now();
             if deadline.is_some_and(|deadline| now >= deadline) {
-                log::debug!("AI 卡片关闭: 自动关闭超时");
+                trace_card("close_timeout");
                 break;
             }
             if now >= poll_at {
                 let current = foreground_token();
-                if self.foreground != current {
+                if dismiss_on_change(self.foreground, current, tolerate, &mut misses) {
+                    trace_card("close_foreground");
                     log::debug!(
                         "AI 卡片关闭: 前台变化 {:#x} -> {current:#x}",
                         self.foreground
@@ -354,11 +399,11 @@ impl Card {
             };
             match event {
                 Event::Close | Event::Escape => {
-                    log::debug!("AI 卡片关闭: 窗口关闭或 Esc");
+                    trace_card("close_button_or_escape");
                     break;
                 }
                 Event::Outside if !pending || !replace => {
-                    log::debug!("AI 卡片关闭: 点击卡片外部");
+                    trace_card("close_outside");
                     break;
                 }
                 Event::Frame(bounds) => {
@@ -399,6 +444,7 @@ impl Card {
                     self.window.emit_to(LABEL, "card:append", delta)?;
                 }
                 Event::Done(result) => {
+                    trace_card(if result.is_ok() { "request_done" } else { "request_failed" });
                     pending = false;
                     match result {
                         Ok(Completion::Silent) => break,
@@ -446,6 +492,7 @@ impl Card {
 
 impl Drop for Card {
     fn drop(&mut self) {
+        trace_card("destroy");
         self.cancelled.store(true, Ordering::Release);
         if let Some(worker) = &self.worker {
             worker.abort();

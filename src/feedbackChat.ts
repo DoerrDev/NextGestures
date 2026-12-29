@@ -31,6 +31,8 @@ const errors: Record<string, Key> = {
   server_error: 'fbServerError',
   timeout: 'fbTimeout',
   offline: 'fbOffline',
+  upload_connect: 'fbUploadConnect',
+  upload_interrupted: 'fbUploadInterrupted',
   rejected: 'fbRejected',
   invalid_response: 'fbServerError',
   invalid_media: 'fbInvalidMedia',

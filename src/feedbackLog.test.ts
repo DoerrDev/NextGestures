@@ -13,6 +13,18 @@ it('filters and bins both endpoints of the selected range', () => {
   expect(buildReport(data, 60, now).text).toContain('3/3')
 })
 
+it('includes shortcut, card and upload diagnostics without content', () => {
+  const data = snapshot([
+    [now - 3, { kind: 'shortcut', ai: true }],
+    [now - 2, { kind: 'card', reason: 'close_foreground' }],
+    [now, { kind: 'upload', reason: 'response', bytes: 512, status: 503, ms: 34 }],
+  ])
+  const { text } = buildReport(data, 15, now)
+  expect(text).toContain('shortcut ai=true')
+  expect(text).toContain('card reason=close_foreground')
+  expect(text).toContain('upload reason=response ms=34 bytes=512 status=503')
+})
+
 it('does not send an empty report', () => {
   expect(buildReport(snapshot([]), 60, now).text).toBe('')
 })

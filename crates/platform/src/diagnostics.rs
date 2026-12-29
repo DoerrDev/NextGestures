@@ -10,6 +10,9 @@ use std::time::SystemTime;
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Event {
     Started,
+    Shortcut { ai: bool },
+    Card { reason: &'static str },
+    Upload { reason: &'static str, bytes: u64, ms: u64, status: u16 },
     Sleep,
     Wake,
     ScreenSleep,

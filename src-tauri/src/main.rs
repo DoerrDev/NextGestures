@@ -391,7 +391,12 @@ fn dispatch_shortcut(app: &AppHandle, chord: hotkey::Chord) {
     };
     let action = hit.gesture.action.clone();
     let gesture_id = hit.gesture.id.clone();
+    let hit_name = hit.gesture.name.clone();
     drop(config);
+    log::info!("命中快捷键 {} @ {}", hit_name, exe);
+    gesture_platform::diagnostics::record(gesture_platform::diagnostics::Event::Shortcut {
+        ai: action.is_ai(),
+    });
     action::spawn_from_shortcut(app.clone(), action, chord, gesture_id);
 }
 

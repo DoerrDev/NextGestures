@@ -125,6 +125,15 @@ pub async fn feedback_upload(
         window,
         percent: 0,
     };
+    let started = std::time::Instant::now();
+    let trace = move |reason: &'static str, status: u16| {
+        let ms = started.elapsed().as_millis() as u64;
+        log::info!("feedback upload: {reason} bytes={len} ms={ms} status={status}");
+        gesture_platform::diagnostics::record(gesture_platform::diagnostics::Event::Upload {
+            reason, bytes: len, ms, status,
+        });
+    };
+    trace("start", 0);
     let handle = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let backend = handle.state::<Backend>();
@@ -138,11 +147,21 @@ pub async fn feedback_upload(
             .send()
             .map_err(|e| {
                 if flag.load(Ordering::Relaxed) {
-                    "cancelled".into()
-                } else {
-                    network(e)
+                    trace("cancelled", 0);
+                    return String::from("cancelled");
                 }
+                let reason = if e.is_timeout() {
+                    "timeout"
+                } else if e.is_connect() {
+                    "upload_connect"
+                } else {
+                    "upload_interrupted"
+                };
+                trace(reason, 0);
+                log::warn!("feedback upload: {:?}", e.without_url());
+                reason.to_string()
             })?;
+        trace("response", response.status().as_u16());
         match response.status().as_u16() {
             404 | 405 | 503 => return Err("media_unavailable".into()),
             413 | 415 | 422 => return Err("invalid_media".into()),
@@ -161,7 +180,9 @@ pub async fn feedback_upload(
     })
     .await;
     upload.0.lock().unwrap().take();
-    result.map_err(|e| e.to_string())?
+    let result = result.map_err(|e| e.to_string()).and_then(|value| value);
+    trace(if result.is_ok() { "complete" } else { "failed" }, 0);
+    result
 }
 
 #[tauri::command]
