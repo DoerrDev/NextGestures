@@ -217,3 +217,15 @@
 [data-float] .record-border[data-phase='recording'] { border-color: var(--ba-red); }
 [data-float] .grip { border-radius: 0; background: var(--ba-yellow); border: 1.5px solid #111111; }
 [data-float] #status { border-radius: 0; background: var(--ba-ink); color: var(--ba-paper); box-shadow: inset 6px 0 0 var(--ba-yellow); }
+
+[data-float='ai'] .ai-header { box-shadow: inset 0 -2px var(--ba-ink); }
+[data-float='ai'] .ai-orb { background: var(--ba-red); box-shadow: none; }
+[data-float='ai'] .ai-question {
+  background: var(--ba-blue);
+  color: white;
+  border-radius: 0;
+  box-shadow: 4px 4px var(--ba-yellow);
+  margin-top: 12px;
+}
+[data-float='ai'] .ai-composer { box-shadow: 4px 4px var(--ba-ink); }
+[data-float='ai'] .ai-send { border-radius: 0; }

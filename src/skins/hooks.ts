@@ -49,6 +49,10 @@ export const FLOAT_VARS: [string, string, string, string][] = [
 
 /** 浮层窗口里对皮肤公开的选择器，同样是对外承诺（skins.test.ts 会检查它们还在各自的样式表里） */
 export const FLOAT_HOOKS: [string, string, string, string][] = [
+  ["[data-float='ai'] .ai-card", 'AI 卡片', 'AI 卡片', 'AI card'],
+  ['.ai-header / .ai-orb / .ai-art', '标题栏 / 标志 / 装饰位（data-skin-slot: ai-header、ai-background）', '標題列 / 標誌 / 裝飾位（data-skin-slot: ai-header、ai-background）', 'header / orb / decoration (data-skin-slot: ai-header, ai-background)'],
+  ['.ai-question / .ai-answer / .ai-actions', '提问气泡 / 回答 / 操作区', '提問氣泡 / 回答 / 操作區', 'question / answer / actions'],
+  ['.ai-composer / .ai-send', '输入框 / 发送按钮', '輸入框 / 傳送按鈕', 'composer / send button'],
   ["[data-float='tray'] .tm", '托盘菜单', '系統匣選單', 'tray menu'],
   ['.tm-head / .tm-status', '托盘菜单头部 / 运行状态', '系統匣選單標頭 / 執行狀態', 'tray menu header / running status'],
   ['.tm-item / .tm-switch / .tm-quit', '菜单项 / 开关 / 退出项', '選單項目 / 開關 / 結束項目', 'menu item / switch / quit item'],

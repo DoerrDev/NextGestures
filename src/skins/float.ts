@@ -10,7 +10,7 @@
  */
 import { sanitizeCss } from './sanitize'
 
-export type FloatKind = 'tray' | 'capture' | 'toolbar' | 'pin' | 'recorder'
+export type FloatKind = 'tray' | 'capture' | 'toolbar' | 'pin' | 'recorder' | 'ai'
 
 export const FLOAT_KEY = 'ng-float-skin'
 const STYLE_ID = 'ng-float-skin'

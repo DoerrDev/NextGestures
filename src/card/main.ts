@@ -4,7 +4,9 @@ import { type Bounds, type Side, height, pinAbove, place, width } from "./placem
 import { initLang } from "../langInit";
 import { t } from "../i18n";
 import { type Part, options, parseChoices, plainText } from "./choices";
-import { manualStream } from "./manualStream";
+import { inputCard } from "./inputCard";
+import { initFloatSkin } from "../skins/float";
+import "../skins/float.css";
 import "./style.css";
 
 declare global {
@@ -257,93 +259,12 @@ function flash(message: string | undefined, ms: number) {
   }, ms);
 }
 
-function inputCard(name: string, translation: boolean, polish: boolean) {
-  card.className = "manual";
-  card.hidden = false;
-  card.innerHTML = `<header data-tauri-drag-region><strong></strong><button>×</button></header>
-    <div class="composer"><textarea></textarea><footer><small></small><button></button></footer></div>
-    <div class="result-bar"><span></span><button></button></div>
-    <section role="status"></section>`;
-  const input = card.querySelector("textarea")!;
-  const result = card.querySelector("section")!;
-  const [close, send, copy] = Array.from(card.querySelectorAll("button"));
-  const copyLabel = t(polish ? "aiCopyPolish" : translation ? "aiCopyTranslation" : "aiCopyResult");
-  const submitLabel = t(polish ? "aiPolishNow" : translation ? "aiTranslateNow" : "aiSubmit");
-  const notes = document.createElement("details");
-  const summary = document.createElement("summary");
-  const explanation = document.createElement("div");
-  summary.textContent = t("cardTutor");
-  notes.append(summary, explanation);
-  notes.hidden = true;
-  if (polish) card.append(notes);
-  card.querySelector("small")!.textContent = t("aiInputKeys");
-  card.querySelector(".result-bar span")!.textContent = t(polish ? "aiPolished" : translation ? "aiTranslated" : "cardResult");
-  card.querySelector("strong")!.textContent = name;
-  close.title = t("close");
-  close.onclick = () => void invoke("card_close", { session });
-  input.placeholder = t("aiInputHint");
-  input.setAttribute("aria-label", name);
-  input.focus();
-  send.textContent = submitLabel;
-  copy.textContent = copyLabel;
-  copy.disabled = send.disabled = true;
-  const stream = manualStream(raw => {
-    const body = polish ? raw.split(/^[ \t]*<notes>[ \t]*\r?$/m, 1)[0] : raw;
-    const parsed = parseChoices(body, true);
-    result.textContent = parsed ? plainText(parsed, label) : body;
-  });
-  function finish(text: string, error = false) {
-    stream.finish();
-    input.readOnly = false;
-    send.disabled = !input.value.trim();
-    send.textContent = submitLabel;
-    const parsed = error ? null : parseChoices(text, false);
-    result.textContent = parsed ? plainText(parsed, label) : text;
-    result.classList.toggle("error", error);
-    copy.disabled = error || !result.textContent.trim();
-    input.focus();
-  }
-  input.oninput = () => { send.disabled = stream.pending || !input.value.trim(); };
-  send.onclick = () => {
-    if (!stream.begin(input.value)) return;
-    input.readOnly = send.disabled = copy.disabled = true;
-    send.textContent = "…";
-    window.clearTimeout(copiedTimer);
-    copy.textContent = copyLabel;
-    result.classList.remove("error");
-    result.textContent = "";
-    notes.hidden = true;
-    notes.open = false;
-    explanation.textContent = "";
-    void invoke("card_submit", { session, text: input.value }).catch(e => finish(String(e), true));
-  };
-  input.onkeydown = e => {
-    if (e.isComposing || e.keyCode === 229 || e.key !== "Enter" || e.shiftKey) return;
-    e.preventDefault();
-    if (!e.repeat) send.click();
-  };
-  copy.onclick = () => void invoke("card_copy", { session, text: result.textContent });
-  return {
-    finish,
-    append: stream.append,
-    showNotes(text: string) {
-      explanation.textContent = text;
-      notes.hidden = !text;
-    },
-    copied(ok: boolean) {
-      copy.textContent = t(ok ? "cardCopied" : "cardPasteError");
-      window.clearTimeout(copiedTimer);
-      copiedTimer = window.setTimeout(() => { copy.textContent = copyLabel; }, 1600);
-    },
-  };
-}
-
 async function start() {
   let manual: ReturnType<typeof inputCard> | undefined;
   await Promise.all([
     native.listen<InitialState>("card:open", ({ payload }) => {
       if (payload.kind === "input") {
-        manual = inputCard(payload.title, payload.translation, payload.polish);
+        manual = inputCard(card, session, payload);
         return;
       }
       state = payload;
@@ -389,4 +310,5 @@ async function start() {
   await invoke("card_ready", { session });
 }
 
+initFloatSkin("ai");
 void initLang().then(start).catch(console.error);

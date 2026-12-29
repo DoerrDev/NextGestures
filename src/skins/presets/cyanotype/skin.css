@@ -221,3 +221,16 @@
 .switch.on::after {
   background: var(--on-accent);
 }
+
+[data-float='ai'] [data-skin-slot='ai-background'] {
+  background-image: linear-gradient(var(--line) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 23px 23px;
+  opacity: .47;
+  mask-image: linear-gradient(155deg, black, transparent 53%, black);
+}
+[data-float='ai'] .ai-orb {
+  background: radial-gradient(circle, var(--accent) 21%, transparent 24%, transparent 38%, var(--accent) 41%, var(--accent) 47%, transparent 50%);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+[data-float='ai'] .ai-question { box-shadow: inset 3px 0 var(--accent); }

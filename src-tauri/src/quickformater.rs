@@ -71,11 +71,47 @@ pub(crate) fn endpoint(base_url: &str) -> Result<reqwest::Url> {
     Ok(url)
 }
 
+// Only interactive cards supply previous turns. Never forward arbitrary roles or
+// keep conversation state between windows. Drop the oldest turns first.
+fn chat_messages(system: Option<&str>, history: &[[String; 2]], prompt: String) -> Vec<Value> {
+    let mut budget = (256 * 1024usize).min((2 * 1024 * 1024usize).saturating_sub(prompt.len()));
+    let count = history.iter().rev().take(6).take_while(|[question, answer]| {
+        let bytes = question.len() + answer.len();
+        if bytes > budget { return false; }
+        budget -= bytes;
+        true
+    }).count();
+    let mut messages = Vec::new();
+    if let Some(rule) = system {
+        messages.push(json!({"role":"system", "content":rule}));
+    }
+    for [question, answer] in &history[history.len() - count..] {
+        messages.push(json!({"role":"user", "content":question}));
+        messages.push(json!({"role":"assistant", "content":answer}));
+    }
+    messages.push(json!({"role":"user", "content":prompt}));
+    messages
+}
+
+#[test]
+fn manual_history_is_bounded_and_ordered() {
+    let turns: Vec<_> = (0..9).map(|i| [i.to_string(), "answer".into()]).collect();
+    let messages = chat_messages(Some("rule"), &turns, "next".into());
+    assert_eq!(messages.len(), 14);
+    assert_eq!(messages[0]["role"], "system");
+    assert_eq!(messages[1]["content"], "3");
+    assert_eq!(messages[12]["role"], "assistant");
+    assert_eq!(messages[13]["content"], "next");
+    let huge = [["x".repeat(256 * 1024), "y".into()]];
+    assert_eq!(chat_messages(None, &huge, "next".into()).len(), 1);
+}
+
 async fn request(
     config: &AiSettings,
     endpoint: reqwest::Url,
     mode: Mode,
     source: &str,
+    history: &[[String; 2]],
     on_delta: impl FnMut(&str) -> Result<()>,
 ) -> Result<String> {
     ensure!(source.len() <= 256 * 1024, i18n::t("c.ai.selectionTooLong"));
@@ -106,12 +142,7 @@ async fn request(
         (true, true) => Some(NOTES_PROMPT),
         (true, false) => None,
     };
-    let messages = match system {
-        Some(system) => {
-            json!([{"role":"system", "content":system}, {"role":"user", "content":prompt}])
-        }
-        None => json!([{"role":"user", "content":prompt}]),
-    };
+    let messages = chat_messages(system, history, prompt);
     let body = json!({
         "model": config.model.trim(),
         "stream": true,
@@ -542,6 +573,7 @@ mod tests {
                 endpoint(&config.base_url).unwrap(),
                 mode,
                 "選中文字",
+                &[],
                 |_| Ok(()),
             ))
             .unwrap();

@@ -95,8 +95,14 @@ describe('public skin hooks', () => {
     const missing = hookClasses().filter((c) => !new RegExp(`\\.${c}(?![\\w-])`).test(css))
     expect(missing).toEqual([])
   })
+  it('keeps AI decoration slots available to floating skins', () => {
+    const card = readFileSync(resolve(__dirname, '../card/inputCard.ts'), 'utf8')
+    for (const slot of ['ai-background', 'ai-header', 'ai-orb']) {
+      expect(card).toContain('data-skin-slot="' + slot + '"')
+    }
+  })
   it('floating window hooks and tokens still exist', () => {
-    const css = ['../tray/style.css', '../toolbar/toolbar.css', '../recorder/styles.css', '../capture/style.css', 'float.css']
+    const css = ['../card/style.css', '../tray/style.css', '../toolbar/toolbar.css', '../recorder/styles.css', '../capture/style.css', 'float.css']
       .map((f) => readFileSync(resolve(__dirname, f), 'utf8')).join('\n')
     expect(hookClasses(FLOAT_HOOKS).filter((c) => !new RegExp(`\.${c}(?![\w-])`).test(css))).toEqual([])
     const vars = FLOAT_VARS.flatMap(([v]) => v.split(' / '))

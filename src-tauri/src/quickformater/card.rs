@@ -138,7 +138,8 @@ struct Finish {
 
 enum Event {
     Focus,
-    Submit(String),
+    Submit(String, Vec<[String; 2]>),
+    Pin(bool),
     Ready,
     Frame(Bounds),
     Copy(String),
@@ -168,8 +169,13 @@ fn command(window: &WebviewWindow, session: u32, event: Event) {
 }
 
 #[tauri::command]
-pub fn card_submit(window: WebviewWindow, session: u32, text: String) {
-    command(&window, session, Event::Submit(text));
+pub fn card_submit(window: WebviewWindow, session: u32, text: String, history: Vec<[String; 2]>) {
+    command(&window, session, Event::Submit(text, history));
+}
+
+#[tauri::command]
+pub fn card_pin(window: WebviewWindow, session: u32, pinned: bool) {
+    command(&window, session, Event::Pin(pinned));
 }
 
 #[tauri::command]
@@ -330,9 +336,8 @@ impl Card {
         card.window.emit_to(LABEL, "card:open", &open)?;
         if interactive {
             let work = open.work;
-            let w = ((480.0 * open.scale) as i32).min(work.right - work.left);
-            let height = if open.polish { 460.0 } else { 360.0 };
-            let h = ((height * open.scale) as i32).min(work.bottom - work.top);
+            let w = ((650.0 * open.scale) as i32).min(work.right - work.left);
+            let h = ((645.0 * open.scale) as i32).min(work.bottom - work.top);
             let left = work.left + (work.right - work.left - w) / 2;
             let top = work.top + (work.bottom - work.top - h) / 2;
             ensure!(card.frame(Bounds { left, top, right: left + w, bottom: top + h })?,
@@ -660,13 +665,15 @@ fn manual(
                 let _ = card.window.unminimize();
                 let _ = card.window.set_focus();
             }
-            Event::Submit(source) if card.worker.is_none() && !source.trim().is_empty() => {
+            Event::Pin(pinned) => card.window.set_always_on_top(pinned)?,
+            Event::Frame(bounds) => { card.frame(bounds)?; }
+            Event::Submit(source, history) if card.worker.is_none() && !source.trim().is_empty() => {
                 let config = config.clone();
                 let url = url.clone();
                 let sender = sender.clone();
                 let window = card.window.clone();
                 card.worker = Some(tauri::async_runtime::spawn(async move {
-                    let result = request(&config, url, mode, &source, |delta| {
+                    let result = request(&config, url, mode, &source, &history, |delta| {
                         window.emit_to(LABEL, "card:append", delta)?;
                         Ok(())
                     }).await.and_then(|output| {
@@ -817,7 +824,7 @@ pub(super) fn run(
     let streaming = Arc::new(Mutex::new(StreamBuffer::default()));
     let worker_streaming = streaming.clone();
     card.worker = Some(tauri::async_runtime::spawn(async move {
-        let result = request(&config, url, mode, &source, |delta| {
+        let result = request(&config, url, mode, &source, &[], |delta| {
             if !mode.replace && !delta.is_empty() {
                 let mut stream = worker_streaming.lock().unwrap();
                 stream.text.push_str(delta);
