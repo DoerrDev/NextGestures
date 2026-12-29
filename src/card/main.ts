@@ -27,6 +27,7 @@ interface InitialState {
   /** 把 `<option>` 显示成可单独粘贴的版本（仅气泡模式） */
   choices?: boolean;
   translation: boolean;
+  polish: boolean;
 }
 
 interface Completion {
@@ -255,7 +256,7 @@ function flash(message: string | undefined, ms: number) {
   }, ms);
 }
 
-function inputCard(name: string, translation: boolean) {
+function inputCard(name: string, translation: boolean, polish: boolean) {
   card.className = "manual";
   card.hidden = false;
   card.innerHTML = `<header data-tauri-drag-region><strong></strong><button>×</button></header>
@@ -265,10 +266,17 @@ function inputCard(name: string, translation: boolean) {
   const input = card.querySelector("textarea")!;
   const result = card.querySelector("section")!;
   const [close, send, copy] = Array.from(card.querySelectorAll("button"));
-  const copyLabel = t(translation ? "aiCopyTranslation" : "aiCopyResult");
-  const submitLabel = t(translation ? "aiTranslateNow" : "aiSubmit");
+  const copyLabel = t(polish ? "aiCopyPolish" : translation ? "aiCopyTranslation" : "aiCopyResult");
+  const submitLabel = t(polish ? "aiPolishNow" : translation ? "aiTranslateNow" : "aiSubmit");
+  const notes = document.createElement("details");
+  const summary = document.createElement("summary");
+  const explanation = document.createElement("div");
+  summary.textContent = t("cardTutor");
+  notes.append(summary, explanation);
+  notes.hidden = true;
+  if (polish) card.append(notes);
   card.querySelector("small")!.textContent = t("aiInputKeys");
-  card.querySelector(".result-bar span")!.textContent = t(translation ? "aiTranslated" : "cardResult");
+  card.querySelector(".result-bar span")!.textContent = t(polish ? "aiPolished" : translation ? "aiTranslated" : "cardResult");
   card.querySelector("strong")!.textContent = name;
   close.title = t("close");
   close.onclick = () => void invoke("card_close", { session });
@@ -300,6 +308,9 @@ function inputCard(name: string, translation: boolean) {
     copy.textContent = copyLabel;
     result.classList.remove("error");
     raw = result.textContent = "";
+    notes.hidden = true;
+    notes.open = false;
+    explanation.textContent = "";
     void invoke("card_submit", { session, text: input.value }).catch(e => finish(String(e), true));
   };
   input.onkeydown = e => {
@@ -310,10 +321,15 @@ function inputCard(name: string, translation: boolean) {
   copy.onclick = () => void invoke("card_copy", { session, text: result.textContent });
   return {
     finish,
+    showNotes(text: string) {
+      explanation.textContent = text;
+      notes.hidden = !text;
+    },
     append(delta: string) {
       raw += delta;
-      const parsed = parseChoices(raw, true);
-      result.textContent = parsed ? plainText(parsed, label) : raw;
+      const body = polish ? raw.split(/^\s*<notes>\s*$/m, 1)[0] : raw;
+      const parsed = parseChoices(body, true);
+      result.textContent = parsed ? plainText(parsed, label) : body;
     },
     copied(ok: boolean) {
       copy.textContent = t(ok ? "cardCopied" : "cardPasteError");
@@ -328,12 +344,13 @@ async function start() {
   await Promise.all([
     native.listen<InitialState>("card:open", ({ payload }) => {
       if (payload.kind === "input") {
-        manual = inputCard(payload.title, payload.translation);
+        manual = inputCard(payload.title, payload.translation, payload.polish);
         return;
       }
       state = payload;
       render();
     }),
+    native.listen<string>("card:notes", ({ payload }) => manual?.showNotes(payload)),
     native.listen<string>("card:append", ({ payload }) => {
       if (manual) return manual.append(payload);
       state.text += payload;
