@@ -4,6 +4,7 @@ import { type Bounds, type Side, height, pinAbove, place, width } from "./placem
 import { initLang } from "../langInit";
 import { t } from "../i18n";
 import { type Part, options, parseChoices, plainText } from "./choices";
+import { manualStream } from "./manualStream";
 import "./style.css";
 
 declare global {
@@ -278,10 +279,12 @@ function inputCard(name: string, translation: boolean) {
   send.textContent = submitLabel;
   copy.textContent = copyLabel;
   copy.disabled = send.disabled = true;
-  let pending = false;
-  let raw = "";
+  const stream = manualStream(raw => {
+    const parsed = parseChoices(raw, true);
+    result.textContent = parsed ? plainText(parsed, label) : raw;
+  });
   function finish(text: string, error = false) {
-    pending = false;
+    stream.finish();
     input.readOnly = false;
     send.disabled = !input.value.trim();
     send.textContent = submitLabel;
@@ -291,15 +294,15 @@ function inputCard(name: string, translation: boolean) {
     copy.disabled = error || !result.textContent.trim();
     input.focus();
   }
-  input.oninput = () => { send.disabled = pending || !input.value.trim(); };
+  input.oninput = () => { send.disabled = stream.pending || !input.value.trim(); };
   send.onclick = () => {
-    if (pending || !input.value.trim()) return;
-    pending = input.readOnly = send.disabled = copy.disabled = true;
+    if (!stream.begin(input.value)) return;
+    input.readOnly = send.disabled = copy.disabled = true;
     send.textContent = "…";
     window.clearTimeout(copiedTimer);
     copy.textContent = copyLabel;
     result.classList.remove("error");
-    raw = result.textContent = "";
+    result.textContent = "";
     void invoke("card_submit", { session, text: input.value }).catch(e => finish(String(e), true));
   };
   input.onkeydown = e => {
@@ -310,11 +313,7 @@ function inputCard(name: string, translation: boolean) {
   copy.onclick = () => void invoke("card_copy", { session, text: result.textContent });
   return {
     finish,
-    append(delta: string) {
-      raw += delta;
-      const parsed = parseChoices(raw, true);
-      result.textContent = parsed ? plainText(parsed, label) : raw;
-    },
+    append: stream.append,
     copied(ok: boolean) {
       copy.textContent = t(ok ? "cardCopied" : "cardPasteError");
       window.clearTimeout(copiedTimer);

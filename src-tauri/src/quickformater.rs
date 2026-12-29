@@ -357,10 +357,12 @@ pub fn spawn(app: &AppHandle, action: &Action, ai: &AiSettings) -> Result<()> {
             Some(selection::Target::current().context(i18n::t("c.ai.noWindow"))?)
         }
     };
-    ensure!(
-        !IN_PROGRESS.swap(true, Ordering::AcqRel),
-        i18n::t("c.ai.busy")
-    );
+    if IN_PROGRESS.swap(true, Ordering::AcqRel) {
+        if card::refocus(&ai.actions[mode.index].id) {
+            return Ok(());
+        }
+        bail!(i18n::t("c.ai.busy"));
+    }
     let progress = Arc::new(InProgress);
     let app = app.clone();
     let config = ai.clone();

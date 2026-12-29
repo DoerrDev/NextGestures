@@ -28,7 +28,20 @@ const SHADOW_PAD: f64 = 16.0;
 const FOREGROUND_INTERVAL: Duration = Duration::from_millis(250);
 static NEXT_SESSION: AtomicU32 = AtomicU32::new(1);
 static SINGLE_CARD: Mutex<()> = Mutex::new(());
-static ACTIVE: Mutex<Option<(u32, mpsc::Sender<Event>)>> = Mutex::new(None);
+struct Session {
+    id: u32,
+    sender: mpsc::Sender<Event>,
+    manual_action: Option<String>,
+}
+
+static ACTIVE: Mutex<Option<Session>> = Mutex::new(None);
+
+pub(super) fn refocus(action: &str) -> bool {
+    ACTIVE.lock().unwrap().as_ref().is_some_and(|session| {
+        session.manual_action.as_deref() == Some(action)
+            && session.sender.send(Event::Focus).is_ok()
+    })
+}
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Bounds {
@@ -123,6 +136,7 @@ struct Finish {
 }
 
 enum Event {
+    Focus,
     Submit(String),
     Ready,
     Frame(Bounds),
@@ -145,7 +159,7 @@ fn command(window: &WebviewWindow, session: u32, event: Event) {
     if window.label() != LABEL {
         return;
     }
-    if let Some((id, sender)) = &*ACTIVE.lock().unwrap()
+    if let Some(Session { id, sender, .. }) = &*ACTIVE.lock().unwrap()
         && *id == session
     {
         let _ = sender.send(event);
@@ -253,7 +267,7 @@ impl Card {
     ) -> Result<(Self, mpsc::Sender<Event>)> {
         let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         let (send, events) = mpsc::channel();
-        *ACTIVE.lock().unwrap() = Some((id, send.clone()));
+        *ACTIVE.lock().unwrap() = Some(Session { id, sender: send.clone(), manual_action: None });
         let app_handle = app.clone();
         let destroyed = send.clone();
         let interactive = matches!(open.kind, Kind::Input);
@@ -623,16 +637,24 @@ fn manual(
     config: AiSettings, url: reqwest::Url,
 ) -> Result<()> {
     mode.replace = false;
+    mode.notes = false;
     let title = config.actions[mode.index].name.trim();
     let open = Open {
         translation: config.actions[mode.index].id == gesture_core::ai_presets::TRANSLATE_ID,
         ..position.open(Kind::Input, title, "", None, 0)
     };
     let (mut card, sender) = Card::create(app, open, owner, 0)?;
+    if let Some(session) = ACTIVE.lock().unwrap().as_mut() {
+        session.manual_action = Some(config.actions[mode.index].id.clone());
+    }
     let config = Arc::new(config);
     while let Ok(event) = card.events.recv() {
         match event {
             Event::Close => break,
+            Event::Focus => {
+                let _ = card.window.unminimize();
+                let _ = card.window.set_focus();
+            }
             Event::Submit(source) if card.worker.is_none() && !source.trim().is_empty() => {
                 let config = config.clone();
                 let url = url.clone();
@@ -666,6 +688,28 @@ fn manual(
         }
     }
     Ok(())
+}
+
+fn confirmed_selection(
+    current: impl Fn() -> bool,
+    read: impl FnOnce() -> Option<String>,
+) -> Result<String> {
+    ensure!(current(), gesture_platform::card_input::EmptySelection);
+    let text = read();
+    ensure!(current(), gesture_platform::card_input::EmptySelection);
+    text.filter(|s| !s.trim().is_empty())
+        .context(gesture_platform::card_input::EmptySelection)
+}
+
+#[test]
+fn auto_requires_nonblank_selection_from_same_window() {
+    for text in [None, Some("  ")] {
+        assert!(confirmed_selection(|| true, || text.map(str::to_owned))
+            .unwrap_err().is::<gesture_platform::card_input::EmptySelection>());
+    }
+    let current = std::cell::Cell::new(true);
+    assert!(confirmed_selection(|| current.replace(false), || Some("old".into())).is_err());
+    assert_eq!(confirmed_selection(|| true, || Some(" x ".into())).unwrap(), " x ");
 }
 
 pub(super) fn run(
@@ -715,7 +759,11 @@ pub(super) fn run(
             }
         })?;
     let range = mode.replace.then(|| target.writable_range()).flatten();
-    let captured = selection::capture(owner, target);
+    let captured = if config.actions[mode.index].input == gesture_core::AiInputMode::Auto {
+        confirmed_selection(|| target.is_current(), || selection::selected_text(target))
+    } else {
+        selection::capture(owner, target)
+    };
     let anchor = receive_anchor
         .recv_timeout(Duration::from_millis(200).saturating_sub(anchor_start.elapsed()))
         .ok()

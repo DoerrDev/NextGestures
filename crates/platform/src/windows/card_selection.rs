@@ -393,6 +393,11 @@ fn modifiers_released() -> bool {
     }
 }
 
+/// Auto mode must never synthesize Copy: some editors copy the current line at a caret.
+pub fn selected_text(target: Target) -> Option<String> {
+    direct_selection(target)
+}
+
 pub fn capture(owner: usize, target: Target) -> Result<String> {
     let Some(path) = std::env::var_os("NEXTGESTURES_SELECTION_TRACE") else {
         return capture_inner(owner, target, None);

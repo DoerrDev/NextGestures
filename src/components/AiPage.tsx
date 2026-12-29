@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Check, Plug, Plus, Search, TextCursorInput, Trash2 } from 'lucide-react'
 import type { AiAction, AiSettings, Profile } from '../api'
 import { ALL_AI_ICON_NAMES, COMMON_AI_ICONS, DEFAULT_AI_ICON, aiIcon } from './aiIcons'
+import { actionKey } from './aiDraft'
 import { t } from '../i18n'
 
 const SELECTION = '{{selection}}'
@@ -68,7 +69,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
 
-  const dirty = JSON.stringify(list) !== JSON.stringify(saved.actions ?? [])
+  const dirty = actionKey(list) !== actionKey(saved.actions ?? [])
   const dirtyRef = useRef(dirty)
   dirtyRef.current = dirty
   useLayoutEffect(() => {
@@ -116,7 +117,7 @@ export function AiPage({ saved, profiles, onSaveActions, onRemoveAction, onOpenS
 
   const add = () => {
     const id = crypto.randomUUID()
-    setList([...list, { id, name: '', prompt: document.querySelector('[data-coach-step="aiAdd"]') ? '' : SELECTION, mode: 'bubble', icon: '', notes: false }])
+    setList([...list, { id, name: '', prompt: document.querySelector('[data-coach-step="aiAdd"]') ? '' : SELECTION, input: 'selection', mode: 'bubble', icon: '', notes: false }])
     select(id)
     setError('')
   }

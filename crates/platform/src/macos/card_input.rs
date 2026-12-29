@@ -128,6 +128,11 @@ pub mod selection {
         }
     }
 
+    /// Auto mode must never synthesize Copy: some editors copy the current line at a caret.
+    pub fn selected_text(_target: Target) -> Option<String> {
+        clipboard::ax_selected_text()
+    }
+
     pub fn capture(_owner: usize, target: Target) -> Result<String> {
         ensure!(
             modifiers_released() && target.is_current(),

@@ -228,7 +228,7 @@ fn post_cmd_key(key: u16) -> Result<()> {
 }
 
 /// 辅助功能 API 读当前焦点元素的选中文字；无权限或取不到返回 None
-fn ax_selected_text() -> Option<String> {
+pub(crate) fn ax_selected_text() -> Option<String> {
     if !super::permissions::accessibility_trusted() {
         return None;
     }
